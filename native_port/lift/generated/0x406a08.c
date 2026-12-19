@@ -821,7 +821,7 @@ L_307318:;
   x[1] = x[29] + (-240);
   x[0] = x[27];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(x[8]), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3])));  // indirect (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(x[8]), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3])); x[0] = r_.a; x[1] = r_.b; }  // indirect
   v[14] = (u128)(uint64_t)(0x3f800000ULL);
   { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (200))) + 0), 4); v[1] = (u128)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (200))) + 4), 4); v[0] = (u128)t; }
@@ -1972,7 +1972,7 @@ L_30827c:;
   { u128 t = (u128)(v[2]); memcpy((void *)(((x[19] + (320))) + 0), &t, 16); }
   { u128 t = (u128)(v[3]); memcpy((void *)(((x[19] + (320))) + 16), &t, 16); }
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x73278cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN7cocos2d4Mat4D1Ev (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x73278cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN7cocos2d4Mat4D1Ev
   { u128 t = 0; memcpy(&t, (const void *)(((x[19] + (320))) + 0), 16); v[1] = (u128)t; }
   { u128 t = 0; memcpy(&t, (const void *)(((x[19] + (320))) + 16), 16); v[0] = (u128)t; }
   { u128 t = 0; memcpy(&t, (const void *)(((x[19] + (288))) + 0), 16); v[3] = (u128)t; }

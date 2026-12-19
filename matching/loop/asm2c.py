@@ -210,6 +210,8 @@ def translate(vaddr, size, lines, byname, callees=None):
             if regs:
                 first = re.split(r',', args2)[0].strip()
                 is_store = op2.startswith('st')
+                if op2.startswith('ld') and re.search(r'\b[bhsdqv]0\b', args2.split('[')[0]):
+                    return False  # a load (ldp s1, s0, [..] included) writes v0 before anything reads it
                 if is_store or op2 in ('fcmp', 'fccmp') or not re.match(r"[bhsdqv]0\b", first): return True
                 rest = args2[len(first):]
                 if re.search(r'\b[sdqv]0\b', rest): return True

@@ -68,7 +68,7 @@ static lift_x01 asm_3aa3a8(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ef364UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1])); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu15Ps1ToCocosPosWHEffRfS0_
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3af550UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN13WindowManager11getInstanceEv (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3af550UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN13WindowManager11getInstanceEv
   { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (16))) + 0), 4); v[1] = (u128)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (16))) + 4), 4); v[0] = (u128)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (8))) + 0), 4); v[3] = (u128)t; }

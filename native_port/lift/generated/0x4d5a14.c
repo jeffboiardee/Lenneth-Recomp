@@ -70,7 +70,7 @@ static lift_x01 asm_3d5a14(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   { uint64_t t = 0; memcpy(&t, (const void *)(x[0]), 8); x[8] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)((x[8] + (352))), 8); x[8] = (uint64_t)t; }
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(x[8]), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3])));  // indirect (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(x[8]), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3])); x[0] = r_.a; x[1] = r_.b; }  // indirect
   { uint8_t t = (uint8_t)((uint32_t)x[21]); memcpy((void *)((x[22] + (56))), &t, 1); }
   { uint32_t t = 0; memcpy(&t, (const void *)(((x[19] + (208))) + 0), 4); v[1] = (u128)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(((x[19] + (208))) + 4), 4); v[0] = (u128)t; }

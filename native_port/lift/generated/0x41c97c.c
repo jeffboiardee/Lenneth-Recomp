@@ -445,7 +445,7 @@ L_31ce58:;
   goto L_31ce80;
 L_31ce7c:;
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ef11cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1])));  // _ZN8xpLibgpu15Ps1ToCocosPosXYEffRfS0_ (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ef11cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1])); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu15Ps1ToCocosPosXYEffRfS0_
 L_31ce80:;
   { uint32_t t = 0; memcpy(&t, (const void *)((sp) + 0), 4); v[1] = (u128)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)((sp) + 4), 4); v[0] = (u128)t; }
