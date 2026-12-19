@@ -293,6 +293,10 @@ def translate(vaddr, size, lines, byname, callees=None):
             else: out.append('  { lift_x01 r_ = ((lift_x01 (*)(%s))lift_resolve((unsigned long)(%s)))(%s%s); x[0] = r_.a; x[1] = r_.b; }  // %s' % (xt, target, xa, fa, note))
             return
         fa = ''.join(', lift_f64(v[%d])' % k for k in range(8)) if nf == -1 else ''.join(', lift_f32(v[%d])' % k for k in range(8 if nf == -2 else nf))
+        if isinstance(nf, int) and nf > 8:  # floats past s7 are on the stack, one 8-byte slot each (AAPCS64)
+            if extra: raise Unsupported('integer and float stack arguments together')
+            fa = ''.join(', lift_f32(v[%d])' % k for k in range(8)) + ''.join(
+                ', ({ float f_; memcpy(&f_, (const void *)(sp + %d), 4); f_; })' % (8 * k) for k in range(nf - 8))
         xa = 'x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]'
         if extra and nf <= 0: xa += ''.join(', ' + e for e in extra)
         out.append('  lift_x8_pass = x[8];')
@@ -747,7 +751,13 @@ def translate(vaddr, size, lines, byname, callees=None):
             flush(); n, tl = jtabs[a]
             out.append('  switch (x[%d]) { %s default: abort(); }  // jump table' % (n, ' '.join('case 0x%xULL: goto L_%x;' % (t, t) for t in sorted(set(tl)))))
             continue
-        if op == 'br' and not any(o2 == 'ldp' and g2.replace(' ', '').startswith('x29,x30') for _, o2, g2 in ins[max(0, pos[a] - 8):pos[a]]):
+        def _after_epilogue(a):
+            # br is a tail call if an `ldp x29, x30` epilogue precedes it with no branch/call in between
+            for _, o2, g2 in reversed(ins[max(0, pos[a] - 16):pos[a]]):
+                if o2 in ('bl', 'blr', 'ret', 'b', 'br', 'cbz', 'cbnz', 'tbz', 'tbnz') or o2.startswith('b.'): return False
+                if o2 == 'ldp' and g2.replace(' ', '').startswith('x29,x30'): return True
+            return False
+        if op == 'br' and not _after_epilogue(a):
             raise Unsupported('br %s at %x is neither a recognised jump table nor a tail call' % (args, a))
         if op == 'br' and not p[0].startswith('x16') and not p[0].startswith('x17'):
             # indirect tail call (after the epilogue): call through the register, then return its result
