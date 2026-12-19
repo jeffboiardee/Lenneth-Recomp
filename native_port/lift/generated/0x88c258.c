@@ -9,7 +9,7 @@ extern "C" void FUN_0088c288(int param_1,int param_2) LIFT_C_LABEL("FUN_0088c288
 void cocos2d_GL_blendFunc__0x88c258(uint param_1,uint param_2)
 
 {
-  if ((DAT_00c1bcc8 == param_1) && (DAT_00c1bccc == param_2)) {
+  if (((*(int32_t *)&DAT_00c1bcc8) == param_1) && ((*(int32_t *)&DAT_00c1bccc) == param_2)) {
     return;
   }
   *(uint32_t *)&DAT_00c1bcc8 = (uint32_t)(param_1);

@@ -13,13 +13,13 @@ void cocos2d_FontFNT_purgeCachedData(void)
   *pMVar2;
   void *pvVar3;
   
-  if (DAT_00d8a1f8 !=
+  if ((*(int64_t *)&DAT_00d8a1f8) !=
       (Map<lift_string,cocos2d::BMFontConfiguration*>
        *)0x0) {
     Map<lift_string,cocos2d::BMFontConfiguration*>
     ::clear(lift_load_arg(&DAT_00d8a1f8));
     pMVar2 = (decltype(pMVar2))lift_load(&DAT_00d8a1f8, 0, 8);
-    if (DAT_00d8a1f8 !=
+    if ((*(int64_t *)&DAT_00d8a1f8) !=
         (Map<lift_string,cocos2d::BMFontConfiguration*>
          *)0x0) {
                     /* try { // try from 008c7888 to 008c788f has its CatchHandler @ 008c78f0 */

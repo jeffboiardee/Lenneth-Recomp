@@ -8,7 +8,7 @@
 undefined4 fine_lib_Lib_DeviceSystem_getCloudDataSize(void)
 
 {
-  return DAT_00c1e3b8;
+  return (*(int32_t *)&DAT_00c1e3b8);
 }
 
 

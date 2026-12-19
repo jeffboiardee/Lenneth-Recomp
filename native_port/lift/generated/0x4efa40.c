@@ -6,7 +6,7 @@
 undefined8 xpGetSPADAddress(void)
 
 {
-  return DAT_00c26120;
+  return (*(int64_t *)&DAT_00c26120);
 }
 
 

@@ -12,7 +12,7 @@ long Lib_SceneManasger_GetGameTime(void)
   long lVar1;
   
   lVar1 = (decltype(lVar1))ElapsedTimeManager_nowRawTime();
-  lVar1 = (lVar1 - DAT_00c1e2e0) / 1000000 + *(ulong *)DAT_00c1c014;
+  lVar1 = (lVar1 - (*(int64_t *)&DAT_00c1e2e0)) / 1000000 + *(ulong *)(*(int32_t *)&DAT_00c1c014);
   if (0x36ee7e < lVar1) {
     lVar1 = 3599999;
   }

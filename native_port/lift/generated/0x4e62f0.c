@@ -15,21 +15,21 @@ void FUN_004e62f0(undefined2 param_1,byte param_2)
     glGetError();
     glBlendFunc(0x302,0x303);
     glGetError();
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13((char)(param_2 + 1 >> 1),(undefined3)DAT_00bf600c));
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13((char)(param_2 + 1 >> 1),(undefined3)(*(int32_t *)&DAT_00bf600c)));
     goto LAB_004e63c4;
   case 1:
     glBlendEquation(0x8006);
     glGetError();
     glBlendFunc(1,1);
     glGetError();
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13(param_2,(undefined3)DAT_00bf600c));
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13(param_2,(undefined3)(*(int32_t *)&DAT_00bf600c)));
     break;
   case 2:
     glBlendEquation(0x8006);
     glGetError();
     glBlendFunc(0,0x301);
     glGetError();
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)(DAT_00bf600c & 0xffffff);
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)((*(int32_t *)&DAT_00bf600c) & 0xffffff);
 LAB_004e63c4:
     glColorMask(1,1,1,0);
     glGetError();
@@ -39,7 +39,7 @@ LAB_004e63c4:
     glGetError();
     glBlendFunc(1,1);
     glGetError();
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13((char)(param_2 + 1 >> 2),(undefined3)DAT_00bf600c));
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13((char)(param_2 + 1 >> 2),(undefined3)(*(int32_t *)&DAT_00bf600c)));
   }
   return;
 }

@@ -8,7 +8,7 @@
 undefined4 fine_lib_Lib_DeviceSystem_checkCloudData(void)
 
 {
-  return DAT_00c1e3bc;
+  return (*(int32_t *)&DAT_00c1e3bc);
 }
 
 

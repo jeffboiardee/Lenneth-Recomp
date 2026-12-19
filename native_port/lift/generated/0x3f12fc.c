@@ -8,7 +8,7 @@
 undefined8 fine_lib_Lib_DeviceSystem_getCloudData(char *param_1)
 
 {
-  return DAT_00c1e3b0;
+  return (*(int64_t *)&DAT_00c1e3b0);
 }
 
 

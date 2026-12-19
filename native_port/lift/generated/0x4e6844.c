@@ -45,7 +45,7 @@ void __thiscall XpTexClutMgr_Impl_XpTexClutMgr_Impl(XpTexClutMgr_Impl *self)
     *(XpTexClutMgr_Impl **)(((unsigned char *)self) + lVar14 + 0x18) = (XpTexClutMgr_Impl *)(((unsigned char *)self) + lVar14 + 0x18);
     *(XpTexClutMgr_Impl **)(((unsigned char *)self) + lVar14 + 0x20) = (XpTexClutMgr_Impl *)(((unsigned char *)self) + lVar14 + 0x18);
     *(uint64_t *)&DAT_00c25ee8 = (uint64_t)(lift_load(&DAT_00c25ee8, 0, 8) + 1);
-    *(long *)(((unsigned char *)self) + lVar14 + 0x28) = DAT_00c25ee8 * 0x400;
+    *(long *)(((unsigned char *)self) + lVar14 + 0x28) = (*(int64_t *)&DAT_00c25ee8) * 0x400;
     *(undefined8 *)(((unsigned char *)self) + lVar14 + 0x30) = 0;
     *(undefined4 *)(((unsigned char *)self) + lVar14 + 0x38) = 0;
     memset(((unsigned char *)self) + lVar14 + 0x3c,0,0x400);

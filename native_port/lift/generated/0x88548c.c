@@ -8,7 +8,7 @@
 undefined4 cocos2d_Texture2D_getDefaultAlphaPixelFormat(void)
 
 {
-  return DAT_00d8a148;
+  return (*(int32_t *)&DAT_00d8a148);
 }
 
 

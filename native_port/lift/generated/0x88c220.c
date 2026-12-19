@@ -8,7 +8,7 @@
 void cocos2d_GL_deleteProgram__0x88c220(uint param_1)
 
 {
-  if (DAT_00c1bc84 == param_1) {
+  if ((*(int32_t *)&DAT_00c1bc84) == param_1) {
     *(uint32_t *)&DAT_00c1bc84 = (uint32_t)(0xffffffff);
   }
   glDeleteProgram();

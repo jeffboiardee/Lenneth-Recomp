@@ -19,7 +19,7 @@ void cocos2d_FontFreeType_shutdownFreeType(void)
     FT_Done_FreeType(*(undefined8 *)lift_load(&PTR__FTlibrary_00bc3240, 0, 8));
     lVar1 = (decltype(lVar1))lift_load(&DAT_00d8a218, 0, 8);
     puVar2 = (decltype(puVar2))lift_load(&DAT_00d8a220, 0, 8);
-    if (DAT_00d8a228 != 0) {
+    if ((*(int64_t *)&DAT_00d8a228) != 0) {
       while (DAT_00d8a218 = lVar1, puVar2 != (void *)0x0) {
         pvVar5 = (void *)*puVar2;
         cocos2d_Data_dtor((Data *)(puVar2 + 5));

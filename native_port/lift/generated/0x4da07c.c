@@ -37,10 +37,10 @@ void subGuDrawArray(int param_1,int param_2,int param_3,void *param_4,void *para
   uVar17 = (decltype(uVar17))lift_load(&DAT_00bf600c, 0, 8);
   puVar5 = (decltype(puVar5))lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8);
   plVar8 = (long *)(*(long **)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8));
-  uVar3 = (undefined1)DAT_00bf600c;
-  uVar13 = (undefined1)(DAT_00bf600c >> 0x18);
-  uVar7 = (undefined1)(DAT_00bf600c >> 8);
-  uVar11 = (undefined1)(DAT_00bf600c >> 0x10);
+  uVar3 = (undefined1)(*(int32_t *)&DAT_00bf600c);
+  uVar13 = (undefined1)((*(int32_t *)&DAT_00bf600c) >> 0x18);
+  uVar7 = (undefined1)((*(int32_t *)&DAT_00bf600c) >> 8);
+  uVar11 = (undefined1)((*(int32_t *)&DAT_00bf600c) >> 0x10);
   if ((param_2 & 3U) == 0) {
     lift_icall((void *)(*plVar8 + 0x30), plVar8,lift_load(&PTR_g_xpDEnv_00bc38b8, 0, 8));
     puVar6 = (undefined8 *)lift_icall((void *)(**(long **)puVar5 + 0x38), *(long **)puVar5);

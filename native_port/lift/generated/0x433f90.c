@@ -122,7 +122,7 @@ LAB_00434630:
         *(undefined4 *)(((unsigned char *)self) + 500) = 0;
         return 0;
       }
-      bVar1 = 0x77 < DAT_00c23fe8;
+      bVar1 = 0x77 < (*(int32_t *)&DAT_00c23fe8);
       *(uint32_t *)&DAT_00c23fe8 = (uint32_t)(iVar5);
       if (bVar1) {
         iVar5 = RecoveryDLCItem();

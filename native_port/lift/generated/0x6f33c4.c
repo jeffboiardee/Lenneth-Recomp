@@ -23,7 +23,7 @@ cocos2d_Device_getTextureDataForText(Data *param_1_00,Device *self,long param_1,
   uVar2 = (decltype(uVar2))cocos2d_BitmapDC_getBitmapFromJavaShadowStroke((BitmapDC *)&DAT_00d53c30,self,(int)*(float *)(param_1 + 0x24),
                      (int)*(float *)(param_1 + 0x28),param_4,param_1);
   if ((uVar2 & 1) != 0) {
-    *param_5 = *(int *)DAT_00d53c30;
+    *param_5 = *(int *)(*(int32_t *)&DAT_00d53c30);
     iVar1 = (decltype(iVar1))lift_load(&DAT_00d53c30, 4, 4);
     *param_6 = lift_load(&DAT_00d53c30, 4, 4);
     cocos2d_Data_fastSet(param_1_00,lift_load_arg(&DAT_00d53c38),(long)(iVar1 * *param_5 * 4));

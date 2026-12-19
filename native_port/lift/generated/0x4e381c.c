@@ -71,10 +71,10 @@ void FUN_004e381c(long param_1,void *param_2)
       uVar15 = 0xff;
     }
     *(uint *)(puVar7 + 0x2c) = uVar14;
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)((uVar12 | uVar13 << 8 | uVar15 << 0x10) & 0xffffff | DAT_00bf600c & 0xff000000);
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)((uVar12 | uVar13 << 8 | uVar15 << 0x10) & 0xffffff | (*(int32_t *)&DAT_00bf600c) & 0xff000000);
   }
   else {
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)(DAT_00bf600c | 0xffffff);
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)((*(int32_t *)&DAT_00bf600c) | 0xffffff);
   }
   FUN_004e6258((undefined8)(*(undefined2 *)(puVar7 + 0x24)), (uint)(0xff));
   pvVar11 = (void *)(ulong)*(uint *)puVar7;
@@ -89,9 +89,9 @@ void FUN_004e381c(long param_1,void *param_2)
     lift_icall((void *)(**(long **)puVar8 + 0x28), *(long **)puVar8,puVar7,uVar6,pvVar11,1,0,0,0x100,0x100)
     ;
     uVar12 = (decltype(uVar12))lift_load(&DAT_00bf600c, 0, 8);
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)(DAT_00bf600c | 0xff000000);
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)((*(int32_t *)&DAT_00bf600c) | 0xff000000);
     subGuDrawArray(4,0x800102,4,pvVar11,param_2);
-    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13((char)(uVar12 >> 0x18),(undefined3)DAT_00bf600c));
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13((char)(uVar12 >> 0x18),(undefined3)(*(int32_t *)&DAT_00bf600c)));
   }
   if ((*(uint *)(puVar7 + 0x2c) != 0) && (*(short *)(puVar7 + 0x24) != 2)) {
     *(uint32_t *)&DAT_00bf600c = (uint32_t)(*(uint *)(puVar7 + 0x2c) | 0xff000000);

@@ -9,7 +9,7 @@
 void AfxAppDeleteReq(void)
 
 {
-  if (DAT_00d47bf8 != 0) {
+  if ((*(int64_t *)&DAT_00d47bf8) != 0) {
     *(undefined1 *)(lift_load(&DAT_00d47bf8, 0, 8) + 8) = 1;
   }
   *(uint64_t *)&DAT_00d47bf8 = (uint64_t)(0);

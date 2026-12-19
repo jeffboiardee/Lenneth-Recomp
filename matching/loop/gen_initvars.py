@@ -52,19 +52,37 @@ pairs, skipped = [], []
 for i in range(COUNT):
     entry = rel[INIT_ARRAY + 8 * i]
     lines = disasm(entry, entry + 0x40)
+    # x0 when the constructor is reached: GOT loads, register copies (`mov x0, x8`) and calls that clobber x0
+    # (some entries do other work first, e.g. Field::FldAtr stores xpGetSPADAddress() before its constructor).
     obj = None
     ctor = None
+    got = {}
     for reg, val, l in got_loads(lines):
-        if reg == 'x0' and obj is None:
-            obj = val
+        got[l] = (reg, val)
+    regs = {}
     for l in lines:
         m = re.search(r'\tb\t0x([0-9a-f]+) <(_ZN[^@>]*initvarsC[12]Ev)', l) or \
             re.search(r'\tbl\t0x([0-9a-f]+) <(_ZN[^@>]*initvarsC[12]Ev)', l)
         if m:
             ctor = m.group(2)
+            obj = regs.get('x0')
             break
         if re.search(r'\tret$', l):
             break
+        if l in got:
+            regs[got[l][0]] = got[l][1]
+            continue
+        mv = re.search(r'\tmov\t(x\d+), (x\d+)$', l)
+        if mv:
+            regs[mv.group(1)] = regs.get(mv.group(2))
+            continue
+        if re.search(r'\tbl\t', l):
+            for k in range(19):
+                regs.pop('x%d' % k, None)
+            continue
+        dst = re.search(r'\t\w+\t(x\d+),', l)
+        if dst and not re.search(r'\t(str|stp|cmp|tst)', l):
+            regs.pop(dst.group(1), None)
     if ctor is None or obj is None:
         skipped.append(entry)
         continue

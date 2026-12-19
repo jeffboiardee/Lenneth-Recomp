@@ -43,7 +43,7 @@ uint pspSasPlay(undefined8 param_1)
     if (pbVar6 == pbVar4) {
       *(uint64_t *)&DAT_00d50d00 = (uint64_t)(*(byte **)(pbVar4 + 8));
     }
-    if (DAT_00d50d08 == pbVar4) {
+    if ((*(int64_t *)&DAT_00d50d08) == pbVar4) {
       *(uint64_t *)&DAT_00d50d08 = (uint64_t)(*(byte **)(pbVar4 + 0x10));
     }
   }
@@ -54,10 +54,10 @@ uint pspSasPlay(undefined8 param_1)
     if (*(long *)(pbVar4 + 8) != 0) {
       *(undefined8 *)(*(long *)(pbVar4 + 8) + 0x10) = *(undefined8 *)(pbVar4 + 0x10);
     }
-    if (DAT_00d50d10 == pbVar4) {
+    if ((*(int64_t *)&DAT_00d50d10) == pbVar4) {
       *(uint64_t *)&DAT_00d50d10 = (uint64_t)(*(byte **)(pbVar4 + 8));
     }
-    if (DAT_00d50d18 == pbVar4) {
+    if ((*(int64_t *)&DAT_00d50d18) == pbVar4) {
       *(uint64_t *)&DAT_00d50d18 = (uint64_t)(*(byte **)(pbVar4 + 0x10));
     }
   }

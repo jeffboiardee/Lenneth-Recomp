@@ -16,4 +16,5 @@ namespace {
 long cocos2d_log_noop() { return 0; }
 }  // namespace
 static lift_fn_register lift_reg_cocos2d_log(0x7396c4UL, reinterpret_cast<void *>(&cocos2d_log_noop));
+// Debug aid: an instrumented asm2c file stores each label it passes here (matching/loop/instr_labels.sh), so a crash shows the last block.
 extern "C" volatile unsigned long long lift_dbg_label = 0;

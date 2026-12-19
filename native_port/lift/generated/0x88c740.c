@@ -12,7 +12,7 @@ void cocos2d_GL_bindVAO(uint param_1)
   
   cocos2d_Configuration_getInstance();
   uVar1 = (decltype(uVar1))cocos2d_Configuration_supportsShareableVAO();
-  if ((DAT_00d8a188 == param_1) || ((uVar1 & 1) == 0)) {
+  if (((*(int32_t *)&DAT_00d8a188) == param_1) || ((uVar1 & 1) == 0)) {
     return;
   }
   *(uint32_t *)&DAT_00d8a188 = (uint32_t)(param_1);

@@ -57,7 +57,7 @@ void __thiscall PspHsdAt3_updateVolume(PspHsdAt3 *self,int param_1)
   iVar7 = *(int *)(((unsigned char *)self) + 0xa0);
   lVar5 = 0;
   do {
-    iVar3 = DAT_00d50730 *
+    iVar3 = (*(int32_t *)&DAT_00d50730) *
             (int)(fVar8 * 3.0517578e-05 * (float)iVar7 * 3.0517578e-05 *
                  (float)*(int *)((long)&DAT_00d50700 + lVar5));
     iVar1 = iVar3 + 0x7fff;

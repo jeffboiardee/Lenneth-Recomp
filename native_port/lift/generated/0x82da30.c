@@ -42,53 +42,53 @@ cocos2d_GLView_handleTouchesBegin(GLView *self,int param_1,long *param_2,float *
       fVar10 = param_4[uVar8];
       if ((void *)lift_load(&DAT_00d872d8, 0, 8) == (void *)0x0) {
 LAB_0082db20:
-        if ((DAT_00d87360 & 1) == 0) {
+        if (((*(int32_t *)&DAT_00d87360) & 1) == 0) {
           lVar5 = 0;
         }
-        else if ((DAT_00d87360 >> 1 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 1 & 1) == 0) {
           lVar5 = 1;
         }
-        else if ((DAT_00d87360 >> 2 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 2 & 1) == 0) {
           lVar5 = 2;
         }
-        else if ((DAT_00d87360 >> 3 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 3 & 1) == 0) {
           lVar5 = 3;
         }
-        else if ((DAT_00d87360 >> 4 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 4 & 1) == 0) {
           lVar5 = 4;
         }
-        else if ((DAT_00d87360 >> 5 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 5 & 1) == 0) {
           lVar5 = 5;
         }
-        else if ((DAT_00d87360 >> 6 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 6 & 1) == 0) {
           lVar5 = 6;
         }
-        else if ((DAT_00d87360 >> 7 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 7 & 1) == 0) {
           lVar5 = 7;
         }
-        else if ((DAT_00d87360 >> 8 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 8 & 1) == 0) {
           lVar5 = 8;
         }
-        else if ((DAT_00d87360 >> 9 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 9 & 1) == 0) {
           lVar5 = 9;
         }
-        else if ((DAT_00d87360 >> 10 & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 10 & 1) == 0) {
           lVar5 = 10;
         }
-        else if ((DAT_00d87360 >> 0xb & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 0xb & 1) == 0) {
           lVar5 = 0xb;
         }
-        else if ((DAT_00d87360 >> 0xc & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 0xc & 1) == 0) {
           lVar5 = 0xc;
         }
-        else if ((DAT_00d87360 >> 0xd & 1) == 0) {
+        else if (((*(int32_t *)&DAT_00d87360) >> 0xd & 1) == 0) {
           lVar5 = 0xd;
         }
         else {
-          if ((DAT_00d87360 >> 0xe & 1) != 0) goto LAB_0082dac0;
+          if (((*(int32_t *)&DAT_00d87360) >> 0xe & 1) != 0) goto LAB_0082dac0;
           lVar5 = 0xe;
         }
-        *(uint32_t *)&DAT_00d87360 = (uint32_t)(1 << lVar5 | DAT_00d87360);
+        *(uint32_t *)&DAT_00d87360 = (uint32_t)(1 << lVar5 | (*(int32_t *)&DAT_00d87360));
         this_00 = (Ref *)(lift_new(0x38));
         if (this_00 != (Ref *)0x0) {
                     /* try { // try from 0082dc08 to 0082dc0f has its CatchHandler @ 0082ddec */
@@ -154,10 +154,10 @@ LAB_0082dce4:
           *(void **)p_Var7 = p_Var4;
           if ((long *)*(long *)lift_load(&DAT_00d872d0, 0, 8) != (long *)0x0) {
             p_Var4 = (void *)(*(void **)p_Var7);
-            *(uint64_t *)&DAT_00d872d0 = (uint64_t)((long *)*DAT_00d872d0);
+            *(uint64_t *)&DAT_00d872d0 = (uint64_t)((long *)*(*(int64_t *)&DAT_00d872d0));
           }
           std::__tree_balance_after_insert<std::__tree_node_base<void*>*>
-                    (DAT_00d872d8,p_Var4);
+                    ((*(int64_t *)&DAT_00d872d8),p_Var4);
           *(uint64_t *)&DAT_00d872e0 = (uint64_t)(lift_load(&DAT_00d872e0, 0, 8) + 1);
         }
 LAB_0082dd40:

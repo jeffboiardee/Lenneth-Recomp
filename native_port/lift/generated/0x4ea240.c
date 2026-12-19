@@ -29,18 +29,18 @@ xpLibpad_GetAnalogPosition__0x4ea240(int param_1,int *param_2,int *param_3,int *
     *param_5 = 0;
     return 0;
   }
-  iVar4 = -DAT_00c25f54;
-  if (-1 < DAT_00c25f54) {
+  iVar4 = -(*(int32_t *)&DAT_00c25f54);
+  if (-1 < (*(int32_t *)&DAT_00c25f54)) {
     iVar4 = (decltype(iVar4))lift_load(&DAT_00c25f54, 0, 8);
   }
   uVar8 = 0;
   uVar7 = *(uint *)DAT_00c25f50;
   if ((int)*(uint *)DAT_00c25f50 <= iVar4) {
-    if (-DAT_00c25f54 < 1) {
-      uVar8 = uVar7 - DAT_00c25f54;
+    if (-(*(int32_t *)&DAT_00c25f54) < 1) {
+      uVar8 = uVar7 - (*(int32_t *)&DAT_00c25f54);
     }
     else {
-      uVar8 = -DAT_00c25f54 - uVar7;
+      uVar8 = -(*(int32_t *)&DAT_00c25f54) - uVar7;
     }
   }
   uVar9 = *(uint *)DAT_00c25f64;
@@ -54,18 +54,18 @@ xpLibpad_GetAnalogPosition__0x4ea240(int param_1,int *param_2,int *param_3,int *
     }
     *param_2 = uVar8;
   }
-  iVar4 = -DAT_00c25f58;
-  if (-1 < DAT_00c25f58) {
+  iVar4 = -(*(int32_t *)&DAT_00c25f58);
+  if (-1 < (*(int32_t *)&DAT_00c25f58)) {
     iVar4 = (decltype(iVar4))lift_load(&DAT_00c25f58, 0, 8);
   }
   uVar8 = (uint)bVar6;
   uVar9 = 0;
   if ((int)uVar8 <= iVar4) {
-    if (-DAT_00c25f58 < 1) {
-      uVar9 = uVar7 - DAT_00c25f58;
+    if (-(*(int32_t *)&DAT_00c25f58) < 1) {
+      uVar9 = uVar7 - (*(int32_t *)&DAT_00c25f58);
     }
     else {
-      uVar9 = -DAT_00c25f58 - uVar7;
+      uVar9 = -(*(int32_t *)&DAT_00c25f58) - uVar7;
     }
   }
   uVar1 = *(uint *)DAT_00c25f68;
@@ -79,10 +79,10 @@ xpLibpad_GetAnalogPosition__0x4ea240(int param_1,int *param_2,int *param_3,int *
     }
     *param_3 = uVar9;
   }
-  iVar3 = (iVar2 - DAT_00c25f5c) + -0x80;
+  iVar3 = (iVar2 - (*(int32_t *)&DAT_00c25f5c)) + -0x80;
   iVar4 = iVar3;
   if (iVar3 < 0) {
-    iVar4 = 0x80 - (iVar2 - DAT_00c25f5c);
+    iVar4 = 0x80 - (iVar2 - (*(int32_t *)&DAT_00c25f5c));
   }
   if (iVar4 < (int)uVar8) {
     uVar9 = 0;
@@ -104,10 +104,10 @@ xpLibpad_GetAnalogPosition__0x4ea240(int param_1,int *param_2,int *param_3,int *
     }
     *param_4 = uVar9;
   }
-  iVar4 = (iVar5 - DAT_00c25f60) + -0x80;
+  iVar4 = (iVar5 - (*(int32_t *)&DAT_00c25f60)) + -0x80;
   iVar2 = iVar4;
   if (iVar4 < 0) {
-    iVar2 = 0x80 - (iVar5 - DAT_00c25f60);
+    iVar2 = 0x80 - (iVar5 - (*(int32_t *)&DAT_00c25f60));
   }
   if (iVar2 < (int)uVar7) {
     uVar8 = 0;
