@@ -53,15 +53,15 @@ extern "C" void xpLibgpu_Init(void)
   *(undefined8 *)(puVar3 + 0x10) = 0;
   uVar7 = (decltype(uVar7))XpTexClutMgr_Create();
   lVar8 = (decltype(lVar8))lift_load(&DAT_00c26108, 0, 8);
-  DAT_00c26118 = 0;
+  *(uint32_t *)&DAT_00c26118 = 0;
   *(undefined8 *)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8) = uVar7;
   if (lVar8 == 0) {
     lVar8 = (decltype(lVar8))malloc_align(0x200000,0x10);
-    DAT_00c26108 = lVar8;
+    *(uint64_t *)&DAT_00c26108 = (uint64_t)lVar8;  // 64-bit store (DAT_ macros are byte-typed)
   }
   puVar4 = (decltype(puVar4))lift_load(&PTR_g_xpDEnv_00bc38b8, 0, 8);
   uVar1 = *(uint *)(puVar3 + 4);
-  DAT_00c26110 = lVar8;
+  *(uint64_t *)&DAT_00c26110 = (uint64_t)lVar8;
   *(undefined4 *)((*(unsigned char **)&PTR_g_xpDEnv_00bc38b8) + 0x28) = 2;
   puVar4[0x32] = 0xff;
   *(undefined4 *)puVar3 = 1;

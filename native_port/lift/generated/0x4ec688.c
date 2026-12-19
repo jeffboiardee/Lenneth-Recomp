@@ -9,8 +9,8 @@ void xpLibgpu_PutDispDrawEnvDrawOTag(DISPENV *param_1,DRAWENV *param_2,ulong *pa
 
 {
   if (DAT_00c260e0 == '\0' && LIFT_DATA_PTR_BYTE(0xac5838) == '\0') {
-    DAT_00c26118 = 0;
-    DAT_00c26110 = (decltype(lift_load_arg(&DAT_00c26110)))lift_load(&DAT_00c26108, 0, 8);
+    *(uint32_t *)&DAT_00c26118 = 0;
+    *(uint64_t *)&DAT_00c26110 = lift_load(&DAT_00c26108, 0, 8);
     return;
   }
   xpLibgpu_PutDispDrawEnv(param_1,param_2);

@@ -87,10 +87,8 @@ __Z22cocos2d_Director_resetP8Director
 __Z32cocos2d_Director_restartDirectorP8Director
 __ZN2GL10useProgramEz
 __Z21updateUniformLocationz
-_FUN_004ec930
 _Title_LogoInit
 _FUN_004e73e4
-_FUN_004e6258
 __Z11NEON_fminnmz
 __Z15CMenuTitle_initP10CMenuTitlei
 __Z21CChrSlot_UpdateSpriteP8CChrSlotiiiiii

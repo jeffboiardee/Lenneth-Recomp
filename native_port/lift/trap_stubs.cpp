@@ -207,12 +207,8 @@ extern "C" void lift_trap_98(void) __asm__("_cocos2d_VolatileTextureMgr_reloadAl
 extern "C" void lift_trap_98(void) { lift_trap_report("_cocos2d_VolatileTextureMgr_reloadAllTextures"); }
 extern "C" void lift_trap_99(void) __asm__("_cocos2d_cocos2dVersion");
 extern "C" void lift_trap_99(void) { lift_trap_report("_cocos2d_cocos2dVersion"); }
-extern "C" void lift_trap_100(void) __asm__("_FUN_004ec930");
-extern "C" void lift_trap_100(void) { lift_trap_report("_FUN_004ec930"); }
 extern "C" void lift_trap_103(void) __asm__("_FUN_004e73e4");
 extern "C" void lift_trap_103(void) { lift_trap_report("_FUN_004e73e4"); }
-extern "C" void lift_trap_104(void) __asm__("_FUN_004e6258");
-extern "C" void lift_trap_104(void) { lift_trap_report("_FUN_004e6258"); }
 extern "C" void lift_trap_105(void) __asm__("__Z11NEON_fminnmz");
 extern "C" void lift_trap_105(void) { lift_trap_report("__Z11NEON_fminnmz"); }
 extern "C" void lift_trap_107(void) __asm__("__Z21CChrSlot_UpdateSpriteP8CChrSlotiiiiii");

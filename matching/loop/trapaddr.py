@@ -4,6 +4,9 @@ ELF symbol is found by matching the nested-name prefix and the lifted parameter 
 import re, sys, subprocess
 R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
 name = sys.argv[1].lstrip('_')
+m0 = re.fullmatch(r'FUN_([0-9a-f]{8})', name)
+if m0:  # unnamed function: ghidra address in the name
+    print('0x%x' % (int(m0.group(1), 16) - 0x100000), name); sys.exit(0)
 if name.startswith('Z'):
     m = re.match(r'Z(\d+)', name); n = int(m.group(1)); base = name[m.end():m.end() + n]
 else:
