@@ -32,7 +32,7 @@ LIBC = {
     'strncmp': 'strncmp((const char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcpy': 'strcpy((char *)x[0], (const char *)x[1])',
     'strncpy': 'strncpy((char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcat': 'strcat((char *)x[0], (const char *)x[1])',
     'strchr': 'strchr((const char *)x[0], (int)x[1])', 'strstr': 'strstr((const char *)x[0], (const char *)x[1])',
-    'atoi': 'atoi((const char *)x[0])', '__android_log_print': '0 /* logcat output dropped */', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])',
+    'atoi': 'atoi((const char *)x[0])', '__android_log_print': '0 /* logcat output dropped */', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])', 'rand': 'rand()', 'srand': '(srand((unsigned)x[0]), 0)',
 }
 
 FLIBC = {n: (k, n) for n, k in (('sinf', 1), ('cosf', 1), ('tanf', 1), ('sqrtf', 1), ('atanf', 1), ('asinf', 1), ('acosf', 1),
@@ -76,6 +76,9 @@ def split_params(mangled):
     scope = d[:start].split('::')
     member = mangled.startswith('_ZN') and len(scope) >= 2 and scope[-2][:1].isupper() and scope[-2] != scope[-1]
     return (['this'] if member else []) + out
+
+# Host-bound imports with integer arguments past x7: the 9th (the pixel pointer) is in the caller's first stack slot.
+HOST_STACK_ARGS = {n: ('*(uint64_t *)(sp + 0)',) for n in ('glTexImage2D', 'glTexSubImage2D', 'glCompressedTexSubImage2D')}
 
 def stack_args(mangled):
     """C expressions for integer arguments past x7 (Android passes them in 8-byte stack slots at sp), typed so the
@@ -885,7 +888,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                 if va is None and pltva in host_imports():
                     # an import the host binds by name (host_symbols.cpp): call its PLT vaddr through the table, with
                     # s0-s7 as well so float parameters (glClearColor, glUniform1f, ...) arrive
-                    emit_call('0x%xUL' % pltva, -2, returns_float(a_), name)
+                    emit_call('0x%xUL' % pltva, -2, returns_float(a_), name, HOST_STACK_ARGS.get(name, ()))
                     if tail: out.append('  return RET;')
                     continue
                 if va is None: raise Unsupported('call target ' + name)
