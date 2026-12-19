@@ -285,7 +285,7 @@ set(LIFT_GAME_EXCLUDED
     0x4ec710 0x6ece6c
     # XpTexClutMgr_Impl (PS1 texture/CLUT cache -> GL) bodies: Ghidra bitfield types (uint7/int5), pointer-type
     # confusion, undeclared free_align/xplibgpu_ImageConvBpp4toBpp32. Need hand ports.
-    0x4e73e4 0x4e7a7c 0x4e7928
+    0x4e73e4
     # GLView::handleTouchesBegin/Move/End/Cancel/OfEndOrCancel inline libc++ std::map tree code; hand-ported in
     # lift/glview_touch_port.cpp (the touch-id map lives on the host).
     0x82da30 0x82de70 0x82de84 0x82e0ac 0x82e3dc 0x82e3f4

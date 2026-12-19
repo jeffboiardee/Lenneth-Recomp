@@ -11,6 +11,7 @@ void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_
 typedef unsigned __int128 u128;
 struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)
 extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller
+extern "C" uint64_t lift_sp_pass;  // the caller's emulated sp: its outgoing stack arguments
 static uint64_t lift_tls[8];
 static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }
 static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }
@@ -30,8 +31,9 @@ static lift_x01 asm_45c71c(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
                    double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
   uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7, lift_x8_pass};
   u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};
-  alignas(16) unsigned char stack[0x4000];
-  uint64_t sp = (uint64_t)(stack + sizeof stack); int fn = 0, fz = 0, fc = 0, fv = 0;
+  alignas(16) unsigned char stack[0x4000 + 0x80];  // the top 0x80 bytes: the caller's stack arguments
+  uint64_t sp = (uint64_t)(stack + 0x4000); int fn = 0, fz = 0, fc = 0, fv = 0;
+  if (lift_sp_pass) { memcpy(stack + 0x4000, (const void *)lift_sp_pass, 0x80); lift_sp_pass = 0; }
   (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;
   x[8] = (uint32_t)((uint32_t)x[0] & 0xffULL);
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x6ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
@@ -42,7 +44,7 @@ static lift_x01 asm_45c71c(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[10] = x[10] + (x[11] << 2);
   x[8] = (uint32_t)(((uint32_t)x[0] >> 8) & 0xffULL);
   x[9] = (uint64_t)&LIFT_DATA_AT(0x903b24UL);
-  switch (x[10]) { case 0x45c748ULL: goto L_45c748; case 0x45c764ULL: goto L_45c764; case 0x45c780ULL: goto L_45c780; case 0x45c79cULL: goto L_45c79c; case 0x45c7a8ULL: goto L_45c7a8; case 0x45c7c4ULL: goto L_45c7c4; case 0x45c7e0ULL: goto L_45c7e0; default: abort(); }  // jump table
+  switch (x[10]) { case 0x45c748ULL: goto L_45c748; case 0x45c758ULL: goto L_45c758; case 0x45c760ULL: goto L_45c760; case 0x45c764ULL: goto L_45c764; case 0x45c770ULL: goto L_45c770; case 0x45c774ULL: goto L_45c774; case 0x45c780ULL: goto L_45c780; case 0x45c798ULL: goto L_45c798; case 0x45c79cULL: goto L_45c79c; case 0x45c7a8ULL: goto L_45c7a8; case 0x45c7b4ULL: goto L_45c7b4; case 0x45c7c4ULL: goto L_45c7c4; case 0x45c7d0ULL: goto L_45c7d0; case 0x45c7e0ULL: goto L_45c7e0; case 0x45c7f0ULL: goto L_45c7f0; case 0x45c800ULL: goto L_45c800; default: abort(); }  // jump table
 L_45c748:;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac2158UL)), 8); x[9] = (uint64_t)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(x[9]), 4); x[10] = (uint64_t)t; }
@@ -50,10 +52,12 @@ L_45c748:;
 L_45c758:;
   x[8] = (uint32_t)((uint32_t)x[10] | 0x1000000ULL);
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)(x[9]), &t, 4); }
+L_45c760:;
   return lift_x01{x[0], x[1]};
 L_45c764:;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac3778UL)), 8); x[9] = (uint64_t)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(x[9]), 4); x[10] = (uint64_t)t; }
+L_45c770:;
   if ((uint32_t)x[8] == 0) goto L_45c7d4;
 L_45c774:;
   x[8] = (uint32_t)((uint32_t)x[10] | 0x800000ULL);
@@ -66,6 +70,7 @@ L_45c780:;
 L_45c790:;
   x[8] = (uint32_t)((uint32_t)x[10] & 0xfeffffffULL);
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)(x[9]), &t, 4); }
+L_45c798:;
   return lift_x01{x[0], x[1]};
 L_45c79c:;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac4c10UL)), 8); x[9] = (uint64_t)t; }
@@ -73,6 +78,7 @@ L_45c79c:;
 L_45c7a8:;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac3778UL)), 8); x[9] = (uint64_t)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(x[9]), 4); x[10] = (uint64_t)t; }
+L_45c7b4:;
   if ((uint32_t)x[8] == 0) goto L_45c7f8;
   x[8] = (uint32_t)((uint32_t)x[10] | 0x2000000ULL);
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)(x[9]), &t, 4); }
@@ -80,6 +86,7 @@ L_45c7a8:;
 L_45c7c4:;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac2158UL)), 8); x[9] = (uint64_t)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(x[9]), 4); x[10] = (uint64_t)t; }
+L_45c7d0:;
   if ((uint32_t)x[8] != 0) goto L_45c774;
 L_45c7d4:;
   x[8] = (uint32_t)((uint32_t)x[10] & 0xff7fffffULL);
@@ -89,11 +96,13 @@ L_45c7e0:;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac0480UL)), 8); x[9] = (uint64_t)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)(x[9]), 2); x[10] = (uint64_t)t; }
   if ((uint32_t)x[8] == 0) goto L_45c804;
+L_45c7f0:;
   x[8] = (uint32_t)((uint32_t)x[10] | 0x400ULL);
   goto L_45c808;
 L_45c7f8:;
   x[8] = (uint32_t)((uint32_t)x[10] & 0xfdffffffULL);
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)(x[9]), &t, 4); }
+L_45c800:;
   return lift_x01{x[0], x[1]};
 L_45c804:;
   x[8] = (uint32_t)((uint32_t)x[10] & 0xfffffbffULL);
