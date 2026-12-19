@@ -1,0 +1,8 @@
+{
+  "name": "valkyrie-profile-native-port",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "sdl2",
+    "zlib"
+  ]
+}

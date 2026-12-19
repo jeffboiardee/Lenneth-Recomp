@@ -1,0 +1,459 @@
+// Boot entry for the lifted libMyGame code. It loads the data image, creates an offscreen ANGLE GLES 2.0
+// context, runs the hand-ported JNI_OnLoad, then drives the lifted Java_..._nativeInit and nativeRender
+// entry points the way the Android renderer thread does.
+
+
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <jni.h>
+
+#include "data_image.h"
+#include "fn_table.h"
+#include "host_window.h"
+
+// Hand port in native_port/lift/jni_onload.cpp.
+extern "C" jint JNI_OnLoad(JavaVM* vm, void* reserved);
+// Lifted FileUtilsAndroid::setassetmanager; native_port/lift/file_utils_path_port.cpp.
+void lift_file_utils_set_asset_manager(void* manager);
+
+// EGL and GLES come from the prebuilt ANGLE libraries that the build links directly.
+extern "C" {
+typedef void* EGLDisplay;
+typedef void* EGLContext;
+typedef void* EGLSurface;
+typedef void* EGLConfig;
+typedef int32_t EGLint;
+typedef unsigned int EGLBoolean;
+typedef unsigned int EGLenum;
+typedef intptr_t EGLAttrib;
+
+EGLDisplay eglGetPlatformDisplay(EGLenum platform, void* native, const EGLAttrib* attribs);
+EGLBoolean eglInitialize(EGLDisplay display, EGLint* major, EGLint* minor);
+EGLBoolean eglChooseConfig(EGLDisplay display, const EGLint* attribs, EGLConfig* configs, EGLint size,
+                           EGLint* count);
+EGLBoolean eglBindAPI(EGLenum api);
+EGLContext eglCreateContext(EGLDisplay display, EGLConfig config, EGLContext share, const EGLint* attribs);
+EGLSurface eglCreatePbufferSurface(EGLDisplay display, EGLConfig config, const EGLint* attribs);
+EGLBoolean eglMakeCurrent(EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext ctx);
+EGLint eglGetError(void);
+EGLSurface eglCreateWindowSurface(EGLDisplay display, EGLConfig config, void* native_window, const EGLint* attribs);
+EGLBoolean eglSwapBuffers(EGLDisplay display, EGLSurface surface);
+EGLBoolean eglSwapInterval(EGLDisplay display, EGLint interval);
+
+void glViewport(int x, int y, int w, int h);
+void glClearColor(float r, float g, float b, float a);
+void glClear(unsigned int mask);
+void glFinish(void);
+void glReadPixels(int x, int y, int w, int h, unsigned int format, unsigned int type, void* pixels);
+}
+
+namespace {
+
+constexpr EGLenum kEglPlatformAngle = 0x3202;
+constexpr EGLAttrib kEglPlatformAngleType = 0x3203;
+constexpr EGLAttrib kEglPlatformAngleTypeMetal = 0x3489;
+constexpr EGLAttrib kEglPlatformAngleDeviceType = 0x3209;
+constexpr EGLAttrib kEglPlatformAngleDeviceTypeHardware = 0x320A;
+constexpr EGLint kEglNone = 0x3038;
+constexpr EGLint kEglSurfaceType = 0x3033;
+constexpr EGLint kEglPbufferBit = 0x0001;
+constexpr EGLint kEglWindowBit = 0x0004;
+constexpr EGLint kEglRenderableType = 0x3040;
+constexpr EGLint kEglOpenGlEs2Bit = 0x0004;
+constexpr EGLint kEglRedSize = 0x3024;
+constexpr EGLint kEglGreenSize = 0x3023;
+constexpr EGLint kEglBlueSize = 0x3022;
+constexpr EGLint kEglAlphaSize = 0x3021;
+constexpr EGLint kEglWidth = 0x3057;
+constexpr EGLint kEglHeight = 0x3056;
+constexpr EGLint kEglContextClientVersion = 0x3098;
+constexpr EGLenum kEglOpenGlEsApi = 0x30A0;
+constexpr unsigned int kGlColorBufferBit = 0x4000;
+constexpr unsigned int kGlRgba = 0x1908;
+constexpr unsigned int kGlUnsignedByte = 0x1401;
+
+// Registration keys are ELF vaddrs (Ghidra address minus 0x100000).
+// Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeInit, Ghidra 0x6f557c.
+constexpr unsigned long kNativeInitVaddr = 0x5f557cUL;
+// Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeRender, Ghidra 0x6f685c. It calls Director's mainLoop slot.
+constexpr unsigned long kNativeRenderVaddr = 0x5f685cUL;
+// Placeholder surface size until the window size is wired from the host.
+constexpr int kViewWidth = 1280;
+constexpr int kViewHeight = 720;
+// Default frame count; VALKYRIE_FRAMES overrides it. Frames are paced at ~60 Hz so time-based animations advance.
+constexpr int kDefaultFrameCount = 3;
+constexpr int kFrameIntervalMs = 16;
+
+int frame_count_from_env() {
+    const char* value = std::getenv("VALKYRIE_FRAMES");
+    if (value == nullptr || *value == '\0') {
+        return kDefaultFrameCount;
+    }
+    const long parsed = std::strtol(value, nullptr, 10);
+    return parsed > 0 ? static_cast<int>(parsed) : kDefaultFrameCount;
+}
+
+// Looks up a lifted body by its vaddr. A missing body is a fatal boot error.
+template <typename Fn>
+Fn lifted_body(unsigned long vaddr) {
+    auto it = lift_fn_table().find(vaddr);
+    if (it == lift_fn_table().end()) {
+        std::fprintf(stderr, "no lifted body registered at vaddr 0x%lx\n", vaddr);
+        std::exit(3);
+    }
+    return reinterpret_cast<Fn>(it->second);
+}
+
+// Set by create_context; used by the frame loop to present in windowed mode.
+EGLDisplay g_display = nullptr;
+EGLSurface g_surface = nullptr;
+
+// Creates the ANGLE GLES 2.0 context on a pbuffer (headless) or on the window's native handle.
+bool create_context(void* native_window) {
+    const EGLAttrib display_attribs[] = {
+        kEglPlatformAngleType, kEglPlatformAngleTypeMetal,
+        kEglPlatformAngleDeviceType, kEglPlatformAngleDeviceTypeHardware,
+        kEglNone,
+    };
+    EGLDisplay display = eglGetPlatformDisplay(kEglPlatformAngle, nullptr, display_attribs);
+    if (display == nullptr) {
+        std::fprintf(stderr, "eglGetPlatformDisplay failed: 0x%x\n", eglGetError());
+        return false;
+    }
+    EGLint major = 0;
+    EGLint minor = 0;
+    if (!eglInitialize(display, &major, &minor)) {
+        std::fprintf(stderr, "eglInitialize failed: 0x%x\n", eglGetError());
+        return false;
+    }
+
+    const EGLint config_attribs[] = {
+        kEglSurfaceType, native_window != nullptr ? kEglWindowBit : kEglPbufferBit,
+        kEglRenderableType, kEglOpenGlEs2Bit,
+        kEglRedSize, 8, kEglGreenSize, 8, kEglBlueSize, 8, kEglAlphaSize, 8,
+        kEglNone,
+    };
+    EGLConfig config = nullptr;
+    EGLint config_count = 0;
+    if (!eglChooseConfig(display, config_attribs, &config, 1, &config_count) || config_count < 1) {
+        std::fprintf(stderr, "eglChooseConfig failed: 0x%x\n", eglGetError());
+        return false;
+    }
+    eglBindAPI(kEglOpenGlEsApi);
+
+    const EGLint ctx_attribs[] = {kEglContextClientVersion, 2, kEglNone};
+    EGLContext ctx = eglCreateContext(display, config, nullptr, ctx_attribs);
+    if (ctx == nullptr) {
+        std::fprintf(stderr, "eglCreateContext failed: 0x%x\n", eglGetError());
+        return false;
+    }
+
+    const EGLint pbuffer_attribs[] = {kEglWidth, kViewWidth, kEglHeight, kViewHeight, kEglNone};
+    EGLSurface surface = native_window != nullptr ? eglCreateWindowSurface(display, config, native_window, nullptr)
+                                                  : eglCreatePbufferSurface(display, config, pbuffer_attribs);
+    if (surface == nullptr || !eglMakeCurrent(display, surface, surface, ctx)) {
+        std::fprintf(stderr, "pbuffer/MakeCurrent failed: 0x%x\n", eglGetError());
+        return false;
+    }
+
+    // A clear and readback proves that the lifted GL imports will reach a live context.
+    glViewport(0, 0, 16, 16);
+    glClearColor(0.f, 0.f, 1.f, 1.f);
+    glClear(kGlColorBufferBit);
+    glFinish();
+    unsigned char pixel[4] = {0, 0, 0, 0};
+    glReadPixels(8, 8, 1, 1, kGlRgba, kGlUnsignedByte, pixel);
+    if (pixel[2] < 200) {
+        std::fprintf(stderr, "GL clear readback failed: %u %u %u %u\n", pixel[0], pixel[1], pixel[2], pixel[3]);
+        return false;
+    }
+    g_display = display;
+    g_surface = surface;
+    if (native_window != nullptr) {
+        eglSwapInterval(display, 1);
+    }
+    std::fprintf(stderr, "ANGLE GLES 2.0 context ready (EGL %d.%d, %s)\n", major, minor,
+                 native_window != nullptr ? "window" : "pbuffer");
+    return true;
+}
+
+// Reads the whole default framebuffer after the frame loop and reports its distinct colors. The pbuffer is sized to
+// the game view, so this shows whether the frames drew anything at the real layout.
+void report_frame_pixels() {
+    const size_t count = static_cast<size_t>(kViewWidth) * kViewHeight;
+    std::vector<unsigned char> pixels(count * 4, 0);
+    glFinish();
+    glReadPixels(0, 0, kViewWidth, kViewHeight, kGlRgba, kGlUnsignedByte, pixels.data());
+    std::vector<unsigned int> colors(count);
+    for (size_t i = 0; i < count; ++i) {
+        colors[i] = pixels[i * 4] | (pixels[i * 4 + 1] << 8) | (pixels[i * 4 + 2] << 16) |
+                    (static_cast<unsigned int>(pixels[i * 4 + 3]) << 24);
+    }
+    std::sort(colors.begin(), colors.end());
+    const size_t distinct = static_cast<size_t>(std::unique(colors.begin(), colors.end()) - colors.begin());
+    std::fprintf(stderr, "framebuffer readback: %zu distinct color(s), first pixel rgba=%u %u %u %u\n", distinct,
+                 pixels[0], pixels[1], pixels[2], pixels[3]);
+
+    // Optional image dump for visual inspection. GL rows are bottom-up, so they are written top-down.
+    if (const char* ppm_path = std::getenv("VALKYRIE_DUMP_PPM"); ppm_path != nullptr && *ppm_path != '\0') {
+        if (FILE* f = std::fopen(ppm_path, "wb"); f != nullptr) {
+            std::fprintf(f, "P6\n%d %d\n255\n", kViewWidth, kViewHeight);
+            for (int y = kViewHeight - 1; y >= 0; --y) {
+                for (int x = 0; x < kViewWidth; ++x) {
+                    std::fwrite(&pixels[(static_cast<size_t>(y) * kViewWidth + x) * 4], 1, 3, f);
+                }
+            }
+            std::fclose(f);
+            std::fprintf(stderr, "framebuffer written to %s\n", ppm_path);
+        }
+    }
+}
+
+// Director::getInstance (ELF 0x73b614); the GLView is at +0xf0 and the EventDispatcher at +0xb0.
+constexpr unsigned long kDirectorGetInstance = 0x73b614UL;
+constexpr unsigned long kEventKeyboardCtor = 0x749f24UL;
+constexpr unsigned long kEventDispatcherDispatch = 0x743154UL;
+
+unsigned char* director() {
+    return reinterpret_cast<unsigned char* (*)()>(lift_resolve(kDirectorGetInstance))();
+}
+
+// Touches go to GLView::handleTouchesBegin/Move/End/Cancel (vtable +0xe0/+0xe8/+0xf8/+0x100), as the
+// Cocos2dxRenderer.nativeTouches* JNI entry points do. Coordinates are surface pixels, origin top-left.
+void dispatch_touch(int phase, int id, float x, float y) {
+    unsigned char* dir = director();
+    void* glview = dir != nullptr ? *reinterpret_cast<void**>(dir + 0xf0) : nullptr;
+    if (glview == nullptr) {
+        return;
+    }
+    static const unsigned long kSlots[] = {0xe0, 0xe8, 0xf8, 0x100};
+    long ids[1] = {id};
+    float xs[1] = {x};
+    float ys[1] = {y};
+    void* slot = reinterpret_cast<void*>(*reinterpret_cast<unsigned long*>(glview) + kSlots[phase & 3]);
+    using TouchFn = void (*)(void*, int, long*, float*, float*);
+    reinterpret_cast<TouchFn>(lift_resolve(*reinterpret_cast<unsigned long*>(slot)))(glview, 1, ids, xs, ys);
+}
+
+// Keys are dispatched as cocos2d::EventKeyboard through the Director's EventDispatcher, as GLViewImpl does on
+// desktop cocos2d-x. The game's keyboard listener (fine_lib::Lib_Input) maps them to pad bits.
+void dispatch_key(int key, bool pressed) {
+    unsigned char* dir = director();
+    void* dispatcher = dir != nullptr ? *reinterpret_cast<void**>(dir + 0xb0) : nullptr;
+    if (dispatcher == nullptr) {
+        return;
+    }
+    alignas(16) unsigned char event[0x40] = {};
+    reinterpret_cast<void (*)(void*, int, bool)>(lift_resolve(kEventKeyboardCtor))(event, key, pressed);
+    reinterpret_cast<void (*)(void*, void*)>(lift_resolve(kEventDispatcherDispatch))(dispatcher, event);
+}
+
+// Scripted input for headless testing: VALKYRIE_INPUT="<frame>:tap:<x>,<y>;<frame>:key:<keycode>;...". A tap begins at
+// <frame> and ends 6 frames later at the same point; a key is pressed at <frame> and released 6 frames later.
+struct ScriptedInput {
+    int frame;
+    bool is_key;
+    int key;
+    float x, y;
+};
+
+std::vector<ScriptedInput> scripted_input_from_env() {
+    std::vector<ScriptedInput> out;
+    const char* env = std::getenv("VALKYRIE_INPUT");
+    if (env == nullptr) {
+        return out;
+    }
+    std::string spec(env);
+    size_t pos = 0;
+    while (pos < spec.size()) {
+        size_t end = spec.find(';', pos);
+        if (end == std::string::npos) {
+            end = spec.size();
+        }
+        const std::string item = spec.substr(pos, end - pos);
+        ScriptedInput in{};
+        char kind[8] = {};
+        if (std::sscanf(item.c_str(), "%d:%7[a-z]:%f,%f", &in.frame, kind, &in.x, &in.y) >= 3) {
+            in.is_key = std::string(kind) == "key";
+            in.key = static_cast<int>(in.x);
+            out.push_back(in);
+        } else {
+            std::fprintf(stderr, "VALKYRIE_INPUT: cannot parse '%s'\n", item.c_str());
+        }
+        pos = end + 1;
+    }
+    return out;
+}
+
+void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
+    constexpr int kHoldFrames = 6;
+    for (const ScriptedInput& in : script) {
+        const bool down = frame == in.frame;
+        const bool up = frame == in.frame + kHoldFrames;
+        if (!down && !up) {
+            continue;
+        }
+        std::fprintf(stderr, "scripted input: frame %d %s %s\n", frame + 1, in.is_key ? "key" : "tap",
+                     down ? "down" : "up");
+        if (in.is_key) {
+            dispatch_key(in.key, down);
+        } else {
+            dispatch_touch(down ? 0 : 2, 0, in.x, in.y);
+        }
+    }
+}
+
+bool windowed_from_args(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--window") {
+            return true;
+        }
+    }
+    const char* env = std::getenv("VALKYRIE_WINDOW");
+    return env != nullptr && *env != '\0' && *env != '0';
+}
+
+}  // namespace
+
+// TEMP-DEBUG: backtrace on crash while bringing up the input layer. Remove before finishing.
+#include <execinfo.h>
+#include <csignal>
+#include <unistd.h>
+#include <dlfcn.h>
+#include <sys/ucontext.h>
+static void temp_debug_crash(int sig, siginfo_t* info, void* ctx) {
+    auto* uc = static_cast<ucontext_t*>(ctx);
+    std::fprintf(stderr, "TEMP crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr,
+                 (void*)uc->uc_mcontext->__ss.__pc, (void*)uc->uc_mcontext->__ss.__lr);
+    for (int i = 0; i < 29; ++i) std::fprintf(stderr, "  x%d=%#llx%s", i, uc->uc_mcontext->__ss.__x[i], (i % 4 == 3) ? "\n" : "");
+    std::fprintf(stderr, "\n");
+    Dl_info di;
+    if (dladdr((void*)uc->uc_mcontext->__ss.__pc, &di) && di.dli_sname)
+        std::fprintf(stderr, "  pc sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__pc - (char*)di.dli_saddr));
+    if (dladdr((void*)uc->uc_mcontext->__ss.__lr, &di) && di.dli_sname)
+        std::fprintf(stderr, "  lr sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__lr - (char*)di.dli_saddr));
+    void* frames[64];
+    int n = backtrace(frames, 64);
+    backtrace_symbols_fd(frames, n, STDERR_FILENO);
+    _exit(128 + sig);
+}
+
+int main(int argc, char** argv) {
+    // Run the crash handler on its own stack so a stack overflow (runaway recursion in lifted code) still reports.
+    static unsigned char crash_stack[1 << 18];
+    stack_t alt{};
+    alt.ss_sp = crash_stack;
+    alt.ss_size = sizeof(crash_stack);
+    sigaltstack(&alt, nullptr);
+    struct sigaction sa{};
+    sa.sa_sigaction = temp_debug_crash;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigaction(SIGSEGV, &sa, nullptr);
+    sigaction(SIGBUS, &sa, nullptr);
+    sigaction(SIGILL, &sa, nullptr);
+    sigaction(SIGTRAP, &sa, nullptr);
+    sigaction(SIGABRT, &sa, nullptr);
+
+    // host_symbols.cpp (auto-generated by lift_boot.py's PLT-import scan) mis-binds vaddr 0x3214d4
+    // to the host libc exit() function: the generator matched by the short demangled name "exit",
+    // but that address is actually the real, defined DownloadScene::exit() (a trivial no-op; see
+    // analysis/cpk_decomp/0x4214d4.c), not an external import. Left as-is, the scene-manager's
+    // "scene end" virtual call would invoke host exit() with a garbage status code instead of
+    // returning. Overriding here (after all static initializers, including host_symbols.cpp's,
+    // have run) guarantees this wins regardless of translation-unit init order.
+    lift_fn_table()[0x3214d4UL] = reinterpret_cast<void*>(+[](void*) {});
+    // Same mis-binding for bootpspScene::exit() at 0x31933c (analysis/t9_decomp/0x41933c.c is just `return;`). Without
+    // this the scene switch from the logo scene to the title scene called exit() with a garbage status (rc=48).
+    lift_fn_table()[0x31933cUL] = reinterpret_cast<void*>(+[](void*) {});
+
+    const bool windowed = windowed_from_args(argc, argv);
+    const char* image_path = LIFT_DATA_IMAGE_PATH;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) != "--window") {
+            image_path = argv[i];
+        }
+    }
+    if (lift_data_load(image_path) != 0) {
+        std::fprintf(stderr, "failed to load data image: %s\n", image_path);
+        return 1;
+    }
+    std::fprintf(stderr, "data image loaded: %s\n", image_path);
+
+    void* native_window = nullptr;
+    if (windowed && !host_window_open("Valkyrie Profile: Lenneth", kViewWidth, kViewHeight, &native_window)) {
+        return 1;
+    }
+    if (!create_context(native_window)) {
+        return 1;
+    }
+
+    JavaVM vm{};
+    std::fprintf(stderr, "running JNI_OnLoad\n");
+    JNI_OnLoad(&vm, nullptr);
+    std::fprintf(stderr, "JNI_OnLoad returned\n");
+
+    // Stands in for Java_..._nativeSetContext, which needs a JNIEnv this host does not have. The
+    // asset shim ignores the manager pointer and reads files from VALKYRIE_ASSET_ROOT.
+    static char asset_manager_placeholder;
+    lift_file_utils_set_asset_manager(&asset_manager_placeholder);
+
+    using NativeInitFn = void (*)(void*, void*, int, int);
+    using NativeRenderFn = void (*)();
+    lifted_body<NativeInitFn>(kNativeInitVaddr)(nullptr, nullptr, kViewWidth, kViewHeight);
+    std::fprintf(stderr, "nativeInit returned\n");
+
+    auto native_render = lifted_body<NativeRenderFn>(kNativeRenderVaddr);
+    std::set_terminate([]() {
+        if (auto ex = std::current_exception()) {
+            try { std::rethrow_exception(ex); }
+            catch (const std::exception& e) { std::fprintf(stderr, "TERMINATE: %s\n", e.what()); }
+            catch (...) { std::fprintf(stderr, "TERMINATE: non-std exception\n"); }
+        }
+        void* bt[64];
+        int n = backtrace(bt, 64);
+        backtrace_symbols_fd(bt, n, 2);
+        std::abort();
+    });
+    // Headless runs VALKYRIE_FRAMES frames and reports the framebuffer. Windowed runs until the window closes (or
+    // VALKYRIE_FRAMES, if set), presenting each frame. Both are paced to 60 Hz: the game logic is frame-based.
+    const char* frames_env = std::getenv("VALKYRIE_FRAMES");
+    const int frame_count = windowed && (frames_env == nullptr || *frames_env == '\0') ? -1 : frame_count_from_env();
+    const HostInputSink sink{dispatch_touch, dispatch_key};
+    const std::vector<ScriptedInput> script = scripted_input_from_env();
+    using Clock = std::chrono::steady_clock;
+    auto next_frame = Clock::now();
+    for (int frame = 0; frame_count < 0 || frame < frame_count; ++frame) {
+        if (windowed && !host_window_pump(sink)) {
+            break;
+        }
+        run_scripted_input(script, frame);
+        native_render();
+        if (windowed) {
+            eglSwapBuffers(g_display, g_surface);
+        } else {
+            std::fprintf(stderr, "frame %d rendered\n", frame + 1);
+        }
+        next_frame += std::chrono::microseconds(1000000 / 60);
+        const auto now = Clock::now();
+        if (next_frame > now) {
+            std::this_thread::sleep_until(next_frame);
+        } else if (now - next_frame > std::chrono::milliseconds(100)) {
+            next_frame = now;  // fell behind (breakpoint, load stall): do not try to catch up
+        }
+    }
+    if (windowed) {
+        host_window_close();
+    } else {
+        report_frame_pixels();
+    }
+    return 0;
+}

@@ -1,0 +1,19 @@
+# Original game files and derived data (large, not redistributable)
+/raw_apk/
+/raw_obb/
+/extracted/
+/decompiled_java/
+/analysis/
+/build/
+
+# Build output
+/native_port/build/
+/native_port/dist/
+/native_port/dist_macos_arm64/
+
+# Lift-loop scratch (Ghidra projects, logs, run dir with ANGLE symlinks)
+/matching/loop/work/
+
+__pycache__/
+*.pyc
+.DS_Store

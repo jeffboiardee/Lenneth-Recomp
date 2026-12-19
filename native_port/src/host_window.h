@@ -1,0 +1,22 @@
+// SDL2 window and input for valkyrie_game. The window supplies the native handle ANGLE renders into; input is
+// translated to what the Android build received: touches in surface pixels and cocos2d::EventKeyboard key codes
+// (the game maps keys to PS1 pad bits in getKeyboardMask).
+#pragma once
+
+#include <functional>
+
+struct HostInputSink {
+    // phase: 0 begin, 1 move, 2 end, 3 cancel. x/y are surface pixels, origin top-left (Android convention).
+    std::function<void(int phase, int id, float x, float y)> touch;
+    // key: cocos2d::EventKeyboard::KeyCode value.
+    std::function<void(int key, bool pressed)> key;
+};
+
+// Opens a window whose drawable is width x height pixels. On success *native_window is the EGLNativeWindowType
+// for eglCreateWindowSurface (CAMetalLayer* on macOS, HWND on Windows, X11 Window on Linux).
+bool host_window_open(const char *title, int width, int height, void **native_window);
+
+// Drains pending events into the sink. Returns false once the window was closed.
+bool host_window_pump(const HostInputSink &sink);
+
+void host_window_close();

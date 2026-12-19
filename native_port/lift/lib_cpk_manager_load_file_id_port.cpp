@@ -1,0 +1,62 @@
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+#include "native_port/lift/cpk_archive.h"
+#include "native_port/lift/engine_stubs.h"
+#include "native_port/lift/fn_table.h"
+#include "native_port/lift/ghidra_shim.h"
+
+// Hand port of fine_lib::Lib_CPKManager::loadFileIDsub(int archive, int id, void **out, bool async)
+// (vaddr 0x3033c0). The original asks the criFs binder for the file size, callocs size + 0x10 bytes,
+// starts a criFsLoader load and (when !async) pumps criFs_ExecuteMain until the load completes.
+// On the host the archive slot (self + archive*0x10) holds a valkyrie::cpk::Archive* (see
+// lib_cpk_manager_bind_port.cpp), so the file is read synchronously; the async flag only affects when
+// the data lands, and synchronous delivery is always valid for callers that poll for completion.
+//
+// Layout (from the decompile): self+0x58 = file size (written, returned as int), self+0x88 = loader
+// handle (left 0 here: no loader exists), self+0x90 = loader status (left untouched).
+
+undefined4 fine_lib_Lib_CPKManager_loadFileIDsub(Lib_CPKManager *self, int archive_index, int file_id, void **out, bool /*async*/) {
+    auto *base = reinterpret_cast<unsigned char *>(self);
+    *reinterpret_cast<std::int64_t *>(base + 0x58) = 0;
+    *reinterpret_cast<std::int64_t *>(base + 0x88) = 0;
+    if (std::getenv("VALKYRIE_TRACE_CPK")) {
+        std::fprintf(stderr, "[valkyrie] loadFileIDsub call archive=%d id=%d out=%p\n", archive_index, file_id, static_cast<void *>(out));
+    }
+    if (out == nullptr) {
+        return 0;
+    }
+    *out = nullptr;
+
+    auto *archive = *reinterpret_cast<valkyrie::cpk::Archive **>(base + static_cast<long>(archive_index) * 0x10);
+    if (archive == nullptr) {
+        std::fprintf(stderr, "[valkyrie] loadFileIDsub: archive slot %d is not bound\n", archive_index);
+        return 0;
+    }
+    const valkyrie::cpk::Entry *entry = archive->find_by_id(static_cast<std::uint32_t>(file_id));
+    if (entry == nullptr) {
+        std::fprintf(stderr, "[valkyrie] loadFileIDsub: archive %d has no file id %d\n", archive_index, file_id);
+        return 0;
+    }
+    const std::vector<unsigned char> bytes = archive->read(*entry);
+    *reinterpret_cast<std::int64_t *>(base + 0x58) = static_cast<std::int64_t>(bytes.size());
+    if (bytes.empty()) {
+        return 0;
+    }
+    void *buffer = std::calloc(1, bytes.size() + 0x10);  // the original over-allocates by 0x10
+    if (buffer == nullptr) {
+        return 0;
+    }
+    std::memcpy(buffer, bytes.data(), bytes.size());
+    *out = buffer;
+    if (std::getenv("VALKYRIE_TRACE_CPK")) {
+        std::fprintf(stderr, "[valkyrie] loadFileIDsub archive=%d id=%d size=%zu comp=%u first=%02x%02x%02x%02x %02x%02x%02x%02x\n", archive_index, file_id, bytes.size(), entry->compressed_size, bytes[0], bytes.size() > 1 ? bytes[1] : 0, bytes.size() > 2 ? bytes[2] : 0, bytes.size() > 3 ? bytes[3] : 0, bytes.size() > 4 ? bytes[4] : 0, bytes.size() > 5 ? bytes[5] : 0, bytes.size() > 6 ? bytes[6] : 0, bytes.size() > 7 ? bytes[7] : 0);
+    }
+    return static_cast<undefined4>(bytes.size());
+}
+
+static lift_fn_register lift_reg_lib_cpk_manager_load_file_id_sub(
+    0x3033c0UL, reinterpret_cast<void *>(static_cast<undefined4 (*)(Lib_CPKManager *, int, int, void **, bool)>(&fine_lib_Lib_CPKManager_loadFileIDsub)));

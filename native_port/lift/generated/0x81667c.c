@@ -1,0 +1,15 @@
+#include "native_port/lift/ghidra_shim.h"
+#include "native_port/lift/engine_stubs.h"
+#include "native_port/lift/image_lib_stubs.h"
+// isFlippedX @ 0x81667c
+
+/* cocos2d_Sprite_isFlippedX() const */
+
+unsigned long __thiscall cocos2d_Sprite_isFlippedX(Sprite *self)
+
+{
+  return ((unsigned char *)self)[0x4b1];
+}
+
+
+static lift_fn_register lift_reg_cocos2d_Sprite_isFlippedX(0x71667cUL, (void *)static_cast<unsigned long (*)(Sprite *)>(&cocos2d_Sprite_isFlippedX));

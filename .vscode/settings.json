@@ -1,0 +1,10 @@
+{
+  "chat.promptFiles": true,
+  "github.copilot.chat.codeGeneration.useInstructionFiles": true,
+  "cmake.configureOnOpen": false,
+  "files.associations": {
+    "*.s": "arm",
+    "*.inc": "arm",
+    "*.prompt.md": "markdown"
+  }
+}
