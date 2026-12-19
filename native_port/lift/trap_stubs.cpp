@@ -289,3 +289,19 @@ extern "C" void lift_trap_164(void) __asm__("_CVPSystemData_Save");
 extern "C" void lift_trap_164(void) { lift_trap_report("_CVPSystemData_Save"); }
 extern "C" void lift_trap_165(void) __asm__("__Z14LiteDraw_beginP8LiteDraw");
 extern "C" void lift_trap_165(void) { lift_trap_report("__Z14LiteDraw_beginP8LiteDraw"); }
+extern "C" void lift_trap_166(void) __asm__("__Z39CMenuOptionPropHelp_CMenuOptionPropHelpP19CMenuOptionPropHelpi");
+extern "C" void lift_trap_166(void) { lift_trap_report("__Z39CMenuOptionPropHelp_CMenuOptionPropHelpP19CMenuOptionPropHelpi"); }
+extern "C" void lift_trap_167(void) __asm__("__Z41CMenuOptionInnerHelp_CMenuOptionInnerHelpP20CMenuOptionInnerHelpii");
+extern "C" void lift_trap_167(void) { lift_trap_report("__Z41CMenuOptionInnerHelp_CMenuOptionInnerHelpP20CMenuOptionInnerHelpii"); }
+extern "C" void lift_trap_168(void) __asm__("__Z13XpFont_drawChP6XpFontPyPPhffffj");
+extern "C" void lift_trap_168(void) { lift_trap_report("__Z13XpFont_drawChP6XpFontPyPPhffffj"); }
+extern "C" void lift_trap_169(void) __asm__("__Z28CMenuOptionLicense_drawTextsP18CMenuOptionLicensei");
+extern "C" void lift_trap_169(void) { lift_trap_report("__Z28CMenuOptionLicense_drawTextsP18CMenuOptionLicensei"); }
+extern "C" void lift_trap_170(void) __asm__("_fine_lib_AndroidStoreManager_analysisPuchaseData");
+extern "C" void lift_trap_170(void) { lift_trap_report("_fine_lib_AndroidStoreManager_analysisPuchaseData"); }
+extern "C" void lift_trap_174(void) __asm__("__Z10BuyDLCItemi");
+extern "C" void lift_trap_174(void) { lift_trap_report("__Z10BuyDLCItemi"); }
+extern "C" void lift_trap_175(void) __asm__("__Z15RecoveryDLCItemv");
+extern "C" void lift_trap_175(void) { lift_trap_report("__Z15RecoveryDLCItemv"); }
+extern "C" void lift_trap_176(void) __asm__("__Z15UpdatePriceListv");
+extern "C" void lift_trap_176(void) { lift_trap_report("__Z15UpdatePriceListv"); }

@@ -251,3 +251,4 @@ static const lift_host_binding lift_host_2bdefc(0x2bdefcUL, "glGetProgramInfoLog
 static const lift_host_binding lift_host_3214d4(0x3214d4UL, "exit", nullptr);
 static const lift_host_binding lift_host_31933c(0x31933cUL, "exit", nullptr);
 static const lift_host_binding lift_host_77cbcc(0x77cbccUL, "realloc", nullptr);
+static const lift_host_binding lift_host_5e7e34(0x5e7e34UL, "exit", nullptr);

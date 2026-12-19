@@ -7,7 +7,7 @@ extern "C" void lift_delete(void *);
 // Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.
 typedef unsigned __int128 u128;
 static uint64_t lift_tls[8];
-static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }
+static inline float lift_f32__0x4ae4a8(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }
 static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }
 static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }
 static inline u128 lift_dbits(double d) { uint64_t b; memcpy(&b, &d, 8); return (u128)b; }
