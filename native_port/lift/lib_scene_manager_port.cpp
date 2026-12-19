@@ -67,11 +67,13 @@ void window_and_sprite_number_step() {
     void *layer = gameLayers[0];
     void *windowManager = reinterpret_cast<void *>(lift_fcall(0x3af550UL));
     lift_fcall(0x3af95cUL, windowManager, layer);
-    void *spriteNumberManager = *reinterpret_cast<void **>(&PTR_singleton_00bc3a60);
+    // The GOT slot holds the address of the singleton pointer (the same holder Lib_SceneManager::update reads).
+    void **holder = reinterpret_cast<void **>(lift_load(&PTR_singleton_00bc3a60, 0, 8));
+    void *spriteNumberManager = *holder;
     if (spriteNumberManager == nullptr) {
         spriteNumberManager = std::calloc(1, 0x30);
         lift_fcall(0x3b0c20UL, spriteNumberManager);
-        *reinterpret_cast<void **>(&PTR_singleton_00bc3a60) = spriteNumberManager;
+        *holder = spriteNumberManager;
     }
     lift_fcall(0x3b0d60UL, spriteNumberManager, layer);
 }

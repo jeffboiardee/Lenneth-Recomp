@@ -4,7 +4,7 @@
 // Hand port of cocos2d::Camera::getVisitingCamera() (Ghidra 0x8bd1c8, vaddr 0x7bd1c8). Returns the camera currently
 // visiting the scene graph, or null outside Scene::render.
 void *cocos2d_Camera_getVisitingCamera(void) {
-    return *reinterpret_cast<void **>(&PTR__visitingCamera_00bc4f58);
+    return *reinterpret_cast<void **>(lift_load(&PTR__visitingCamera_00bc4f58, 0, 8));  // GOT slot -> Camera::_visitingCamera
 }
 
 // Hand port of cocos2d::Camera::getDefaultCamera() (ELF 0x7bd17c). Returns the director's default camera, or null

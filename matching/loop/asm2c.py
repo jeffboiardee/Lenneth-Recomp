@@ -8,7 +8,8 @@ data addresses or kept as vaddrs for code, matching the data image convention. b
 except operator delete / free / __stack_chk_fail. Unsupported instructions abort translation with a message.
 The function keeps its generated name and lift_fn_register line."""
 import re, struct, sys
-R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+import os as _os
+R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 LO = 0x2d8820
 DATA_LO = 0x8c7120  # .rodata onwards is in the data image as host memory; .text addresses stay vaddrs
 DEM = {}
@@ -31,7 +32,7 @@ LIBC = {
     'strncmp': 'strncmp((const char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcpy': 'strcpy((char *)x[0], (const char *)x[1])',
     'strncpy': 'strncpy((char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcat': 'strcat((char *)x[0], (const char *)x[1])',
     'strchr': 'strchr((const char *)x[0], (int)x[1])', 'strstr': 'strstr((const char *)x[0], (const char *)x[1])',
-    'atoi': 'atoi((const char *)x[0])', 'abs': 'abs((int)x[0])',
+    'atoi': 'atoi((const char *)x[0])', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])',
 }
 
 def float_params(mangled):
@@ -51,6 +52,56 @@ def float_params(mangled):
     if 'double' in params: raise Unsupported('double parameter in ' + d)
     return len(re.findall(r'(?:^|, )float(?=,|$)', params))
 
+_SO = None
+def so_read(va, n):
+    """Bytes at a vaddr of the first (R E) LOAD segment, whose file offsets equal its vaddrs."""
+    global _SO
+    if _SO is None: _SO = open(R + '/extracted/lib/arm64-v8a/libMyGame.so', 'rb').read()
+    if va + n > 0xa71a78: raise Unsupported('jump table outside the first segment')
+    return _SO[va:va + n]
+
+def find_jump_tables(ins):
+    """Compiler switch tables: cmp wI,#K; b.hi; adrp/add xT=table; adr xB,base; ldr{b,h,sw} wE,[xT,xI...]; add xD,xB,xE,(lsl|sxtw|sxth|sxtb) #s; br xD."""
+    res = {}
+    for k, (a, op, args) in enumerate(ins):
+        if op != 'br': continue
+        d = args.strip()
+        win = ins[max(0, k - 12):k]
+        add = next(((aa, oo, gg) for aa, oo, gg in reversed(win) if oo == 'add' and gg.split(',')[0].strip() == d), None)
+        if not add: continue
+        q = [t.strip() for t in add[2].split(',')]
+        if len(q) < 3: continue
+        breg, ereg = q[1], q[2]
+        sh = int(re.search(r'#(\d+)', q[3]).group(1)) if len(q) > 3 and '#' in q[3] else 0
+        adr = next((gg for aa, oo, gg in reversed(win) if oo == 'adr' and gg.split(',')[0].strip() == breg), None)
+        ld = next(((oo, gg) for aa, oo, gg in reversed(win) if oo in ('ldrb', 'ldrh', 'ldrsw', 'ldr', 'ldrsb', 'ldrsh')
+                   and gg.split(',')[0].strip().lstrip('wx') == ereg.lstrip('wx')), None)
+        if not adr or not ld: continue
+        base = int(re.search(r'0x([0-9a-f]+)', adr).group(1), 16)
+        mm = re.match(r'\s*\w+,\s*\[(\w+),\s*(\w+)', ld[1])
+        if not mm: continue
+        treg, ireg = mm.group(1), mm.group(2).lstrip('wx')
+        # table address: adrp treg + add treg, treg, #lo
+        tab = None; lo = 0
+        for aa, oo, gg in reversed(ins[:k]):
+            g = [t.strip() for t in gg.split(',')]
+            if oo == 'add' and g[0] == treg and g[1] == treg and g[2].startswith('#'): lo = int(g[2][1:], 0)
+            elif oo == 'adrp' and g[0] == treg:
+                tab = int(re.search(r'0x([0-9a-f]+)', g[1]).group(1), 16) + lo; break
+        if tab is None: continue
+        cnt = None; iregs = {ireg}
+        for aa, oo, gg in reversed(ins[max(0, k - 20):k]):
+            g = [t.strip() for t in gg.split(',')]
+            if g and g[0].lstrip('wx') in iregs and ((oo == 'mov' and len(g) == 2) or (oo == 'and' and len(g) == 3 and g[2] in ('#0xffffffff', '#4294967295'))):
+                iregs.add(g[1].lstrip('wx'))
+            if oo == 'cmp' and g[0].lstrip('wx') in iregs and g[1].startswith('#'): cnt = int(g[1][1:], 0) + 1; break
+        if cnt is None: continue
+        esz, sg = {'ldrb': (1, False), 'ldrsb': (1, True), 'ldrh': (2, False), 'ldrsh': (2, True), 'ldrsw': (4, True), 'ldr': (4, True)}[ld[0]]
+        raw = so_read(tab, esz * cnt)
+        tl = [(base + (int.from_bytes(raw[i * esz:(i + 1) * esz], 'little', signed=sg) << sh)) & 0xffffffffffffffff for i in range(cnt)]
+        res[a] = (int(d.lstrip('x')), tl)
+    return res
+
 def translate(vaddr, size, lines, byname, callees=None):
     ins = []
     for l in lines:
@@ -59,6 +110,7 @@ def translate(vaddr, size, lines, byname, callees=None):
         a = int(m.group(1), 16)
         if vaddr <= a < vaddr + size:
             ins.append((a, m.group(2), m.group(3).split('//')[0].strip()))
+    jtabs = find_jump_tables(ins)  # br address -> (dest reg index, [targets])
     # keep only instructions reachable from the entry (helpers placed after the function are not ours)
     at = {a: (op, args) for a, op, args in ins}
     seen, work = set(), [vaddr]
@@ -68,6 +120,7 @@ def translate(vaddr, size, lines, byname, callees=None):
         seen.add(a); op, args = at[a]
         m = re.search(r'0x([0-9a-f]+)', args.split(',')[-1]) if (op in ('b', 'cbz', 'cbnz', 'tbz', 'tbnz') or op.startswith('b.')) else None
         if m and vaddr <= int(m.group(1), 16) < vaddr + size: work.append(int(m.group(1), 16))
+        if a in jtabs: work.extend(jtabs[a][1])
         if op in ('ret', 'b', 'br'): continue
         work.append(a + 4)
     ins = [t for t in ins if t[0] in seen]
@@ -101,6 +154,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                 if op == 'b' and '<' in args: continue  # tail call
                 raise Unsupported('branch out of function at %x' % a)
             targets.add(t)
+    for _, tl in jtabs.values(): targets.update(tl)
     out, track = [], {}
 
     def addr_c(va):
@@ -258,9 +312,15 @@ def translate(vaddr, size, lines, byname, callees=None):
             imm = int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)
             lane = imm & 0xffffffff; q = lane * 0x0000000100000001
             out.append('  v[%d] = ((u128)0x%xULL << 64) | 0x%xULL;' % (int(p[0][1:].split('.')[0]), q, q)); continue
+        if op == 'movi' and re.search(r'\.(16b|8b)$', p[0]) and p[1].startswith('#'):
+            q = (int(p[1][1:], 0) & 0xff) * 0x0101010101010101
+            hi = q if '.16b' in p[0] else 0
+            out.append('  v[%d] = ((u128)0x%xULL << 64) | 0x%xULL;' % (int(p[0][1:].split('.')[0]), hi, q)); continue
         if op == 'movi':
             if not re.match(r'#0+$', p[1].replace('0x', '')) and p[1] not in ('#0', '#0x0'): raise Unsupported('movi ' + args)
             out.append('  v[%d] = 0;' % int(p[0][1:].split('.')[0])); continue
+        if op == 'adr':
+            wr(p[0], '0x%xULL' % int(re.search(r'0x([0-9a-f]+)', p[1]).group(1), 16)); continue
         if op == 'mrs':
             wr(p[0], '(uint64_t)lift_tls'); continue
         if op in ('ldr', 'ldur', 'ldrb', 'ldrh', 'ldurb', 'ldurh', 'str', 'stur', 'strb', 'strh', 'sturb', 'sturh'):
@@ -307,12 +367,29 @@ def translate(vaddr, size, lines, byname, callees=None):
             n = int(p[0][1:].split('.')[0]); out.append('  v[%d] = ((u128)%s << 64) | (u128)%s;' % (n, rd(p[1]), rd(p[1]))); continue
         if op == 'movi' and '.2d' in p[0] and p[1] == '#0xffffffffffffffff':
             out.append('  v[%d] = ~(u128)0;' % int(p[0][1:].split('.')[0])); continue
+        if op in ('orr', 'and', 'eor', 'bic') and len(p) == 3 and re.search(r'\.(16b|8b)$', p[0]):
+            vn = [int(t[1:].split('.')[0]) for t in p]
+            c = {'orr': '|', 'and': '&', 'eor': '^', 'bic': '& ~'}[op]
+            mask = '' if '.16b' in p[0] else ' & (u128)0xffffffffffffffffULL'
+            out.append('  v[%d] = (v[%d] %s v[%d])%s;' % (vn[0], vn[1], c, vn[2], mask)); continue
         if op in ('orr', 'and', 'eor') and p[2].startswith('#'):
             c = {'orr': '|', 'and': '&', 'eor': '^'}[op]
             wr(p[0], '%s %s 0x%xULL' % (rd(p[1]), c, int(p[2][1:], 0))); continue
         if op in ('orr', 'and', 'eor') and len(p) == 3:
             c = {'orr': '|', 'and': '&', 'eor': '^'}[op]
             wr(p[0], '%s %s %s' % (rd(p[1]), c, rd(p[2]))); continue
+        if op in ('orr', 'and', 'eor', 'bic', 'orn', 'eon') and len(p) == 4 and not p[2].startswith('#'):
+            m = re.match(r'(lsl|lsr|asr|ror) #(\d+)$', p[3])
+            if not m: raise Unsupported('%s %s' % (op, args))
+            w = reg(p[2])[2]; sh = int(m.group(2)); r2 = rd(p[2])
+            if m.group(1) == 'lsl': rhs = '(%s << %d)' % (r2, sh)
+            elif m.group(1) == 'lsr': rhs = '(%s >> %d)' % (r2, sh)
+            elif m.group(1) == 'asr': rhs = '(uint64_t)((int%d_t)%s >> %d)' % (w, r2, sh)
+            else: rhs = '((uint%d_t)%s >> %d | (uint%d_t)%s << %d)' % (w, r2, sh, w, r2, (w - sh) % w)
+            if w == 32: rhs = '(uint64_t)(uint32_t)%s' % rhs
+            if op in ('bic', 'orn', 'eon'): rhs = '~%s' % rhs
+            c = {'orr': '|', 'and': '&', 'eor': '^', 'bic': '&', 'orn': '|', 'eon': '^'}[op]
+            wr(p[0], '%s %s %s' % (rd(p[1]), c, rhs)); continue
         if op in ('subs', 'adds'):
             rhs = '0x%xULL' % int(p[2][1:], 0) if p[2].startswith('#') else rd(p[2])
             d = reg(p[0]); dest = d[1] if d[0] == 'x' else None
@@ -359,6 +436,9 @@ def translate(vaddr, size, lines, byname, callees=None):
         if op == 'bfi':
             lsb, w = int(p[2][1:], 0), int(p[3][1:], 0); mask = ((1 << w) - 1) << lsb
             wr(p[0], '(%s & ~0x%xULL) | ((%s << %d) & 0x%xULL)' % (rd(p[0]), mask, rd(p[1]), lsb, mask)); continue
+        if op == 'bfxil':
+            lsb, w = int(p[2][1:], 0), int(p[3][1:], 0); mask = (1 << w) - 1
+            wr(p[0], '(%s & ~0x%xULL) | ((%s >> %d) & 0x%xULL)' % (rd(p[0]), mask, rd(p[1]), lsb, mask)); continue
         if op in ('ubfiz', 'sbfiz'):
             lsb, w = int(p[2][1:], 0), int(p[3][1:], 0)
             if op == 'ubfiz': wr(p[0], '(%s & 0x%xULL) << %d' % (rd(p[1]), (1 << w) - 1, lsb))
@@ -413,6 +493,9 @@ def translate(vaddr, size, lines, byname, callees=None):
             a2 = fval(p[0]); b2 = '0.0' if p[1].startswith('#') else fval(p[1])
             out.append('  if (%s) { double a = %s, b = %s; if (a != a || b != b) { fn = 0; fz = 0; fc = 1; fv = 1; } else { fn = a < b; fz = a == b; fc = a >= b; fv = 0; } } else { fn = %d; fz = %d; fc = %d; fv = %d; }'
                        % (c, a2, b2, (nz >> 3) & 1, (nz >> 2) & 1, (nz >> 1) & 1, nz & 1)); continue
+        if op in ('smaddl', 'umaddl', 'smsubl', 'umsubl'):
+            sg = op[0] == 's'; t = 'int32_t' if sg else 'uint32_t'; t64 = 'int64_t' if sg else 'uint64_t'
+            wr(p[0], '%s %s (uint64_t)((%s)(%s)%s * (%s)(%s)%s)' % (rd(p[3]), '+' if 'add' in op else '-', t64, t, rd(p[1]), t64, t, rd(p[2]))); continue
         if op in ('smull', 'umull'):
             t = 'int32_t' if op == 'smull' else 'uint32_t'
             wr(p[0], '(uint64_t)((%s)(%s)%s * (%s)(%s)%s)' % ('int64_t' if op == 'smull' else 'uint64_t', t, rd(p[1]), 'int64_t' if op == 'smull' else 'uint64_t', t, rd(p[2]))); continue
@@ -480,6 +563,15 @@ def translate(vaddr, size, lines, byname, callees=None):
         a_ = a
         if op == 'blr':
             flush(); emit_call(rd(p[0]), 4, returns_float(a), 'indirect'); continue
+        if op == 'br' and a in jtabs:
+            flush(); n, tl = jtabs[a]
+            out.append('  switch (x[%d]) { %s default: abort(); }  // jump table' % (n, ' '.join('case 0x%xULL: goto L_%x;' % (t, t) for t in sorted(set(tl)))))
+            continue
+        if op == 'br' and not any(o2 == 'ldp' and g2.replace(' ', '').startswith('x29,x30') for _, o2, g2 in ins[max(0, pos[a] - 8):pos[a]]):
+            raise Unsupported('br %s at %x is neither a recognised jump table nor a tail call' % (args, a))
+        if op == 'br' and not p[0].startswith('x16') and not p[0].startswith('x17'):
+            # indirect tail call (after the epilogue): call through the register, then return its result
+            flush(); emit_call(rd(p[0]), 4, returns_float(a), 'indirect'); out.append('  return RET;'); continue
         tail = False
         if op == 'b':
             t = int(re.search(r'0x([0-9a-f]+)', args).group(1), 16)
@@ -500,6 +592,8 @@ def translate(vaddr, size, lines, byname, callees=None):
             flush()
             if name == '_ZdlPv': out.append('  lift_delete((void *)x[0]);')
             elif name == '_Znwm': out.append('  x[0] = (uint64_t)lift_new(x[0]);')
+            elif name in ('_ZnwmRKSt9nothrow_t', '_Znam', '_ZnamRKSt9nothrow_t'): out.append('  x[0] = (uint64_t)lift_new(x[0]);')
+            elif name in ('_ZdaPv', '_ZdlPvRKSt9nothrow_t', '_ZdaPvRKSt9nothrow_t'): out.append('  lift_delete((void *)x[0]);')
             elif name == 'free': out.append('  free((void *)x[0]);')
             elif name in ('__stack_chk_fail', '_Unwind_Resume', 'abort'): out.append('  abort();')
             elif name == '_ZNSt6__ndk112__next_primeEm':
@@ -552,7 +646,7 @@ def main():
         except Unsupported as e:
             print('%s: unsupported: %s' % (g, e)); continue
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
-             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
+             '#include <cstdlib>', '#include <cstring>', '#include <ctime>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x: translated instruction by instruction from the disassembly by matching/loop/asm2c.py' % (name, va),
              '// (static data initialiser; the Ghidra decompile of it did not compile).',
              'typedef unsigned __int128 u128;', 'static uint64_t lift_tls[8];',
@@ -689,6 +783,7 @@ def by_name_forwarder(path, fn):
     if plain_ret == 'void': body = '  %s;' % call
     elif plain_ret in ('float', 'double'): return None
     elif '*' in plain_ret: body = '  return (%s)(uintptr_t)%s;' % (plain_ret, call)
+    elif plain_ret == 'lift_vreg': body = '  uint64_t r = %s; lift_vreg v{}; memcpy(v.bytes, &r, 8); return v;' % call
     else: body = '  return (%s)%s;' % (plain_ret, call)
     return ['', '// The generated name, kept for callers that link to it by name.'] + decls + [head, '{', body, '}', '']
 
@@ -700,6 +795,10 @@ def main_fn(vaddrs):
     rev = {a: n for n, a in byname.items()}
     for v in vaddrs:
         va = int(v, 16)
+        if va not in sz:  # unnamed local function: size runs to the next symbol
+            import bisect
+            starts = sorted(sz); nxt = starts[bisect.bisect_right(starts, va)]
+            sz[va] = nxt - va
         try:
             body = [l.replace('return RET;', 'return x[0];') for l in translate(va, sz[va], lines, byname)]
         except Unsupported as e:
@@ -709,7 +808,7 @@ def main_fn(vaddrs):
         if os.path.exists(R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)) and '--force' not in sys.argv:
             print('0x%x: generated file exists, not overwriting' % va); continue
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
-             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
+             '#include <cstdlib>', '#include <cstring>', '#include <ctime>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x' % (rev.get(va, '?'), va),
              '// Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.',
              'typedef unsigned __int128 u128;', 'static uint64_t lift_tls[8];',

@@ -3272,7 +3272,7 @@ bool CSprSSBP_StInfoSSAE_IsLongTap(StInfoSSAE *self);
 bool CSprSSBP_StInfoSSAE_IsTrigger(StInfoSSAE *self);
 bool CSprSSBP_StInfoSSAE_IsTriggered(StInfoSSAE *self);
 undefined8 CSprSSBP_StInfoSSAE_Pause(StInfoSSAE *self);
-extern "C" long CSprSSBP_StInfoSSAE_PlayReverse(...);
+lift_vreg CSprSSBP_StInfoSSAE_PlayReverse(StInfoSSAE *self, int param_1, bool param_2);
 void CSprSSBP_StInfoSSAE_SetARGB(StInfoSSAE *self,int param_1,int param_2);
 void CSprSSBP_StInfoSSAE_SetAlpha(StInfoSSAE *self,float param_1);
 void CSprSSBP_StInfoSSAE_SetAutoButtonAnime(StInfoSSAE *self,int param_1,bool param_2);
