@@ -299,6 +299,8 @@ set(LIFT_GAME_EXCLUDED
     0x3e7dcc
     # CMenuTitle::init: compiled inside lift/title_menu_layout_port.cpp, which rearranges the title buttons after it.
     0x43f6f4
+    # CMenuOption::InitTitle: compiled inside lift/option_menu_layout_port.cpp (Extras and Licenses removed).
+    0x42c64c
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c
