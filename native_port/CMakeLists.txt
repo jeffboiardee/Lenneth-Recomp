@@ -74,6 +74,12 @@ endif()
 # The first group failed in the boot-set regen (fail_scan: ok=1076 failed=14). The second group failed after the
 # DisplayLinkDirector::mainLoop reachable set was added (mainloop regen: 79 failed; mainLoop itself is hand-ported).
 set(LIFT_GAME_EXCLUDED
+    # Lib_CRIMovieManager_* C API (init x2, release, prepareMovie, playMovie, isplayMovie, isPreparingMovie): replaced
+    # by the host movie backend in lift/xp_movie_port.cpp (movie step 12; the wrapped CRI player is not lifted)
+    0x3f7a9c 0x3f7b54 0x3f7c2c 0x3f7c98 0x3f7d04 0x3f7e48 0x3f7eb4
+    # ... and the fine_lib::Lib_CRIMovieManager members behind them (init x2, release, prepareMovie, playMovie,
+    # isplayMovie, isPreparingMovie), also ported there
+    0x3f7338 0x3f734c 0x3f7538 0x3f75bc 0x3f75c4 0x3f760c 0x3f7654
     # EventListenerKeyboard/TouchOneByOne/TouchAllAtOnce::init and Keyboard/TouchOneByOne::create: hand-ported in
     # lift/event_listener_lambda_port.cpp (the lifted bodies build their stack std::function as scattered locals)
     0x84bac4 0x84cbfc 0x84d310 0x84b970 0x84ccdc
@@ -322,6 +328,34 @@ else()
     target_link_libraries(valkyrie_game PRIVATE ${SDL2_TARGET})
     if(WIN32)
         target_link_libraries(valkyrie_game PRIVATE SDL2::SDL2main)
+    endif()
+endif()
+# Movie playback (step 12): host USM demuxer + FFmpeg libavcodec decoders (mpeg1video, adpcm_adx), used by
+# lift/xp_movie_port.cpp. FFmpeg is optional: without it movies are skipped (the game's "no movie" path).
+# libavcodec/libavutil are LGPL-2.1+ when FFmpeg is configured without --enable-gpl (vcpkg's default); Homebrew's
+# ffmpeg is a GPL build, so link an LGPL build for redistribution.
+file(GLOB VALKYRIE_MOVIE_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/movie/*.cpp)
+target_sources(valkyrie_game PRIVATE ${VALKYRIE_MOVIE_SOURCES})
+find_package(PkgConfig QUIET)
+if(PKG_CONFIG_FOUND)
+    pkg_check_modules(VALKYRIE_FFMPEG IMPORTED_TARGET libavcodec libavutil)
+endif()
+if(VALKYRIE_FFMPEG_FOUND)
+    target_link_libraries(valkyrie_game PRIVATE PkgConfig::VALKYRIE_FFMPEG)
+    set_source_files_properties(movie/movie_decoder.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG=1)
+    # Host test: decodes every movie in movieData.cpk (tests/movie_decoder_test.cpp).
+    add_executable(movie_decoder_test tests/movie_decoder_test.cpp movie/usm_demuxer.cpp movie/movie_decoder.cpp
+        movie/movie_audio.cpp lift/cpk_archive.cpp)
+    target_include_directories(movie_decoder_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+    target_link_libraries(movie_decoder_test PRIVATE PkgConfig::VALKYRIE_FFMPEG ZLIB::ZLIB)
+else()
+    find_package(FFMPEG QUIET)  # vcpkg's ffmpeg wrapper (FFMPEG_INCLUDE_DIRS / FFMPEG_LIBRARIES)
+    if(FFMPEG_FOUND)
+        target_include_directories(valkyrie_game PRIVATE ${FFMPEG_INCLUDE_DIRS})
+        target_link_libraries(valkyrie_game PRIVATE ${FFMPEG_LIBRARIES})
+        set_source_files_properties(movie/movie_decoder.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG=1)
+    else()
+        message(WARNING "FFmpeg (libavcodec, libavutil) not found: valkyrie_game will skip movies")
     endif()
 endif()
 if(EGL_LIBRARY AND GLESV2_LIBRARY)
