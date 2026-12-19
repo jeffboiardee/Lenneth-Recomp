@@ -465,15 +465,20 @@ def translate(vaddr, size, lines, byname, callees=None):
             continue
         if op == 'ldpsw':
             ad, wb = mem(','.join(p[2:]))
+            ov = re.search(r'x\[%d\](?!\d)' % reg(p[0])[1], ad)  # first destination is also the base: take the address before loading
+            if ov: out.append('  { const uint64_t pa_ = (uint64_t)(%s);' % ad); ad = 'pa_'
             for j, r in enumerate(p[:2]):
                 out.append('  { int32_t t = 0; memcpy(&t, (const void *)((%s) + %d), 4); x[%d] = (uint64_t)(int64_t)t; }' % (ad, 4 * j, reg(r)[1]))
                 track.pop(reg(r)[1], None)
+            if ov: out.append('  }')
             if wb: wr(wb[0], wb[1])
             continue
         if op in ('ldp', 'stp'):
             k, n, b = reg(p[0]); nbytes = b // 8
             ad, wb = mem(','.join(p[2:]))
             t = 'u128' if nbytes == 16 else 'uint%d_t' % b
+            ov = op == 'ldp' and k == 'x' and re.search(r'x\[%d\](?!\d)' % n, ad)  # first destination is also the base
+            if ov: out.append('  { const uint64_t pa_ = (uint64_t)(%s);' % ad); ad = 'pa_'
             for j, r in enumerate(p[:2]):
                 if op == 'ldp':
                     kk, nn, _ = reg(r)
@@ -482,6 +487,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                     if kk == 'x': track.pop(nn, None)
                 else:
                     out.append('  { %s t = (%s)(%s); memcpy((void *)((%s) + %d), &t, %d); }' % (t, t, rd(r), ad, j * nbytes, nbytes))
+            if ov: out.append('  }')
             if wb: wr(wb[0], wb[1])
             continue
         if op == 'fmov':
