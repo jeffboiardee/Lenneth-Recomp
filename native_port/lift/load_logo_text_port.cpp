@@ -13,9 +13,11 @@
 // The decompiler dropped the `this` load and shifted the arguments, so the generated body (0x422c0c) is excluded.
 //
 // CSprSSBP::StInfoSSAE::SetString has two printf-style overloads (ELF 0x2e7a24: (int, char const*, ...) and
-// ELF 0x2e7cb0: (int, int, int, char const*, ...)). They format text into SpriteStudio text parts, which render through
-// FLabel. FLabel is still a TEMP no-op, so these are TEMP no-ops too; they are declared C-variadic so callers use the
-// host variadic ABI. Replace both together with the FLabel port.
+// ELF 0x2e7cb0: (int, int, int, char const*, ...)). They format text into SpriteStudio text part `index` (the FLabel at
+// +0x8d8 + index*0x50, valid while index < +0x30d0) and call FLabel::setString; the second overload also stores x/y at
+// +0x8e0/+0x8e4 first. Ported below.
+
+extern "C" void CSprSSBP_StInfoSSAE_SetString(long, const char *, ...);
 
 namespace {
 
@@ -24,16 +26,115 @@ constexpr unsigned long kSetStringFmt = 0x2e7a24UL;
 
 void cvp_set_string_load_logo(int index, const char *text) {
     void *sprite = *reinterpret_cast<void **>(&LIFT_DATA_AT(kLoadLogoSpriteVaddr));
-    lift_fcall(kSetStringFmt, sprite, index, text);
+    // The C-variadic port reads the format from the variadic tail, so call it by name (not through lift_fcall).
+    (void)kSetStringFmt;
+    CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(sprite), reinterpret_cast<const char *>(static_cast<long>(index)), "%s", text);
 }
 
 }  // namespace
 
-// TEMP: StInfoSSAE::SetString(int, char const*, ...) and (int, int, int, char const*, ...). Text parts are not drawn yet.
-// The decompiler integer-izes the `this` pointer and renders the index as a char* literal, so the first parameter is
-// `long` and the index folds into the variadic tail; callers pass (this, (char*)index, fmt, ...).
-extern "C" void CSprSSBP_StInfoSSAE_SetString(long, const char *, ...) {}
-extern "C" void CSprSSBP_StInfoSSAE_SetString3(long, const char *, ...) {}
+// StInfoSSAE::SetString(int, char const*, ...) and (int, int, int, char const*, ...).
+// Generated callers use the decompiler's signature: `this` is truncated to int ((int)ptr, or an int variable holding
+// it) and the index is rendered as a char* literal. So the first parameter is `long`, the index is the second, and the
+// format and its arguments come through the host variadic tail. Callers must call these by name, not via lift_fcall.
+// Every StInfoSSAE lives in one of CSSBPManager's 12 CSprSSBP info arrays (array at CSprSSBP+0, 0x94 entries of
+// 0x3138 bytes), so the full pointer is recovered from its low 32 bits.
+namespace {
+
+constexpr unsigned long kCSSBPManagerInstanceGot = 0xac35b8;
+constexpr unsigned long kFLabelSetStringFmt = 0x3ab770UL;  // FLabel::setString(char const*, ...)
+constexpr int kSsbpSlots = 12;
+constexpr int kInfoCount = 0x94;
+constexpr unsigned long kInfoStride = 0x3138;
+
+unsigned char *resolve_stinfo(long truncated) {
+    const std::uint64_t full = static_cast<std::uint64_t>(truncated);
+    auto **slot = reinterpret_cast<unsigned char ***>(lift_load(&LIFT_DATA_AT(kCSSBPManagerInstanceGot), 0, 8));
+    unsigned char **mgr = slot ? *slot : nullptr;
+    if (mgr == nullptr) {
+        return nullptr;
+    }
+    const std::uint64_t low = full & 0xffffffffULL;
+    for (int i = 0; i < kSsbpSlots; ++i) {
+        unsigned char *ssbp = mgr[i];
+        if (ssbp == nullptr) {
+            continue;
+        }
+        const std::uint64_t base = reinterpret_cast<std::uint64_t>(*reinterpret_cast<unsigned char **>(ssbp));
+        if (base == 0) {
+            continue;
+        }
+        const std::uint64_t end = base + kInfoCount * kInfoStride;
+        for (std::uint64_t hi = (base >> 32); hi <= (end >> 32); ++hi) {
+            const std::uint64_t cand = (hi << 32) | low;
+            if (cand >= base && cand < end && (cand - base) % kInfoStride == 0) {
+                return reinterpret_cast<unsigned char *>(cand);
+            }
+        }
+    }
+    return nullptr;
+}
+
+// Text part `index`'s FLabel, or null when the index is out of range or the part has no label.
+void *text_part_label(unsigned char *info, long index) {
+    if (info == nullptr || index < 0 || static_cast<std::uint32_t>(index) >= *reinterpret_cast<std::uint32_t *>(info + 0x30d0)) {
+        return nullptr;
+    }
+    return *reinterpret_cast<void **>(info + 0x8d8 + index * 0x50);
+}
+
+// FLabel::setString(fmt, ...) through lift_fcall with the text as the format: escape '%' so it prints verbatim.
+void label_set_text(void *label, const char *text) {
+    char escaped[2048];
+    std::size_t o = 0;
+    for (const char *c = text; *c != '\0' && o + 2 < sizeof escaped; ++c) {
+        escaped[o++] = *c;
+        if (*c == '%') {
+            escaped[o++] = '%';
+        }
+    }
+    escaped[o] = '\0';
+    lift_fcall(kFLabelSetStringFmt, label, static_cast<const char *>(escaped));
+}
+
+}  // namespace
+
+extern "C" void CSprSSBP_StInfoSSAE_SetString(long self, const char *index_as_ptr, ...) {
+    const long index = static_cast<int>(reinterpret_cast<long>(index_as_ptr));
+    unsigned char *info = resolve_stinfo(self);
+    void *label = text_part_label(info, index);
+    if (label == nullptr) {
+        return;
+    }
+    va_list ap;
+    va_start(ap, index_as_ptr);
+    const char *fmt = va_arg(ap, const char *);
+    char buf[0x400];
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    label_set_text(label, buf);
+}
+
+// (int index, int x, int y, char const* fmt, ...): x and y arrive in the variadic tail after the index.
+extern "C" void CSprSSBP_StInfoSSAE_SetString3(long self, const char *index_as_ptr, ...) {
+    const long index = static_cast<int>(reinterpret_cast<long>(index_as_ptr));
+    unsigned char *info = resolve_stinfo(self);
+    void *label = text_part_label(info, index);
+    if (label == nullptr) {
+        return;
+    }
+    va_list ap;
+    va_start(ap, index_as_ptr);
+    const int x = va_arg(ap, int);
+    const int y = va_arg(ap, int);
+    const char *fmt = va_arg(ap, const char *);
+    char buf[0x400];
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    *reinterpret_cast<std::int32_t *>(info + 0x8e0 + index * 0x50) = x;
+    *reinterpret_cast<std::int32_t *>(info + 0x8e4 + index * 0x50) = y;
+    label_set_text(label, buf);
+}
 
 // StInfoSSAE::AddAnime(char const*, int) (ELF 0x2e5940; decompile analysis/addanime_decomp/0x3e5940.c).
 // The original has two branches: with a loaded Lib_SpriteStudio at +0x30 it calls setAnimation/analyzeTreeInfo and
