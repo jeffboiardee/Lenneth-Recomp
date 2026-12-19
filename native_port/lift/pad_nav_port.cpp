@@ -292,7 +292,25 @@ void clear_slot0(unsigned char *cursor) {
 
 // Called by Lib_SceneManager::update right after CCursor::Action.
 void pad_nav_apply_cursor() {
-    g_buttons.swap(g_seen);
+    // While navigation holds a press, some menus (Settings' scroll list) stop asking the other buttons isHit, so the
+    // previous frame's buttons are kept and updated with the ones seen. Otherwise the list is just this frame's.
+    const bool holding = g_nav.active && (g_nav.phase == Phase::Press || g_nav.phase == Phase::Hold ||
+                                          g_nav.phase == Phase::Release);
+    if (holding) {
+        for (const Button &b : g_seen) {
+            bool known = false;
+            for (Button &k : g_buttons) {
+                if (k.ssae == b.ssae) {
+                    k = b;
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) g_buttons.push_back(b);
+        }
+    } else {
+        g_buttons.swap(g_seen);
+    }
     g_seen.clear();
     if (!g_nav.active) return;
     auto *cursor = *reinterpret_cast<unsigned char **>(lift_load(&PTR_s_pInstance_00bc1f68, 0, 8));

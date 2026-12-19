@@ -134,9 +134,10 @@ set(LIFT_GAME_EXCLUDED
     0x422c0c 0x422974
     # Lifted by lift_boot.py --incremental but not compiling yet (value-type ctors into string frames, scaled subscripts,
     # CRI File System API). Their names resolve through vaddr bridges in engine_stubs.h, which abort when reached:
-    # StInfoSSAE::AddAnime, Lib_CPKManager::bindCPKFiles, ScrollModule dtor/addButton/update, CommonDialogWindowBase
+    # StInfoSSAE::AddAnime, Lib_CPKManager::bindCPKFiles, ScrollModule addButton/update, CommonDialogWindowBase
     # ctor/open/update, CommonDialog::addLittleWindowUILine1, cricocos2d::getResourcePath, Lib_FileManager::getOSConvertPath.
-    0x3e5940 0x402fb0 0x4b40c0 0x6ed3d0
+    # (ScrollModule's dtor, 0x4b40c0, is now converted from the machine code.)
+    0x3e5940 0x402fb0 0x6ed3d0
     # Lib_MultiInput::onTouchBegan/Moved/Ended/Cancelled and Touch::getLocation are hand-ported in
     # lift/multi_input_touch_port.cpp (the generated bodies drop this, the bool result, and the sret Vec2).
     0x402804 0x402970 0x402a54 0x402b50 0x8542fc
