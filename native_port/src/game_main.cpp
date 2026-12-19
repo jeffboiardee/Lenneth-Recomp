@@ -27,6 +27,7 @@ void valkyrie_virtual_pad_controller_key(int key, bool pressed);
 extern "C" jint JNI_OnLoad(JavaVM* vm, void* reserved);
 // Lifted FileUtilsAndroid::setassetmanager; native_port/lift/file_utils_path_port.cpp.
 void lift_file_utils_set_asset_manager(void* manager);
+void lift_register_initvars();
 
 // EGL and GLES come from the prebuilt ANGLE libraries that the build links directly.
 extern "C" {
@@ -458,6 +459,9 @@ int main(int argc, char** argv) {
     if (!create_context(native_window)) {
         return 1;
     }
+
+    // Stands in for the loader running .init_array's InitVarsMgr registrations (lift/initvars_registry_port.cpp).
+    lift_register_initvars();
 
     JavaVM vm{};
     std::fprintf(stderr, "running JNI_OnLoad\n");
