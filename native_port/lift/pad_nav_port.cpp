@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -206,8 +207,28 @@ const Button *step_direction(const Button &from, int dir) {
     return best;
 }
 
+// The button just blurred: its release plays the press animation backwards from the last frame (+0xa3 set, frame
+// shown = count - 1 - played), which would run through the highlight a second time. Its played count is advanced so
+// the release starts from the frame it was held on.
+const void *g_blurred = nullptr;
+float held_frame(const unsigned char *s);
+
+void continue_release_from_hold() {
+    if (g_blurred == nullptr) return;
+    if (find(g_blurred) == nullptr) {  // screen changed
+        g_blurred = nullptr;
+        return;
+    }
+    auto *s = static_cast<unsigned char *>(const_cast<void *>(g_blurred));
+    if (s[0xa3] == 0 || s[0xa0] == 0) return;  // release not started yet
+    const float skip = (rd<std::int32_t>(s, 0x94) - 1) - held_frame(s);
+    if (held_frame(s) >= 0 && rd<float>(s, 0x98) < skip) wr<float>(s, 0x98, skip);
+    g_blurred = nullptr;
+}
+
 void move_focus(const Button *to, int dir = 0) {
     if (to == nullptr || to->ssae == g_nav.focus) return;
+    if (g_nav.focus != nullptr && g_nav.phase == Phase::Hold) g_blurred = g_nav.focus;
     g_nav.came_from = g_nav.focus;
     g_nav.came_dir = dir;
     g_nav.focus = to->ssae;
@@ -216,13 +237,19 @@ void move_focus(const Button *to, int dir = 0) {
     g_nav.chime = true;
 }
 
-// Holds the focused button's press animation part-way (see kHoldShare). StInfoSSAE: +0x94 frame count, +0x98 current
-// frame (float), +0xa0 playing.
+// The frame the press animation is held on (see kHoldShare), or -1 when the animation is too short.
+float held_frame(const unsigned char *s) {
+    const int count = rd<std::int32_t>(s, 0x94);
+    if (count < 2) return -1.0f;
+    return std::floor((count - 1) * kHoldShare * 2.0f) / 2.0f;
+}
+
+// Holds the focused button's press animation part-way (see kHoldShare). StInfoSSAE: +0x94 frame count, +0x98 frames
+// played (float), +0xa0 playing.
 void hold_press_animation(const void *ssae) {
     auto *s = static_cast<unsigned char *>(const_cast<void *>(ssae));
-    const int count = rd<std::int32_t>(s, 0x94);
-    if (count < 2) return;
-    const float at = std::floor((count - 1) * kHoldShare * 2.0f) / 2.0f;
+    const float at = held_frame(s);
+    if (at < 0) return;
     if (rd<float>(s, 0x98) >= at) {
         wr<float>(s, 0x98, at);
         s[0xa0] = 0;
@@ -270,6 +297,7 @@ void pad_nav_apply_cursor() {
     if (!g_nav.active) return;
     auto *cursor = *reinterpret_cast<unsigned char **>(lift_load(&PTR_s_pInstance_00bc1f68, 0, 8));
     if (cursor == nullptr) return;
+    continue_release_from_hold();
 
     const Button *focus = find(g_nav.focus);
     const int action = g_nav.pending;
@@ -306,6 +334,13 @@ void pad_nav_apply_cursor() {
         std::fprintf(stderr, "navst: phase %d cnt %d hold %d long %d d %d rel %d play %d frame %d rev %d/%d anim %d/%d\n",
                      static_cast<int>(g_nav.phase), rd<std::int32_t>(s, 0x14), s[0x10], s[0xf], s[0xd], s[0xc], s[0xa0],
                      rd<std::int32_t>(s, 0x98), s[0xa2], s[0xa3], rd<std::int32_t>(s, 0x20), rd<std::int32_t>(s, 0x24));
+        if (g_nav.came_from != nullptr) {
+            const unsigned char *o = static_cast<const unsigned char *>(g_nav.came_from);
+            std::fprintf(stderr, "navst:   old cnt %d play %d frame %.2f start %d count %d flags %d/%d/%d anim %d/%d/%d\n",
+                         rd<std::int32_t>(o, 0x14), o[0xa0], rd<float>(o, 0x98), rd<std::int32_t>(o, 0x9c),
+                         rd<std::int32_t>(o, 0x94), o[0xa2], o[0xa3], o[0x29], rd<std::int32_t>(o, 0x20),
+                         rd<std::int32_t>(o, 0x24), rd<std::int32_t>(o, 0x38));
+        }
     }
 
     switch (g_nav.phase) {
@@ -344,6 +379,14 @@ void pad_nav_apply_cursor() {
 // Returns true when the menus have touchable buttons, so the key is used for navigation.
 bool valkyrie_pad_nav_action(int action) {
     if (g_buttons.empty()) return false;
+    // Debounce: the same action again within 80 ms is taken as switch bounce or a chattering stick and dropped
+    // (the key is still consumed so it does not reach the game pad).
+    static int last_action = 0;
+    static std::chrono::steady_clock::time_point last_time;
+    const auto now = std::chrono::steady_clock::now();
+    if (action == last_action && now - last_time < std::chrono::milliseconds(80)) return true;
+    last_action = action;
+    last_time = now;
     g_nav.active = true;
     g_nav.pending = action;
     return true;

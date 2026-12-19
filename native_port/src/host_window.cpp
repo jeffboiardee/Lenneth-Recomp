@@ -88,7 +88,10 @@ void pump_axes(const HostInputSink &sink) {
     };
     for (AxisKey &k : keys) {
         const int v = SDL_GameControllerGetAxis(g_pad, k.axis);
-        const bool down = k.negative ? v < -16000 : v > 16000;
+        // Hysteresis: press past 16000, release only back inside 8000, so a stick resting near the threshold does not
+        // chatter (each edge would move the menu focus again).
+        const int threshold = k.down ? 8000 : 16000;
+        const bool down = k.negative ? v < -threshold : v > threshold;
         if (down != k.down) {
             k.down = down;
             sink.key(k.key, down);
