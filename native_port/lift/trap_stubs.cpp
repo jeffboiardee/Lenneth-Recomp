@@ -283,8 +283,6 @@ extern "C" void lift_trap_155(void) __asm__("__Z44fine_lib_Lib_CRISoundManager_c
 extern "C" void lift_trap_155(void) { lift_trap_report("__Z44fine_lib_Lib_CRISoundManager_changeSEGamePanP19Lib_CRISoundManagerii"); }
 extern "C" void lift_trap_156(void) __asm__("__Z47fine_lib_Lib_CRISoundManager_changeSEGameVolumeiiiii");
 extern "C" void lift_trap_156(void) { lift_trap_report("__Z47fine_lib_Lib_CRISoundManager_changeSEGameVolumeiiiii"); }
-extern "C" void lift_trap_157(void) __asm__("__Z55fine_lib_Lib_CRISoundManager_set_reservation_sound_dataP19Lib_CRISoundManageriii");
-extern "C" void lift_trap_157(void) { lift_trap_report("__Z55fine_lib_Lib_CRISoundManager_set_reservation_sound_dataP19Lib_CRISoundManageriii"); }
 extern "C" void lift_trap_158(void) __asm__("_CSoundDriver_pspSasPlay");
 extern "C" void lift_trap_158(void) { lift_trap_report("_CSoundDriver_pspSasPlay"); }
 extern "C" void lift_trap_159(void) __asm__("_CSoundDriver_pspSasSetDefParam");

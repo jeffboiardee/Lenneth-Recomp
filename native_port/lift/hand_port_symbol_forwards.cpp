@@ -37,3 +37,9 @@ void cocos2d_Texture2D_setTexParameters(Texture2D *self, _TexParams *params) {
 }
 
 void cocos2d_Vec3_subtract(Vec3 *v1, Vec3 *v2, Vec3 *dst) { body<void (*)(Vec3 *, Vec3 *, Vec3 *)>(0x7365b8UL)(v1, v2, dst); }
+
+// Hand-ported in lift/lib_cri_sound_manager_port.cpp; CSoundDriver::PlaySE calls the (int, int, int) overload by name.
+void fine_lib_Lib_CRISoundManager_set_reservation_sound_data(Lib_CRISoundManager *self, int param_1, int param_2,
+                                                             int param_3) {
+    body<void (*)(Lib_CRISoundManager *, int, int, int)>(0x300cdcUL)(self, param_1, param_2, param_3);
+}
