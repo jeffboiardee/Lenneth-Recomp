@@ -19,6 +19,7 @@ static inline u128 lift_vf(int op, u128 a, u128 b, int lanes) { u128 r = 0; for 
 static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }
 static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }
 static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }
+static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (u128)0xffffffffULL; for (int i = 0; i < cnt; ++i) { uint64_t e = (uint64_t)((a >> (ew * i)) & m); uint64_t o; if (op == 0) o = e << sh; else if (op == 1) o = e >> sh; else o = ew == 64 ? (uint64_t)((int64_t)e >> sh) : (uint64_t)(uint32_t)((int32_t)(uint32_t)e >> sh); r |= ((u128)o & m) << (ew * i); } return r; }
 static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }
 
 static uint64_t asm_329848(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
@@ -111,7 +112,7 @@ L_329914:;
   x[8] = (uint32_t)((uint32_t)x[9] + (1));
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)((x[19] + (360))), &t, 4); }
   { uint32_t t = (uint32_t)(0ULL); memcpy((void *)((x[19] + (364))), &t, 4); }
-  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7]));  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
   x[8] = (uint32_t)(0x1ULL);
   { uint8_t t = (uint8_t)((uint32_t)x[8]); memcpy((void *)((x[19] + (452))), &t, 1); }
   { uint8_t t = (uint8_t)(0ULL); memcpy((void *)((x[19] + (368))), &t, 1); }
@@ -188,7 +189,7 @@ L_329a44:;
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)((x[19] + (324))), &t, 4); }
 L_329a88:;
   x[1] = (uint32_t)(0x1ULL);
-  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7]));  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
   goto L_3299e4;
 L_329a94:;
   { uint8_t t = 0; memcpy(&t, (const void *)((x[19] + (300))), 1); x[8] = (uint64_t)t; }
@@ -374,7 +375,7 @@ L_329d14:;
   { uint32_t r = (uint32_t)((uint32_t)x[8]) & (uint32_t)(0x1ULL); fn = (int32_t)r < 0; fz = r == 0; fc = 0; fv = 0; }
   x[2] = (fz) ? (uint64_t)x[10] : (uint64_t)(x[9]);
   x[1] = (uint32_t)(0x3ULL);
-  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7]));  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
   { uint8_t t = 0; memcpy(&t, (const void *)((sp + (32))), 1); x[8] = (uint64_t)t; }
   if ((((uint32_t)x[8] >> 0) & 1) == 0) goto L_329d60;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (48))), 8); x[0] = (uint64_t)t; }
@@ -384,7 +385,7 @@ L_329d4c:;
   { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (192))), 8); x[0] = (uint64_t)t; }
   x[1] = (uint32_t)(0x3ULL);
   x[2] = (uint64_t)&LIFT_DATA_AT(0x8c7676UL);
-  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7]));  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
 L_329d60:;
   x[8] = (uint32_t)(0x8889ULL);
   x[8] = (uint32_t)(((uint32_t)x[8] & ~0xffff0000ULL) | 0x88880000ULL);
@@ -431,7 +432,7 @@ L_329df4:;
   { uint32_t r = (uint32_t)((uint32_t)x[8]) & (uint32_t)(0x1ULL); fn = (int32_t)r < 0; fz = r == 0; fc = 0; fv = 0; }
   x[2] = (fz) ? (uint64_t)x[10] : (uint64_t)(x[9]);
   x[1] = (uint32_t)(0x4ULL);
-  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7]));  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
   goto L_329e5c;
 L_329e1c:;
   { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (192))), 8); x[22] = (uint64_t)t; }
@@ -449,7 +450,7 @@ L_329e1c:;
   x[2] = (fz) ? (uint64_t)x[10] : (uint64_t)(x[9]);
   x[1] = (uint32_t)(0x4ULL);
   x[0] = x[22];
-  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x2e7a24UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7]));  // _ZN8CSprSSBP10StInfoSSAE9SetStringEiPKcz
 L_329e5c:;
   { uint8_t t = 0; memcpy(&t, (const void *)((sp + (32))), 1); x[8] = (uint64_t)t; }
   if ((((uint32_t)x[8] >> 0) & 1) == 0) goto L_329e6c;

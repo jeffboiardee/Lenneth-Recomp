@@ -32,7 +32,7 @@ LIBC = {
     'strncmp': 'strncmp((const char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcpy': 'strcpy((char *)x[0], (const char *)x[1])',
     'strncpy': 'strncpy((char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcat': 'strcat((char *)x[0], (const char *)x[1])',
     'strchr': 'strchr((const char *)x[0], (int)x[1])', 'strstr': 'strstr((const char *)x[0], (const char *)x[1])',
-    'atoi': 'atoi((const char *)x[0])', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])',
+    'atoi': 'atoi((const char *)x[0])', '__android_log_print': '0 /* logcat output dropped */', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])',
 }
 
 def float_params(mangled):
@@ -49,6 +49,7 @@ def float_params(mangled):
             depth -= 1
             if depth == 0: start = i; break
     params = d[start + 1:d.rindex(')')]
+    if params.rstrip().endswith('...'): return -1  # variadic: pass d0-d7 as doubles (AAPCS64 register varargs)
     if 'double' in params: raise Unsupported('double parameter in ' + d)
     return len(re.findall(r'(?:^|, )float(?=,|$)', params))
 
@@ -216,7 +217,7 @@ def translate(vaddr, size, lines, byname, callees=None):
         out.append('  v[%d] = %s;' % (n, ('lift_fbits(%s)' if b == 32 else 'lift_dbits(%s)') % expr))
 
     def emit_call(target, nf, fret, note):
-        fa = ''.join(', lift_f32(v[%d])' % k for k in range(nf))
+        fa = ''.join(', lift_f64(v[%d])' % k for k in range(8)) if nf == -1 else ''.join(', lift_f32(v[%d])' % k for k in range(nf))
         xa = 'x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]'
         if fret:
             out.append('  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(%s), %s%s));  // %s (float result)' % (target, xa, fa, note))
@@ -279,6 +280,17 @@ def translate(vaddr, size, lines, byname, callees=None):
             wr(p[0], '%s + (%d)' % (rd(p[1]), imm)); continue
         if op == 'movi' and '.2d' in p[0] and p[1] == '#0xffffffffffffffff':
             out.append('  v[%d] = ~(u128)0;' % int(p[0][1:].split('.')[0])); continue
+        m = re.match(r'v(\d+)\.s\[([0-3])\]$', p[0]) if op in ('mov', 'ins') and re.match(r'[wx]', p[1].strip()) else None
+        if m:
+            n, lane = int(m.group(1)), int(m.group(2))
+            out.append('  v[%d] = (v[%d] & ~((u128)0xffffffffULL << %d)) | ((u128)(uint32_t)%s << %d);' % (n, n, 32 * lane, rd(p[1]), 32 * lane))
+            continue
+        m = re.match(r'v(\d+)\.(2s|4s|2d)$', p[0]) if op in ('shl', 'ushr', 'sshr') and len(p) == 3 and p[2].startswith('#') else None
+        if m:
+            n = int(m.group(1)); src = int(p[1].strip()[1:].split('.')[0]); sh = int(p[2][1:], 0)
+            ew, cnt = (64, 2) if m.group(2) == '2d' else (32, 2 if m.group(2) == '2s' else 4)
+            out.append('  v[%d] = lift_vshift(v[%d], %d, %d, %d, %d);  // %s' % (n, src, {'shl': 0, 'ushr': 1, 'sshr': 2}[op], ew, cnt, sh, op))
+            continue
         m = re.match(r'v(\d+)\.d\[([01])\]$', p[0]) if op in ('mov', 'ins') else None
         if m:
             n, lane = int(m.group(1)), int(m.group(2))
@@ -660,6 +672,7 @@ def main():
              'static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }',
              'static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }',
              'static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }',
+             'static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (u128)0xffffffffULL; for (int i = 0; i < cnt; ++i) { uint64_t e = (uint64_t)((a >> (ew * i)) & m); uint64_t o; if (op == 0) o = e << sh; else if (op == 1) o = e >> sh; else o = ew == 64 ? (uint64_t)((int64_t)e >> sh) : (uint64_t)(uint32_t)((int32_t)(uint32_t)e >> sh); r |= ((u128)o & m) << (ew * i); } return r; }',
              'static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }', '',
              'extern "C" void %s(void) LIFT_C_LABEL("%s");' % (name, name),
              'extern "C" void %s(void) {' % name,
@@ -725,6 +738,7 @@ def main_sinit():
              'static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }',
              'static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }',
              'static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }',
+             'static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (u128)0xffffffffULL; for (int i = 0; i < cnt; ++i) { uint64_t e = (uint64_t)((a >> (ew * i)) & m); uint64_t o; if (op == 0) o = e << sh; else if (op == 1) o = e >> sh; else o = ew == 64 ? (uint64_t)((int64_t)e >> sh) : (uint64_t)(uint32_t)((int32_t)(uint32_t)e >> sh); r |= ((u128)o & m) << (ew * i); } return r; }',
              'static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }', ''] + out_fns + [
          'namespace { struct StaticInit { int index; unsigned long vaddr; void (*fn)(); const unsigned long *callees; }; }',
          'static const StaticInit kStaticInits[] = {'] + table + ['};', '',
@@ -822,6 +836,7 @@ def main_fn(vaddrs):
              'static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }',
              'static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }',
              'static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }',
+             'static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (u128)0xffffffffULL; for (int i = 0; i < cnt; ++i) { uint64_t e = (uint64_t)((a >> (ew * i)) & m); uint64_t o; if (op == 0) o = e << sh; else if (op == 1) o = e >> sh; else o = ew == 64 ? (uint64_t)((int64_t)e >> sh) : (uint64_t)(uint32_t)((int32_t)(uint32_t)e >> sh); r |= ((u128)o & m) << (ew * i); } return r; }',
              'static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }',
              '',
              'static uint64_t %s(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,' % fn,
@@ -835,7 +850,9 @@ def main_fn(vaddrs):
         path = R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)
         fwd = by_name_forwarder(path, fn)
         if fwd is None and os.path.exists(path):
-            print('0x%x: could not parse the existing signature, not overwriting' % va); continue
+            if '--force' not in sys.argv or 'asm2c' in open(path).read():
+                print('0x%x: could not parse the existing signature, not overwriting' % va); continue
+            print('0x%x: existing signature not parsed; overwriting without a by-name forwarder' % va); fwd = []
         c = [l for l in c if not l.startswith('static lift_fn_register')] + (fwd or []) + [
              'static lift_fn_register lift_reg_%s(0x%xUL, (void *)&%s);' % (fn, va, fn), '']
         open(path, 'w').write('\n'.join(c))
