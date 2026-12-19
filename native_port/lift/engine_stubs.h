@@ -2993,10 +2993,9 @@ template <class... A> inline long CSprSSBP_StInfoSSAE_analyzeTreeInfo(A... a) { 
 void CSprSSBP_StInfoSSAE_checkConfig(StInfoSSAE *self,char *param_1,char *param_2);
 template <class... A> inline long CSprSSBP_StInfoSSAE_setAnimeInfo(A... a) { return lift_fcall(0x2e7398UL, a...); }
 void CSprSSBP_dtor(CSprSSBP *self);
-void CommonDialogWindowBase_windowUpdate4Line(CommonDialogWindowBase *self,PARTS_DATA *param_1,int param_2);
-void CommonDialogWindowBase_windowUpdateCorner(CommonDialogWindowBase *self,PARTS_DATA *param_1,int param_2,int param_3,int param_4,
-          int param_5);
-void CommonDialogWindowBase_windowUpdateInner(CommonDialogWindowBase *self);
+template <class... A> inline long CommonDialogWindowBase_windowUpdate4Line(A... a) { return lift_fcall(0x3ba418UL, a...); }
+template <class... A> inline long CommonDialogWindowBase_windowUpdateCorner(A... a) { return lift_fcall(0x3ba104UL, a...); }
+template <class... A> inline long CommonDialogWindowBase_windowUpdateInner(A... a) { return lift_fcall(0x3ba978UL, a...); }
 template <class... A> inline long Debugs_Debugs(A... a) { return lift_fcall(0x3a5ae8UL, a...); }
 void Debugs_saveBinary(Debugs *self,uchar *param_1,int param_2,char *param_3,int param_4);
 template <class... A> inline long Director_convertToGL(A... a) { return lift_fcall(0x73d8d0UL, a...); }
@@ -6086,3 +6085,7 @@ undefined4 CVPDataBase_GetConfigEnvSeVal(CVPDataBase *self);
 #define DAT_009edd60 LIFT_DATA_AT(0x8edd60)
 extern unsigned char LAB_005ca26c[1];
 void fine_lib_Lib_CRISoundManager_changeSEGameVolume(int param_1,int param_2,int param_3,int param_4,int param_5);
+void Lib_SCRISoundManager_changeSEGamePan(int param_1,int param_2);
+void pspSasSetPitch(void);
+void pspSasSetVolume(uint param_1);
+void Lib_SCRISoundManager_changeSEGameVolume(int param_1,int param_2,int param_3,int param_4);

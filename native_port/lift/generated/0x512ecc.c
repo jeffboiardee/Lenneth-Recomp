@@ -15,7 +15,7 @@ undefined8 * Camp_FadeInit(char param_1,uint param_2)
   undefined8 *puVar5;
   
   puVar3 = (decltype(puVar3))lift_load(&PTR_AllFlag1_00bc2158, 0, 8);
-  if (((((byte)PTR_AllFlag1_00bc2158 >> 2 & 1) == 0) ||
+  if (((((*(byte *)puVar3) >> 2 & 1) == 0) ||
       (puVar5 = (undefined8 *)Camp_SearchActionBuffer((_func_void_ACTIONDATA_ptr *)lift_load(&PTR_FadeMain_00bc3820, 0, 8))
       , puVar5 == (undefined8 *)0x0)) &&
      (puVar5 = (undefined8 *)Camp_GetActionBuffer(), puVar5 == (undefined8 *)0x0)) {
@@ -66,7 +66,7 @@ LAB_00512fb0:
   case '\t':
     *(undefined4 *)(puVar5 + 2) = 0;
   }
-  LiteDraw_reset((LiteDraw *)lift_load(&PTR_g_liteDrawFade_00bc0548, 0, 8),0x20000,(Node *)0x0,true);
+  lift_fcall(0x3a9590UL, (void *)lift_load(&PTR_g_liteDrawFade_00bc0548, 0, 8), 0x20000, (void *)0, true);  // LiteDraw::reset(int, Node*, bool)
   return puVar5;
 }
 

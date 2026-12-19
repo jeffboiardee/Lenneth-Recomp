@@ -279,7 +279,7 @@ set(LIFT_GAME_EXCLUDED
     0x9b50f0 0x9b597c 0x9b9c54 0x9b9cd0 0x9b9cf4 0x9b9f24 0x9bc9b0 0x9bf6e4 0x9bf6f4 0x9c2608
     # Title-scene logoInit closure bodies that do not compile yet (jump-table switch, unresolved GL framebuffer copy,
     # missing FSetDef*/InitControllData declarations, byte-typed UNK_ data). Their callers resolve to traps.
-    0x4ec710 0x4ec930 0x512ecc 0x6ece6c
+    0x4ec710 0x4ec930 0x6ece6c
     # XpTexClutMgr_Impl (PS1 texture/CLUT cache -> GL) bodies: Ghidra bitfield types (uint7/int5), pointer-type
     # confusion, undeclared free_align/xplibgpu_ImageConvBpp4toBpp32. Need hand ports.
     0x4e7e74 0x4e73e4 0x4e7a7c 0x4e7928 0x4e8018
