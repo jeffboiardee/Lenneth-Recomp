@@ -3,7 +3,7 @@
 #include "native_port/lift/image_lib_stubs.h"
 // Lib_CRIMovieManager_isPreparingMovie @ 0x3f7eb4
 
-uint Lib_CRIMovieManager_isPreparingMovie(void)
+uint Lib_CRIMovieManager_isPreparingMovie__0x3f7eb4(void)
 
 {
   undefined *puVar1;
@@ -25,4 +25,4 @@ uint Lib_CRIMovieManager_isPreparingMovie(void)
 }
 
 
-static lift_fn_register lift_reg_Lib_CRIMovieManager_isPreparingMovie(0x2f7eb4UL, (void *)static_cast<uint (*)()>(&Lib_CRIMovieManager_isPreparingMovie));
+static lift_fn_register lift_reg_Lib_CRIMovieManager_isPreparingMovie(0x2f7eb4UL, (void *)static_cast<uint (*)()>(&Lib_CRIMovieManager_isPreparingMovie__0x3f7eb4));

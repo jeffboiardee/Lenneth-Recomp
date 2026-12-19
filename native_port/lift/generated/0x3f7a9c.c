@@ -3,7 +3,7 @@
 #include "native_port/lift/image_lib_stubs.h"
 // Lib_CRIMovieManager_init @ 0x3f7a9c
 
-void Lib_CRIMovieManager_init
+void Lib_CRIMovieManager_init__0x3f7a9c
                (float param_1,float param_2,float param_3,float param_4,void *param_5,int param_6)
 
 {
@@ -28,4 +28,4 @@ void Lib_CRIMovieManager_init
 }
 
 
-static lift_fn_register lift_reg_Lib_CRIMovieManager_init(0x2f7a9cUL, (void *)static_cast<void (*)(float, float, float, float, void *, int)>(&Lib_CRIMovieManager_init));
+static lift_fn_register lift_reg_Lib_CRIMovieManager_init(0x2f7a9cUL, (void *)static_cast<void (*)(float, float, float, float, void *, int)>(&Lib_CRIMovieManager_init__0x3f7a9c));

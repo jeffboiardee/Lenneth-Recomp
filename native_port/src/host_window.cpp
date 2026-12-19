@@ -4,6 +4,7 @@
 #include <SDL_syswm.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <unordered_map>
 
 // cocos2d::EventKeyboard::KeyCode values used by the game (cocos2d-x 3.x enum order). getKeyboardMask (ELF 0x3d4f24)
@@ -101,6 +102,15 @@ void to_surface(int wx, int wy, float *x, float *y) {
     SDL_GetWindowSize(g_window, &ww, &wh);
     *x = static_cast<float>(wx) * g_surface_w / (ww > 0 ? ww : 1);
     *y = static_cast<float>(wy) * g_surface_h / (wh > 0 ? wh : 1);
+    static const bool trace = std::getenv("VALKYRIE_TRACE_INPUT") != nullptr;
+    if (trace) {
+        int dw = 0, dh = 0;
+#ifdef __APPLE__
+        SDL_Metal_GetDrawableSize(g_window, &dw, &dh);
+#endif
+        std::fprintf(stderr, "input: window point (%d, %d), window %dx%d, drawable %dx%d, surface %dx%d\n", wx, wy, ww,
+                     wh, dw, dh, g_surface_w, g_surface_h);
+    }
 }
 
 }  // namespace

@@ -5,7 +5,7 @@
 
 /* Lib_CRIMovieManager_init(void const*, int, float, float, float, float, void*, int) */
 
-void Lib_CRIMovieManager_init
+void Lib_CRIMovieManager_init__0x3f7b54
                (void *param_1,int param_2,float param_3,float param_4,float param_5,float param_6,
                void *param_7,int param_8)
 
@@ -31,4 +31,4 @@ void Lib_CRIMovieManager_init
 }
 
 
-static lift_fn_register lift_reg_Lib_CRIMovieManager_init(0x2f7b54UL, (void *)static_cast<void (*)(void *, int, float, float, float, float, void *, int)>(&Lib_CRIMovieManager_init));
+static lift_fn_register lift_reg_Lib_CRIMovieManager_init(0x2f7b54UL, (void *)static_cast<void (*)(void *, int, float, float, float, float, void *, int)>(&Lib_CRIMovieManager_init__0x3f7b54));

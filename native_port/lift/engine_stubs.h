@@ -5078,7 +5078,7 @@ template <class... A> inline long Lib_GameManager_setGameViewMode(A... a) { retu
 template <class... A> inline long LiteDrawScreenFill_init(A... a) { return lift_fcall(0x3aa09cUL, a...); }
 extern "C" void Title_vppspTitleSetDefaultRect(void);
 void cocos2d_Data_copy(Data *self,uchar *param_1,long param_2);
-bool fine_lib_Lib_CRIMovieManager_isplayMovie(Lib_CRIMovieManager *self);
+template <class... A> inline long fine_lib_Lib_CRIMovieManager_isplayMovie(A... a) { return lift_fcall(0x2f760cUL, a...); }
 void xpLibgpu_BuffersSet(uint param_1);
 uint xpLibgpu_CheckFlg(int param_1);
 void xpLibgpu_SetTexWindow(DR_TWIN *param_1,PS1_RECT *param_2);
@@ -5443,10 +5443,10 @@ bool CampDataBaseManager_isWorldMap(void);
 void GControlPad__setEnableGPadCtrl(bool param_1);
 void GControlPad__setEnableVPadCtrl(bool param_1);
 extern "C" void _JNIEnv_CallStaticVoidMethod(_jclass *param_1,_jmethodID *param_2,...);
-bool fine_lib_Lib_CRIMovieManager_isPreparingMovie(Lib_CRIMovieManager *self);
-void fine_lib_Lib_CRIMovieManager_playMovie(Lib_CRIMovieManager *self);
-void fine_lib_Lib_CRIMovieManager_prepareMovie(Lib_CRIMovieManager *self);
-void fine_lib_Lib_CRIMovieManager_release(Lib_CRIMovieManager *self);
+template <class... A> inline long fine_lib_Lib_CRIMovieManager_isPreparingMovie(A... a) { return lift_fcall(0x2f7654UL, a...); }
+template <class... A> inline long fine_lib_Lib_CRIMovieManager_playMovie(A... a) { return lift_fcall(0x2f75c4UL, a...); }
+template <class... A> inline long fine_lib_Lib_CRIMovieManager_prepareMovie(A... a) { return lift_fcall(0x2f75bcUL, a...); }
+template <class... A> inline long fine_lib_Lib_CRIMovieManager_release(A... a) { return lift_fcall(0x2f7538UL, a...); }
 #define DAT_009dd430 LIFT_DATA_AT(0x8dd430)
 extern unsigned char LAB_00444aa8[1];
 extern unsigned char LAB_00444b44[1];
@@ -6052,3 +6052,6 @@ extern unsigned char LAB_00428b08[1];
 #define PTR_NewGameDialog2_00bc0db0 LIFT_DATA_AT(0xac0db0)
 #define PTR_NewGameDialog3_00bc1998 LIFT_DATA_AT(0xac1998)
 void CMenuNewGame_Draw(CMenuNewGame *self);
+void cocos2d_GLProgramState_dtor(GLProgramState *self);
+extern unsigned char LAB_008736d4[1];
+extern unsigned char LAB_00873718[1];

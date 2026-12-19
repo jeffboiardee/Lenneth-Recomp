@@ -233,6 +233,11 @@ unsigned char* director() {
 // Touches go to GLView::handleTouchesBegin/Move/End/Cancel (vtable +0xe0/+0xe8/+0xf8/+0x100), as the
 // Cocos2dxRenderer.nativeTouches* JNI entry points do. Coordinates are surface pixels, origin top-left.
 void dispatch_touch(int phase, int id, float x, float y) {
+    // VALKYRIE_TRACE_INPUT=1 logs touch begin/end positions (surface pixels, origin top-left).
+    static const bool trace_input = std::getenv("VALKYRIE_TRACE_INPUT") != nullptr;
+    if (trace_input && phase != 1) {
+        std::fprintf(stderr, "input: touch %s id=%d at (%.0f, %.0f)\n", phase == 0 ? "down" : "up", id, x, y);
+    }
     unsigned char* dir = director();
     void* glview = dir != nullptr ? *reinterpret_cast<void**>(dir + 0xf0) : nullptr;
     if (glview == nullptr) {
