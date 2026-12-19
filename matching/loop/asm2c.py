@@ -8,7 +8,8 @@ data addresses or kept as vaddrs for code, matching the data image convention. b
 except operator delete / free / __stack_chk_fail. Unsupported instructions abort translation with a message.
 The function keeps its generated name and lift_fn_register line."""
 import re, struct, sys
-R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+import os as _os
+R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 LO = 0x2d8820
 DATA_LO = 0x8c7120  # .rodata onwards is in the data image as host memory; .text addresses stay vaddrs
 DEM = {}
@@ -31,7 +32,7 @@ LIBC = {
     'strncmp': 'strncmp((const char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcpy': 'strcpy((char *)x[0], (const char *)x[1])',
     'strncpy': 'strncpy((char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcat': 'strcat((char *)x[0], (const char *)x[1])',
     'strchr': 'strchr((const char *)x[0], (int)x[1])', 'strstr': 'strstr((const char *)x[0], (const char *)x[1])',
-    'atoi': 'atoi((const char *)x[0])', 'abs': 'abs((int)x[0])',
+    'atoi': 'atoi((const char *)x[0])', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])',
 }
 
 def float_params(mangled):
@@ -258,6 +259,10 @@ def translate(vaddr, size, lines, byname, callees=None):
             imm = int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)
             lane = imm & 0xffffffff; q = lane * 0x0000000100000001
             out.append('  v[%d] = ((u128)0x%xULL << 64) | 0x%xULL;' % (int(p[0][1:].split('.')[0]), q, q)); continue
+        if op == 'movi' and re.search(r'\.(16b|8b)$', p[0]) and p[1].startswith('#'):
+            q = (int(p[1][1:], 0) & 0xff) * 0x0101010101010101
+            hi = q if '.16b' in p[0] else 0
+            out.append('  v[%d] = ((u128)0x%xULL << 64) | 0x%xULL;' % (int(p[0][1:].split('.')[0]), hi, q)); continue
         if op == 'movi':
             if not re.match(r'#0+$', p[1].replace('0x', '')) and p[1] not in ('#0', '#0x0'): raise Unsupported('movi ' + args)
             out.append('  v[%d] = 0;' % int(p[0][1:].split('.')[0])); continue
@@ -307,12 +312,29 @@ def translate(vaddr, size, lines, byname, callees=None):
             n = int(p[0][1:].split('.')[0]); out.append('  v[%d] = ((u128)%s << 64) | (u128)%s;' % (n, rd(p[1]), rd(p[1]))); continue
         if op == 'movi' and '.2d' in p[0] and p[1] == '#0xffffffffffffffff':
             out.append('  v[%d] = ~(u128)0;' % int(p[0][1:].split('.')[0])); continue
+        if op in ('orr', 'and', 'eor', 'bic') and len(p) == 3 and re.search(r'\.(16b|8b)$', p[0]):
+            vn = [int(t[1:].split('.')[0]) for t in p]
+            c = {'orr': '|', 'and': '&', 'eor': '^', 'bic': '& ~'}[op]
+            mask = '' if '.16b' in p[0] else ' & (u128)0xffffffffffffffffULL'
+            out.append('  v[%d] = (v[%d] %s v[%d])%s;' % (vn[0], vn[1], c, vn[2], mask)); continue
         if op in ('orr', 'and', 'eor') and p[2].startswith('#'):
             c = {'orr': '|', 'and': '&', 'eor': '^'}[op]
             wr(p[0], '%s %s 0x%xULL' % (rd(p[1]), c, int(p[2][1:], 0))); continue
         if op in ('orr', 'and', 'eor') and len(p) == 3:
             c = {'orr': '|', 'and': '&', 'eor': '^'}[op]
             wr(p[0], '%s %s %s' % (rd(p[1]), c, rd(p[2]))); continue
+        if op in ('orr', 'and', 'eor', 'bic', 'orn', 'eon') and len(p) == 4 and not p[2].startswith('#'):
+            m = re.match(r'(lsl|lsr|asr|ror) #(\d+)$', p[3])
+            if not m: raise Unsupported('%s %s' % (op, args))
+            w = reg(p[2])[2]; sh = int(m.group(2)); r2 = rd(p[2])
+            if m.group(1) == 'lsl': rhs = '(%s << %d)' % (r2, sh)
+            elif m.group(1) == 'lsr': rhs = '(%s >> %d)' % (r2, sh)
+            elif m.group(1) == 'asr': rhs = '(uint64_t)((int%d_t)%s >> %d)' % (w, r2, sh)
+            else: rhs = '((uint%d_t)%s >> %d | (uint%d_t)%s << %d)' % (w, r2, sh, w, r2, (w - sh) % w)
+            if w == 32: rhs = '(uint64_t)(uint32_t)%s' % rhs
+            if op in ('bic', 'orn', 'eon'): rhs = '~%s' % rhs
+            c = {'orr': '|', 'and': '&', 'eor': '^', 'bic': '&', 'orn': '|', 'eon': '^'}[op]
+            wr(p[0], '%s %s %s' % (rd(p[1]), c, rhs)); continue
         if op in ('subs', 'adds'):
             rhs = '0x%xULL' % int(p[2][1:], 0) if p[2].startswith('#') else rd(p[2])
             d = reg(p[0]); dest = d[1] if d[0] == 'x' else None
@@ -413,6 +435,9 @@ def translate(vaddr, size, lines, byname, callees=None):
             a2 = fval(p[0]); b2 = '0.0' if p[1].startswith('#') else fval(p[1])
             out.append('  if (%s) { double a = %s, b = %s; if (a != a || b != b) { fn = 0; fz = 0; fc = 1; fv = 1; } else { fn = a < b; fz = a == b; fc = a >= b; fv = 0; } } else { fn = %d; fz = %d; fc = %d; fv = %d; }'
                        % (c, a2, b2, (nz >> 3) & 1, (nz >> 2) & 1, (nz >> 1) & 1, nz & 1)); continue
+        if op in ('smaddl', 'umaddl', 'smsubl', 'umsubl'):
+            sg = op[0] == 's'; t = 'int32_t' if sg else 'uint32_t'; t64 = 'int64_t' if sg else 'uint64_t'
+            wr(p[0], '%s %s (uint64_t)((%s)(%s)%s * (%s)(%s)%s)' % (rd(p[3]), '+' if 'add' in op else '-', t64, t, rd(p[1]), t64, t, rd(p[2]))); continue
         if op in ('smull', 'umull'):
             t = 'int32_t' if op == 'smull' else 'uint32_t'
             wr(p[0], '(uint64_t)((%s)(%s)%s * (%s)(%s)%s)' % ('int64_t' if op == 'smull' else 'uint64_t', t, rd(p[1]), 'int64_t' if op == 'smull' else 'uint64_t', t, rd(p[2]))); continue
@@ -480,6 +505,9 @@ def translate(vaddr, size, lines, byname, callees=None):
         a_ = a
         if op == 'blr':
             flush(); emit_call(rd(p[0]), 4, returns_float(a), 'indirect'); continue
+        if op == 'br' and not p[0].startswith('x16') and not p[0].startswith('x17'):
+            # indirect tail call (after the epilogue): call through the register, then return its result
+            flush(); emit_call(rd(p[0]), 4, returns_float(a), 'indirect'); out.append('  return RET;'); continue
         tail = False
         if op == 'b':
             t = int(re.search(r'0x([0-9a-f]+)', args).group(1), 16)
@@ -552,7 +580,7 @@ def main():
         except Unsupported as e:
             print('%s: unsupported: %s' % (g, e)); continue
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
-             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
+             '#include <cstdlib>', '#include <cstring>', '#include <ctime>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x: translated instruction by instruction from the disassembly by matching/loop/asm2c.py' % (name, va),
              '// (static data initialiser; the Ghidra decompile of it did not compile).',
              'typedef unsigned __int128 u128;', 'static uint64_t lift_tls[8];',
@@ -709,7 +737,7 @@ def main_fn(vaddrs):
         if os.path.exists(R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)) and '--force' not in sys.argv:
             print('0x%x: generated file exists, not overwriting' % va); continue
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
-             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
+             '#include <cstdlib>', '#include <cstring>', '#include <ctime>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x' % (rev.get(va, '?'), va),
              '// Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.',
              'typedef unsigned __int128 u128;', 'static uint64_t lift_tls[8];',

@@ -102,3 +102,6 @@ lift_fn_register lift_reg_lib_game_center_manager_load_game_center_data(
     0x301214UL, reinterpret_cast<void *>(&lib_game_center_manager_load_game_center_data));
 
 }  // namespace
+
+// Full host path of a save file in the writable directory (used by the type 0 loadBinary/getBinarySize ports).
+std::string valkyrie_save_file_path(const char *name) { return writable_dir() + (name ? name : ""); }

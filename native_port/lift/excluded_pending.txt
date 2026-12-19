@@ -1,9 +1,7 @@
 # One generated body vaddr (Ghidra address, as the file name) per line. See CMakeLists.txt.
 0x4017a4
 0x401cb0
-0x42381c
 0x423938
-0x4239dc
 0x4410b0
 0x4414b8
 0x441f18
