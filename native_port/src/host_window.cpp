@@ -11,7 +11,7 @@
 // maps: arrows / digits 2,4,6,8 = D-pad; x z a s = face buttons (which is confirm depends on the game's button
 // setting); SPACE = START; ALT = SELECT; SHIFT/RSHIFT = L1/R1; CTRL/RCTRL = L2/R2; TAB ESC F1 F2 BACKSPACE = menus.
 namespace keycode {
-constexpr int kEscape = 6, kBackspace = 7, kTab = 8, kReturn = 10, kShift = 12, kRightShift = 13, kCtrl = 14,
+constexpr int kEscape = 6, kTab = 8, kReturn = 10, kShift = 12, kRightShift = 13, kCtrl = 14,
               kRightCtrl = 15, kAlt = 16, kRightAlt = 17, kLeft = 26, kRight = 27, kUp = 28, kDown = 29, kF1 = 47,
               kSpace = 59, kDigit0 = 76, kLetterA = 124;
 }  // namespace keycode
@@ -32,7 +32,7 @@ int cocos_key(SDL_Keycode k) {
     if (k >= SDLK_F1 && k <= SDLK_F12) return kF1 + (k - SDLK_F1);
     switch (k) {
         case SDLK_ESCAPE: return kEscape;
-        case SDLK_BACKSPACE: return kBackspace;
+        case SDLK_BACKSPACE: return kEscape;  // Back, like Escape (the game only handles BACK = 6)
         case SDLK_TAB: return kTab;
         case SDLK_RETURN: return kReturn;
         case SDLK_LSHIFT: return kShift;
@@ -193,6 +193,9 @@ bool host_window_pump(const HostInputSink &sink) {
             case SDL_FINGERDOWN:
             case SDL_FINGERMOTION:
             case SDL_FINGERUP: {
+                // Only touchscreens: SDL also reports Mac trackpad contacts as fingers, at trackpad (not window)
+                // coordinates, which would land as phantom taps (and cancel keyboard focus).
+                if (SDL_GetTouchDeviceType(e.tfinger.touchId) != SDL_TOUCH_DEVICE_DIRECT) break;
                 const int phase = e.type == SDL_FINGERDOWN ? 0 : e.type == SDL_FINGERMOTION ? 1 : 2;
                 if (sink.touch) {
                     sink.touch(phase, static_cast<int>(e.tfinger.fingerId & 0xffff) + 1, e.tfinger.x * g_surface_w,
