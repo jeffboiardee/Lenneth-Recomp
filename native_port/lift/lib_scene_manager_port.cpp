@@ -7,6 +7,7 @@
 #include "native_port/lift/font_manager_singleton.h"
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
+#include "native_port/lift/virtual_pad_construct.h"
 
 // Hand port of Lib_SceneManager::createScene() (ELF 0x2df7f0). createScene builds a Scene, then a 0x310-byte Layer
 // subclass, and adds the Layer to the Scene through Node::addChild (vtable+0x1f8) after it is autoreleased.
@@ -55,6 +56,9 @@ void *lib_scene_manager_create_scene() {
     *field<std::uint64_t>(layer, 0x300) = 0;
     *field<std::uint32_t>(layer, 0x308) = 0;
 
+    // The VirtualPad singleton is a static object the loader constructs before JNI_OnLoad. Construct it before
+    // Lib_SceneManager::init runs VirtualPad::init; constructing it lazily later would wipe what init set up.
+    construct_virtual_pad_once(reinterpret_cast<unsigned char *>(lift_load(&LIFT_DATA_AT(0xac21c0), 0, 8)));
     if ((lift_fcall(0x2df8e0UL, layer) & 1) != 0) {  // Lib_SceneManager::init, generated/0x3df8e0.c
         lift_fcall(0x74f498UL, layer);
         std::uint64_t sceneVptr = *field<std::uint64_t>(scene, 0);

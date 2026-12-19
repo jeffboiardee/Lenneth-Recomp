@@ -537,6 +537,13 @@ def translate(vaddr, size, lines, byname, callees=None):
                 if m.group(1) in ext: rhs = '(%s << %s)' % (ext[m.group(1)] % rhs, sh)
                 else: rhs = {'lsl': '(%s << %s)', 'lsr': '(%s >> %s)', 'asr': '(uint64_t)((int64_t)%s >> %s)'}[m.group(1)] % (rhs, sh)
             (set_sub_flags if op == 'cmp' else set_add_flags)(rd(p[0]), rhs, reg(p[0])[2]); continue
+        if op == 'bics' and len(p) == 3 and not p[2].startswith('#'):  # flags from a & ~b; zr destination discards
+            bits = reg(p[1])[2]; t, st = ('uint64_t', 'int64_t') if bits == 64 else ('uint32_t', 'int32_t')
+            zr = p[0] in ('wzr', 'xzr')
+            out.append('  { %s r = (%s)(%s) & ~(%s)(%s); fn = (%s)r < 0; fz = r == 0; fc = 0; fv = 0;%s }' % (t, t, rd(p[1]), t, rd(p[2]), st,
+                       '' if zr else ' x[%d] = (uint64_t)r;' % reg(p[0])[1]))
+            if not zr: track.pop(reg(p[0])[1], None)
+            continue
         if op in ('tst', 'ands'):
             q = p if op == 'tst' else p[1:]
             rhs = '0x%xULL' % int(q[1][1:], 0) if q[1].startswith('#') else rd(q[1])
@@ -700,6 +707,11 @@ def translate(vaddr, size, lines, byname, callees=None):
         if vm2 and op == 'movi' and p[1].startswith('#'):
             imm = int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)
             out.append('  v[%s] = lift_vsplat(0x%xULL, %d);' % (vm2.group(1), imm & 0xffffffff, 2 if vm2.group(2) == '2s' else 4)); continue
+        m = op == 'ld1' and re.match(r'\{\s*v(\d+)\.([bhsd])\s*\}\[(\d+)\],\s*\[(\w+)\]$', args.strip())
+        if m:  # single-lane load: replace one element, keep the rest
+            n_, w = int(m.group(1)), {'b': 8, 'h': 16, 's': 32, 'd': 64}[m.group(2)]; sh = w * int(m.group(3))
+            out.append('  { uint%d_t t = 0; memcpy(&t, (const void *)(%s), %d); v[%d] = (v[%d] & ~((((u128)1 << %d) - 1) << %d)) | ((u128)t << %d); }'
+                       % (w, rd(m.group(4)), w // 8, n_, n_, w, sh, sh)); continue
         m = re.match(r'ld1r\s*$', op) and re.match(r'\{\s*v(\d+)\.(2s|4s)\s*\},\s*\[(\w+)\]$', args.strip())
         if m:
             out.append('  { uint32_t t = 0; memcpy(&t, (const void *)(%s), 4); v[%s] = lift_vsplat(t, %d); }' % (rd(m.group(3)), m.group(1), 2 if m.group(2) == '2s' else 4)); continue
