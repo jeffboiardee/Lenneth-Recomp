@@ -330,6 +330,22 @@ else()
     message(WARNING "valkyrie_game needs ANGLE libEGL/libGLESv2; set -DANGLE_LIB_DIR to build it")
 endif()
 
+# --- Audio (roadmap step 11) ---
+# Host back end of the Lib_CRISoundManager port (lift/lib_cri_sound_manager_port.cpp): HCA decoding with the vendored
+# clHCA (third_party/clhca, ISC licence, from vgmstream) and SDL2 audio output. No CRI code is used.
+add_library(valkyrie_clhca STATIC third_party/clhca/clhca.c)
+target_link_libraries(valkyrie_game PRIVATE valkyrie_clhca)
+target_sources(valkyrie_game PRIVATE audio/sound_mixer.cpp)
+if(APPLE)
+    foreach(_sdl2_inc IN LISTS SDL2_INCLUDE_DIRS)
+        set_property(SOURCE audio/sound_mixer.cpp APPEND PROPERTY COMPILE_OPTIONS "-I${_sdl2_inc}")
+    endforeach()
+endif()
+add_executable(hca_decode_test tests/hca_decode_test.cpp lift/cpk_archive.cpp)
+target_include_directories(hca_decode_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_link_libraries(hca_decode_test PRIVATE valkyrie_clhca)
+add_test(NAME hca_decode_test COMMAND hca_decode_test ${CMAKE_SOURCE_DIR}/../extracted/assets/soundData.cpk)
+
 # Host-only tests for hand-ported lifted code. These are not linked into valkyrie_recomp.
 enable_testing()
 

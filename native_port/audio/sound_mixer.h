@@ -1,0 +1,50 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+// Host audio back end for the game's sound manager (fine_lib::Lib_CRISoundManager, ported in
+// lift/lib_cri_sound_manager_port.cpp). It replaces the CRI ADX2 runtime: the game hands the manager
+// in-memory HCA files (from soundData.cpk), which are decoded here with clHCA (third_party/clhca, ISC)
+// and mixed to an SDL2 audio device.
+//
+// A voice is one CRI player of the original manager: 4 BGM players, 16 SE players and 16 game SE
+// players. Voice ids are 0..kVoiceCount-1 (see lib_cri_sound_manager_port.cpp for the mapping).
+//
+// Output modes (chosen once, on first use):
+//   - SDL audio device (normal windowed runs);
+//   - no device: VALKYRIE_AUDIO=0, or a headless run (VALKYRIE_FRAMES set) unless VALKYRIE_AUDIO=1, or the
+//     device failed to open. Voices then advance in game time via tick() so play/stop status still behaves.
+// VALKYRIE_AUDIO_DUMP=<file.wav> additionally records the mixed output (16-bit stereo, 48 kHz).
+// VALKYRIE_TRACE_AUDIO=1 logs every play/stop request.
+namespace valkyrie::audio {
+
+constexpr int kVoiceCount = 36;
+constexpr int kOutputRate = 48000;
+
+// CRI player status values as the game reads them (criAtomExPlayer_GetStatus).
+enum Status : int { kStop = 0, kPrep = 1, kPlaying = 2, kPlayEnd = 3, kError = 4 };
+
+// Starts `voice` on a copy of the HCA file at data[0..size). volume is linear 0..1, pan_deg the CRI 3D pan angle
+// (-90 = left, 0 = centre, +90 = right). Returns false (voice left stopped) if the data is not decodable HCA.
+bool play(int voice, const void *data, std::size_t size, float volume, float pan_deg);
+// Stops the voice (fading out over the fade-out time if a fader is attached). Its status becomes kStop.
+void stop(int voice);
+int status(int voice);
+void set_pause(int voice, bool paused);
+bool is_paused(int voice);
+void set_volume(int voice, float volume);
+void set_pan(int voice, float pan_deg);
+// Fader emulation (criAtomExPlayer_AttachFader / SetFadeInTime / SetFadeOutTime).
+void set_fader(int voice, bool attached);
+void set_fade_in_ms(int voice, int ms);
+void set_fade_out_ms(int voice, int ms);
+// criAtomExPlayer_LimitLoopCount: -1 = loop forever (default), -2 = ignore loop points, n >= 0 = loop n times.
+void set_loop_limit(int voice, int count);
+// Playback time in milliseconds since start (criAtomExPlayer_GetTime), 0 when stopped.
+std::int64_t time_ms(int voice);
+
+// Advances one game frame (1/60 s) when no audio device is open. Called from Lib_CRISoundManager::update().
+void tick();
+
+}  // namespace valkyrie::audio
