@@ -24,6 +24,8 @@
         "CMAKE_OSX_ARCHITECTURES": "arm64",
         "CMAKE_C_COMPILER": "/opt/homebrew/opt/llvm/bin/clang",
         "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++",
+        "CMAKE_AR": "/opt/homebrew/opt/llvm/bin/llvm-ar",
+        "CMAKE_RANLIB": "/opt/homebrew/opt/llvm/bin/llvm-ranlib",
         "CMAKE_PREFIX_PATH": "/opt/homebrew"
       }
     },

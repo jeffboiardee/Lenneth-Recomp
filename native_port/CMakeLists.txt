@@ -89,6 +89,8 @@ set(LIFT_GAME_EXCLUDED
     0x427354
     # Node::getGlobalZOrder: float result, hand-ported in lift/node_resume_port.cpp
     0x3e12a8
+    # Lib_CRISoundManager::set_reservation_sound_data overloads: hand-ported in lift/lib_cri_sound_manager_port.cpp
+    0x400cdc 0x400d40 0x400dc0
     # Float field getters typed undefined4 by Ghidra: hand-ported in lift/float_getters_port.cpp
     0x4140fc 0x4b61cc 0x4b4c18 0x405d2c 0x7fe808 0x7fe838 0x7fe934 0x7feb60 0x7feff8 0x7ff124 0x7ff170 0x7ff1d4
     0x7ff204 0x7ff324
