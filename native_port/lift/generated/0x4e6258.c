@@ -11,6 +11,7 @@ void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_
 typedef unsigned __int128 u128;
 struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)
 extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller
+extern "C" uint64_t lift_sp_pass;  // the caller's emulated sp: its outgoing stack arguments
 static uint64_t lift_tls[8];
 static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }
 static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }
@@ -30,8 +31,9 @@ static lift_x01 asm_3e6258(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
                    double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
   uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7, lift_x8_pass};
   u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};
-  alignas(16) unsigned char stack[0x4000];
-  uint64_t sp = (uint64_t)(stack + sizeof stack); int fn = 0, fz = 0, fc = 0, fv = 0;
+  alignas(16) unsigned char stack[0x4000 + 0x80];  // the top 0x80 bytes: the caller's stack arguments
+  uint64_t sp = (uint64_t)(stack + 0x4000); int fn = 0, fz = 0, fc = 0, fv = 0;
+  if (lift_sp_pass) { memcpy(stack + 0x4000, (const void *)lift_sp_pass, 0x80); lift_sp_pass = 0; }
   (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;
   { uint64_t t = (uint64_t)(x[19]); memcpy((void *)(sp + (-32)), &t, 8); }
   sp = sp + (-32);
@@ -50,20 +52,20 @@ static lift_x01 asm_3e6258(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   goto L_3e62f0;
 L_3e6288:;
   x[0] = (uint32_t)(0xbe2ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2c4dd0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glEnable
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[0] = (uint32_t)(0x8006ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b78b0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendEquation
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[0] = (uint32_t)(0x302ULL);
   x[1] = (uint32_t)(0x303ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2c1c80UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendFunc
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[8] = (uint32_t)(~(uint32_t)x[19]);
   { uint32_t r = (uint32_t)((uint32_t)x[8]) & (uint32_t)(0xffULL); fn = (int32_t)r < 0; fz = r == 0; fc = 0; fv = 0; }
@@ -74,13 +76,13 @@ L_3e6288:;
   x[1] = (uint32_t)(0x1ULL);
   x[2] = (uint32_t)(0x1ULL);
   x[3] = (uint32_t)(0ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b7400UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glColorMask
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (16))) + 0), 8); x[29] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (16))) + 8), 8); x[30] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(sp), 8); x[19] = (uint64_t)t; }
   sp = sp + (32);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   return lift_x01{x[0], x[1]};
 L_3e62e4:;
@@ -101,9 +103,9 @@ L_3e62f0:;
   x[21] = (uint32_t)((uint32_t)x[0] & 0xffffULL);
   x[0] = (uint32_t)(0xbe2ULL);
   x[19] = (uint32_t)((uint32_t)x[1]);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2c4dd0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glEnable
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   { uint32_t a = (uint32_t)((uint32_t)x[21]), b = (uint32_t)(0x3ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fc && !fz)) goto L_3e6418;
@@ -115,15 +117,15 @@ L_3e62f0:;
   switch (x[10]) { case 0x3e633cULL: goto L_3e633c; case 0x3e6370ULL: goto L_3e6370; case 0x3e6374ULL: goto L_3e6374; case 0x3e6398ULL: goto L_3e6398; case 0x3e63e8ULL: goto L_3e63e8; default: abort(); }  // jump table
 L_3e633c:;
   x[0] = (uint32_t)(0x8006ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b78b0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendEquation
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[0] = (uint32_t)(0x302ULL);
   x[1] = (uint32_t)(0x303ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2c1c80UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendFunc
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[8] = (uint32_t)((uint32_t)x[19] & 0xffULL);
   x[8] = (uint32_t)((uint32_t)x[8] + (1));
@@ -134,30 +136,30 @@ L_3e633c:;
 L_3e6370:;
   x[0] = (uint32_t)(0x8006ULL);
 L_3e6374:;
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b78b0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendEquation
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[0] = (uint32_t)(0x1ULL);
   x[1] = (uint32_t)(0x1ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2c1c80UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendFunc
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   { uint8_t t = (uint8_t)((uint32_t)x[19]); memcpy((void *)((uint64_t)&LIFT_DATA_AT(0xaf600fUL)), &t, 1); }
   x[8] = (uint64_t)&LIFT_DATA_AT(0xaf6000UL);
   goto L_3e6418;
 L_3e6398:;
   x[0] = (uint32_t)(0x8006ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b78b0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendEquation
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[1] = (uint32_t)(0x301ULL);
   x[0] = (uint32_t)(0ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2c1c80UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendFunc
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   { uint32_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xaf600cUL)), 4); x[9] = (uint64_t)t; }
   x[9] = (uint32_t)((uint32_t)x[9] & 0xffffffULL);
@@ -168,7 +170,7 @@ L_3e63c4:;
   x[1] = (uint32_t)(0x1ULL);
   x[2] = (uint32_t)(0x1ULL);
   x[3] = (uint32_t)(0ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b7400UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glColorMask
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (32))) + 0), 8); x[29] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (32))) + 8), 8); x[30] = (uint64_t)t; }
@@ -176,20 +178,20 @@ L_3e63c4:;
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (16))) + 8), 8); x[19] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(sp), 8); x[21] = (uint64_t)t; }
   sp = sp + (48);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   return lift_x01{x[0], x[1]};
 L_3e63e8:;
   x[0] = (uint32_t)(0x8006ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b78b0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendEquation
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[0] = (uint32_t)(0x1ULL);
   x[1] = (uint32_t)(0x1ULL);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2c1c80UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glBlendFunc
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2bd080UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // glGetError
   x[8] = (uint32_t)((uint32_t)x[19] & 0xffULL);
   x[8] = (uint32_t)((uint32_t)x[8] + (1));

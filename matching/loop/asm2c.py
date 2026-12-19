@@ -126,7 +126,7 @@ def find_jump_tables(ins):
     for k, (a, op, args) in enumerate(ins):
         if op != 'br': continue
         d = args.strip()
-        win = ins[max(0, k - 12):k]
+        win = ins[max(0, k - 24):k]
         add = next(((aa, oo, gg) for aa, oo, gg in reversed(win) if oo == 'add' and gg.split(',')[0].strip() == d), None)
         if not add: continue
         q = [t.strip() for t in add[2].split(',')]
@@ -150,11 +150,13 @@ def find_jump_tables(ins):
                 tab = int(re.search(r'0x([0-9a-f]+)', g[1]).group(1), 16) + lo; break
         if tab is None: continue
         cnt = None; iregs = {ireg}
-        for aa, oo, gg in reversed(ins[max(0, k - 20):k]):
+        for aa, oo, gg in reversed(ins[max(0, k - 40):k]):
             g = [t.strip() for t in gg.split(',')]
             if g and g[0].lstrip('wx') in iregs and ((oo == 'mov' and len(g) == 2) or (oo == 'and' and len(g) == 3 and g[2] in ('#0xffffffff', '#4294967295'))):
-                iregs.add(g[1].lstrip('wx'))
+                iregs.add(g[1].lstrip('wx')); continue
             if oo == 'cmp' and g[0].lstrip('wx') in iregs and g[1].startswith('#'): cnt = int(g[1][1:], 0) + 1; break
+            # the index is computed here (csel, cset, orr...): a cmp further back does not bound it
+            if g and oo not in ('cmp', 'cmn', 'tst', 'ccmp', 'ccmn') and not oo.startswith(('st', 'b', 'cb', 'tb')) and re.match(r'[wx]\d+$', g[0]) and g[0].lstrip('wx') in iregs: break
         lo_f, hi_f = ins[0][0], ins[-1][0] + 4
         esz, sg = {'ldrb': (1, False), 'ldrsb': (1, True), 'ldrh': (2, False), 'ldrsh': (2, True), 'ldrsw': (4, True), 'ldr': (4, True)}[ld[0]]
         if cnt is None:  # no bounding cmp: take entries while they land inside the function (at most 256)
@@ -288,7 +290,7 @@ def translate(vaddr, size, lines, byname, callees=None):
             xa = 'x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]' + ''.join(', ' + e for e in extra)
             xt = ', '.join(['uint64_t'] * 8 + [('int32_t' if 'int32' in e else 'uint64_t') for e in extra] + ['double' if k == 'd' else 'float' for k in nf])
             fa = ''.join(', %s(v[%d])' % ('lift_f64' if k == 'd' else 'lift_f32', i) for i, k in enumerate(nf))
-            out.append('  lift_x8_pass = x[8];')
+            out.append('  lift_x8_pass = x[8]; lift_sp_pass = sp;')
             if fret: out.append('  v[0] = lift_fbits(((float (*)(%s))lift_resolve((unsigned long)(%s)))(%s%s));  // %s (float result)' % (xt, target, xa, fa, note))
             else: out.append('  { lift_x01 r_ = ((lift_x01 (*)(%s))lift_resolve((unsigned long)(%s)))(%s%s); x[0] = r_.a; x[1] = r_.b; }  // %s' % (xt, target, xa, fa, note))
             return
@@ -299,7 +301,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                 ', ({ float f_; memcpy(&f_, (const void *)(sp + %d), 4); f_; })' % (8 * k) for k in range(nf - 8))
         xa = 'x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]'
         if extra and nf <= 0: xa += ''.join(', ' + e for e in extra)
-        out.append('  lift_x8_pass = x[8];')
+        out.append('  lift_x8_pass = x[8]; lift_sp_pass = sp;')
         if fret:
             out.append('  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(%s), %s%s));  // %s (float result)' % (target, xa, fa, note))
         else:
@@ -359,6 +361,9 @@ def translate(vaddr, size, lines, byname, callees=None):
             if k == 'x' and n in track and reg(p[0])[0] == 'x':
                 d = reg(p[0])[1]; track[d] = track[n] + imm; continue
             wr(p[0], '%s + (%d)' % (rd(p[1]), imm)); continue
+        m = op == 'movi' and re.match(r'v(\d+)\.2d,\s*#(0x[0-9a-f]+|\d+)$', args.strip())
+        if m:
+            imm_ = int(m.group(2), 0); out.append('  v[%s] = ((u128)0x%xULL << 64) | (u128)0x%xULL;' % (m.group(1), imm_, imm_)); continue
         if op == 'movi' and '.2d' in p[0] and p[1] == '#0xffffffffffffffff':
             out.append('  v[%d] = ~(u128)0;' % int(p[0][1:].split('.')[0])); continue
         m = re.match(r'v(\d+)\.s\[([0-3])\]$', p[0]) if op in ('mov', 'ins') and re.match(r'[wx]', p[1].strip()) else None
@@ -537,6 +542,13 @@ def translate(vaddr, size, lines, byname, callees=None):
                 if m.group(1) in ext: rhs = '(%s << %s)' % (ext[m.group(1)] % rhs, sh)
                 else: rhs = {'lsl': '(%s << %s)', 'lsr': '(%s >> %s)', 'asr': '(uint64_t)((int64_t)%s >> %s)'}[m.group(1)] % (rhs, sh)
             (set_sub_flags if op == 'cmp' else set_add_flags)(rd(p[0]), rhs, reg(p[0])[2]); continue
+        if op == 'bics' and len(p) == 3 and not p[2].startswith('#'):  # flags from a & ~b; zr destination discards
+            bits = reg(p[1])[2]; t, st = ('uint64_t', 'int64_t') if bits == 64 else ('uint32_t', 'int32_t')
+            zr = p[0] in ('wzr', 'xzr')
+            out.append('  { %s r = (%s)(%s) & ~(%s)(%s); fn = (%s)r < 0; fz = r == 0; fc = 0; fv = 0;%s }' % (t, t, rd(p[1]), t, rd(p[2]), st,
+                       '' if zr else ' x[%d] = (uint64_t)r;' % reg(p[0])[1]))
+            if not zr: track.pop(reg(p[0])[1], None)
+            continue
         if op in ('tst', 'ands'):
             q = p if op == 'tst' else p[1:]
             rhs = '0x%xULL' % int(q[1][1:], 0) if q[1].startswith('#') else rd(q[1])
@@ -621,14 +633,41 @@ def translate(vaddr, size, lines, byname, callees=None):
             if o == 'asr': e = '(uint64_t)((%s)%s >> %s)' % ('int64_t' if bb == 64 else 'int32_t', rd(p[1]), sh)
             else: e = '%s %s %s' % (rd(p[1]), '<<' if o == 'lsl' else '>>', sh)
             wr(p[0], e); continue
+        if op in ('ccmp', 'ccmn') and len(p) == 4:  # flags = cond ? compare(Rn, op2) : #nzcv
+            nzcv = int(p[2].lstrip('#'), 0); c_ = cond_c('b.' + p[3])
+            rhs = '0x%xULL' % int(p[1][1:], 0) if p[1].startswith('#') else rd(p[1])
+            out.append('  if (%s) {' % c_)
+            (set_sub_flags if op == 'ccmp' else set_add_flags)(rd(p[0]), rhs, reg(p[0])[2])
+            out.append('  } else { fn = %d; fz = %d; fc = %d; fv = %d; }' % ((nzcv >> 3) & 1, (nzcv >> 2) & 1, (nzcv >> 1) & 1, nzcv & 1))
+            continue
         if op == 'fccmp':
             c = cond_c('b.' + p[3]); nz = int(p[2][1:], 0)
             a2 = fval(p[0]); b2 = '0.0' if p[1].startswith('#') else fval(p[1])
             out.append('  if (%s) { double a = %s, b = %s; if (a != a || b != b) { fn = 0; fz = 0; fc = 1; fv = 1; } else { fn = a < b; fz = a == b; fc = a >= b; fv = 0; } } else { fn = %d; fz = %d; fc = %d; fv = %d; }'
                        % (c, a2, b2, (nz >> 3) & 1, (nz >> 2) & 1, (nz >> 1) & 1, nz & 1)); continue
+        if op == 'extr' and len(p) == 4:  # Rd = (Rn:Rm) >> lsb
+            bits = reg(p[0])[2]; lsb = int(p[3][1:], 0)
+            if bits == 32: wr(p[0], '(uint32_t)((((uint64_t)(uint32_t)%s << 32) | (uint32_t)%s) >> %d)' % (rd(p[1]), rd(p[2]), lsb))
+            else: wr(p[0], '(uint64_t)(((((unsigned __int128)(uint64_t)%s) << 64) | (uint64_t)%s) >> %d)' % (rd(p[1]), rd(p[2]), lsb))
+            continue
+        if op == 'ror' and len(p) == 3 and not p[0].startswith('v'):  # rotate right (immediate or register)
+            bits = reg(p[0])[2]; t = 'uint64_t' if bits == 64 else 'uint32_t'
+            amt = '(%d)' % (int(p[2][1:], 0) % bits) if p[2].startswith('#') else '((%s) & %d)' % (rd(p[2]), bits - 1)
+            wr(p[0], '({ %s v_ = (%s)%s; unsigned r_ = %s; r_ ? (%s)((v_ >> r_) | (v_ << (%d - r_))) : v_; })' % (t, t, rd(p[1]), amt, t, bits)); continue
+        mb = re.match(r'v(\d+)\.(\d+)([hs])$', p[0]) if op in ('bic', 'orr') and len(p) >= 2 and p[1].startswith('#') else None
+        if mb:  # vector bitwise with a per-lane immediate (optionally shifted)
+            n_, lanes, ew = mb.group(1), int(mb.group(2)), 16 if mb.group(3) == 'h' else 32
+            imm_ = int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)
+            mask = 0
+            for i_ in range(lanes): mask |= (imm_ & ((1 << ew) - 1)) << (ew * i_)
+            out.append('  v[%s] = v[%s] %s ((((u128)0x%xULL) << 64) | (u128)0x%xULL);' % (n_, n_, '& ~' if op == 'bic' else '|', mask >> 64, mask & 0xffffffffffffffff)); continue
         if op in ('smaddl', 'umaddl', 'smsubl', 'umsubl'):
             sg = op[0] == 's'; t = 'int32_t' if sg else 'uint32_t'; t64 = 'int64_t' if sg else 'uint64_t'
             wr(p[0], '%s %s (uint64_t)((%s)(%s)%s * (%s)(%s)%s)' % (rd(p[3]), '+' if 'add' in op else '-', t64, t, rd(p[1]), t64, t, rd(p[2]))); continue
+        if op in ('umulh', 'smulh'):  # high 64 bits of the 128-bit product
+            if op == 'umulh': wr(p[0], '(uint64_t)(((unsigned __int128)(uint64_t)%s * (uint64_t)%s) >> 64)' % (rd(p[1]), rd(p[2])))
+            else: wr(p[0], '(uint64_t)(((__int128)(int64_t)%s * (int64_t)%s) >> 64)' % (rd(p[1]), rd(p[2])))
+            continue
         if op in ('smull', 'umull'):
             t = 'int32_t' if op == 'smull' else 'uint32_t'
             wr(p[0], '(uint64_t)((%s)(%s)%s * (%s)(%s)%s)' % ('int64_t' if op == 'smull' else 'uint64_t', t, rd(p[1]), 'int64_t' if op == 'smull' else 'uint64_t', t, rd(p[2]))); continue
@@ -700,6 +739,24 @@ def translate(vaddr, size, lines, byname, callees=None):
         if vm2 and op == 'movi' and p[1].startswith('#'):
             imm = int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)
             out.append('  v[%s] = lift_vsplat(0x%xULL, %d);' % (vm2.group(1), imm & 0xffffffff, 2 if vm2.group(2) == '2s' else 4)); continue
+        m = op in ('st2', 'st3', 'st4', 'st1') and re.match(r'\{\s*(v\d+\.(\d+)([bhsd])(?:,\s*v\d+\.\d+[bhsd])*)\s*\},\s*(\[.*)$', args.strip())
+        if m:  # (interleaving) multi-register store: element i of register j goes to addr + (i*K + j)*esize
+            regs_ = [int(r_.strip().split('.')[0][1:]) for r_ in m.group(1).split(',')]
+            lanes, es = int(m.group(2)), {'b': 1, 'h': 2, 's': 4, 'd': 8}[m.group(3)]
+            kk = int(op[2]); 
+            if kk != 1 and len(regs_) != kk: raise Unsupported(op + ' ' + args)
+            ad, wb_ = mem(m.group(4))
+            for i_ in range(lanes):
+                for j_, r_ in enumerate(regs_):
+                    off_ = (i_ * len(regs_) + j_) * es if kk != 1 else (j_ * lanes + i_) * es
+                    out.append('  { uint%d_t t = (uint%d_t)(v[%d] >> %d); memcpy((void *)((%s) + %d), &t, %d); }' % (es * 8, es * 8, r_, es * 8 * i_, ad, off_, es))
+            if wb_: wr(wb_[0], wb_[1])
+            continue
+        m = op == 'ld1' and re.match(r'\{\s*v(\d+)\.([bhsd])\s*\}\[(\d+)\],\s*\[(\w+)\]$', args.strip())
+        if m:  # single-lane load: replace one element, keep the rest
+            n_, w = int(m.group(1)), {'b': 8, 'h': 16, 's': 32, 'd': 64}[m.group(2)]; sh = w * int(m.group(3))
+            out.append('  { uint%d_t t = 0; memcpy(&t, (const void *)(%s), %d); v[%d] = (v[%d] & ~((((u128)1 << %d) - 1) << %d)) | ((u128)t << %d); }'
+                       % (w, rd(m.group(4)), w // 8, n_, n_, w, sh, sh)); continue
         m = re.match(r'ld1r\s*$', op) and re.match(r'\{\s*v(\d+)\.(2s|4s)\s*\},\s*\[(\w+)\]$', args.strip())
         if m:
             out.append('  { uint32_t t = 0; memcpy(&t, (const void *)(%s), 4); v[%s] = lift_vsplat(t, %d); }' % (rd(m.group(3)), m.group(1), 2 if m.group(2) == '2s' else 4)); continue
@@ -853,7 +910,7 @@ def main():
              '#include <cstdlib>', '#include <cstring>', '#include <ctime>', '#include <cmath>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x: translated instruction by instruction from the disassembly by matching/loop/asm2c.py' % (name, va),
              '// (static data initialiser; the Ghidra decompile of it did not compile).',
-             'typedef unsigned __int128 u128;', 'struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)', 'extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller', 'static uint64_t lift_tls[8];',
+             'typedef unsigned __int128 u128;', 'struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)', 'extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller', 'extern "C" uint64_t lift_sp_pass;  // the caller\'s emulated sp: its outgoing stack arguments', 'static uint64_t lift_tls[8];',
              'static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }',
              'static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }',
              'static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }',
@@ -920,7 +977,7 @@ def main_sinit():
          '#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
          '#include <cstdio>', '#include <cstdlib>', '#include <cstring>', '#include <unordered_map>',
          'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
-         'typedef unsigned __int128 u128;', 'struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)', 'extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller', 'static uint64_t lift_tls[8];',
+         'typedef unsigned __int128 u128;', 'struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)', 'extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller', 'extern "C" uint64_t lift_sp_pass;  // the caller\'s emulated sp: its outgoing stack arguments', 'static uint64_t lift_tls[8];',
          'static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }',
              'static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }',
              'static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }',
@@ -1050,7 +1107,7 @@ def main_fn(vaddrs):
              '#include <cstdlib>', '#include <cstring>', '#include <ctime>', '#include <cmath>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x' % (rev.get(va, '?'), va),
              '// Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.',
-             'typedef unsigned __int128 u128;', 'struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)', 'extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller', 'static uint64_t lift_tls[8];',
+             'typedef unsigned __int128 u128;', 'struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)', 'extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller', 'extern "C" uint64_t lift_sp_pass;  // the caller\'s emulated sp: its outgoing stack arguments', 'static uint64_t lift_tls[8];',
              'static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }',
              'static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }',
              'static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }',
@@ -1069,8 +1126,9 @@ def main_fn(vaddrs):
              '                   double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {',
              '  uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7, lift_x8_pass};',
              '  u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};',
-             '  alignas(16) unsigned char stack[0x4000];',
-             '  uint64_t sp = (uint64_t)(stack + sizeof stack); int fn = 0, fz = 0, fc = 0, fv = 0;',
+             '  alignas(16) unsigned char stack[0x4000 + 0x80];  // the top 0x80 bytes: the caller\'s stack arguments',
+             '  uint64_t sp = (uint64_t)(stack + 0x4000); int fn = 0, fz = 0, fc = 0, fv = 0;',
+             '  if (lift_sp_pass) { memcpy(stack + 0x4000, (const void *)lift_sp_pass, 0x80); lift_sp_pass = 0; }',
              '  (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;'] + body + ['  return %s;' % ret_expr, '}', '',
              'static lift_fn_register lift_reg_%s(0x%xUL, (void *)&%s);' % (fn, va, fn), '']
         path = R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)

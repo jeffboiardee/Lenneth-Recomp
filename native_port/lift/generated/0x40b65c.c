@@ -11,6 +11,7 @@ void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_
 typedef unsigned __int128 u128;
 struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)
 extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller
+extern "C" uint64_t lift_sp_pass;  // the caller's emulated sp: its outgoing stack arguments
 static uint64_t lift_tls[8];
 static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }
 static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }
@@ -23,15 +24,16 @@ static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i 
 static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }
 static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }
 static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (u128)0xffffffffULL; for (int i = 0; i < cnt; ++i) { uint64_t e = (uint64_t)((a >> (ew * i)) & m); uint64_t o; if (op == 0) o = e << sh; else if (op == 1) o = e >> sh; else o = ew == 64 ? (uint64_t)((int64_t)e >> sh) : (uint64_t)(uint32_t)((int32_t)(uint32_t)e >> sh); r |= ((u128)o & m) << (ew * i); } return r; }
-static inline u128 lift_vi(int op, u128 a, u128 b, int ew, int n) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (((u128)1 << ew) - 1); for (int i = 0; i < n; ++i) { uint64_t x = (uint64_t)((a >> (ew * i)) & m), y = (uint64_t)((b >> (ew * i)) & m); int64_t sx = ew == 64 ? (int64_t)x : (int64_t)(x << (64 - ew)) >> (64 - ew), sy = ew == 64 ? (int64_t)y : (int64_t)(y << (64 - ew)) >> (64 - ew); uint64_t z; switch (op) { case 0: z = x + y; break; case 1: z = x - y; break; case 2: z = x * y; break; case 3: z = x == y ? ~0ULL : 0; break; case 4: z = x > y ? ~0ULL : 0; break; case 5: z = sx > sy ? ~0ULL : 0; break; case 6: z = x >= y ? ~0ULL : 0; break; default: z = sx >= sy ? ~0ULL : 0; } r |= ((u128)z & m) << (ew * i); } return r; }
+static inline u128 lift_vi(int op, u128 a, u128 b, int ew, int n) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (((u128)1 << ew) - 1); for (int i = 0; i < n; ++i) { uint64_t x = (uint64_t)((a >> (ew * i)) & m), y = (uint64_t)((b >> (ew * i)) & m); int64_t sx = ew == 64 ? (int64_t)x : (int64_t)(x << (64 - ew)) >> (64 - ew), sy = ew == 64 ? (int64_t)y : (int64_t)(y << (64 - ew)) >> (64 - ew); uint64_t z; switch (op) { case 0: z = x + y; break; case 1: z = x - y; break; case 2: z = x * y; break; case 3: z = x == y ? ~0ULL : 0; break; case 4: z = x > y ? ~0ULL : 0; break; case 5: z = sx > sy ? ~0ULL : 0; break; case 6: z = x >= y ? ~0ULL : 0; break; case 7: z = sx >= sy ? ~0ULL : 0; break; default: { int8_t sh = (int8_t)(y & 0xff); if (sh >= 0) z = sh >= 64 ? 0 : x << sh; else if (op == 8) z = -sh >= 64 ? 0 : x >> -sh; else z = (uint64_t)(sx >> (-sh >= 64 ? 63 : -sh)); } } r |= ((u128)z & m) << (ew * i); } return r; }
 static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }
 
 static lift_x01 asm_30b65c(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
                    double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
   uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7, lift_x8_pass};
   u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};
-  alignas(16) unsigned char stack[0x4000];
-  uint64_t sp = (uint64_t)(stack + sizeof stack); int fn = 0, fz = 0, fc = 0, fv = 0;
+  alignas(16) unsigned char stack[0x4000 + 0x80];  // the top 0x80 bytes: the caller's stack arguments
+  uint64_t sp = (uint64_t)(stack + 0x4000); int fn = 0, fz = 0, fc = 0, fv = 0;
+  if (lift_sp_pass) { memcpy(stack + 0x4000, (const void *)lift_sp_pass, 0x80); lift_sp_pass = 0; }
   (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;
   { uint64_t t = (uint64_t)((uint64_t)(v[15] & 0xffffffffffffffffULL)); memcpy((void *)((sp + (-160)) + 0), &t, 8); }
   { uint64_t t = (uint64_t)((uint64_t)(v[14] & 0xffffffffffffffffULL)); memcpy((void *)((sp + (-160)) + 8), &t, 8); }
@@ -178,7 +180,7 @@ L_30b8c4:;
   { uint64_t t = (uint64_t)(x[19]); memcpy((void *)((sp + (64))), &t, 8); }
   x[0] = (uint64_t)lift_new(x[0]);
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (32))), 8); x[8] = (uint64_t)t; }
-  v[0] = 0;
+  v[0] = ((u128)0x0ULL << 64) | (u128)0x0ULL;
   { u128 t = (u128)(v[0]); memcpy((void *)((x[0] + (24))), &t, 16); }
   x[20] = x[20] + x[19] * x[21];
   { uint64_t t = (uint64_t)(x[8]); memcpy((void *)(x[0]), &t, 8); }
@@ -224,7 +226,7 @@ L_30b96c:;
   x[0] = (uint32_t)(0xf0ULL);
   x[0] = (uint64_t)lift_new(x[0]);
   x[22] = x[0];
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30c7ccUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss12SsEffectNodeC2Ev
   { uint64_t t = (uint64_t)(x[22]); memcpy((void *)((sp + (432))), &t, 8); }
   x[19] = x[21] + (x[20] << 4);
@@ -247,11 +249,11 @@ L_30b96c:;
   { uint64_t t = (uint64_t)(0ULL); memcpy((void *)((x[8]) + 0), &t, 8); }
   { uint64_t t = (uint64_t)(0ULL); memcpy((void *)((x[8]) + 8), &t, 8); }
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (288))), 8); x[0] = (uint64_t)t; }
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x73232cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN7cocos2d4RectC1Ev
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (304))), 8); x[8] = (uint64_t)t; }
   x[9] = (uint32_t)(0xffffffffffffffffULL);
-  v[0] = 0;
+  v[0] = ((u128)0x0ULL << 64) | (u128)0x0ULL;
   { uint64_t t = (uint64_t)(0ULL); memcpy((void *)((x[8]) + 0), &t, 8); }
   { uint64_t t = (uint64_t)(0ULL); memcpy((void *)((x[8]) + 8), &t, 8); }
   { uint64_t t = (uint64_t)(0ULL); memcpy((void *)((x[8] + (16))), &t, 8); }
@@ -311,12 +313,12 @@ L_30ba5c:;
   x[1] = (!fz) ? (uint64_t)x[10] : (uint64_t)(x[8] + 1);
   x[2] = (fz) ? (uint64_t)x[12] : (uint64_t)(x[11]);
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (304))), 8); x[0] = (uint64_t)t; }
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2ec954UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm
 L_30babc:;
   x[1] = x[19] + (16);
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (288))), 8); x[0] = (uint64_t)t; }
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x732370UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN7cocos2d4RectaSERKS0_
   { uint32_t t = 0; memcpy(&t, (const void *)((sp + (496))), 4); x[8] = (uint64_t)t; }
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)((sp + (560))), &t, 4); }
@@ -334,7 +336,7 @@ L_30babc:;
   x[2] = (fz) ? (uint64_t)x[11] : (uint64_t)(x[10]);
   x[1] = (fz) ? (uint64_t)x[8] : (uint64_t)(x[9]);
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (280))), 8); x[0] = (uint64_t)t; }
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2ec954UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm
   { uint8_t t = 0; memcpy(&t, (const void *)((sp + (408))), 1); x[8] = (uint64_t)t; }
   if ((((uint32_t)x[8] >> 0) & 1) == 0) goto L_30bb18;
@@ -464,7 +466,7 @@ L_30bb8c:;
   if (!fc) goto L_30c1f8;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (376))) + 0), 8); x[28] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (376))) + 8), 8); x[27] = (uint64_t)t; }
@@ -485,7 +487,7 @@ L_30bcd8:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30bd10:;
@@ -514,7 +516,7 @@ L_30bd10:;
   if (!fc) goto L_30bb48;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (392))), 8); x[24] = (uint64_t)t; }
   goto L_30bb54;
@@ -539,7 +541,7 @@ L_30bd74:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30bdc4:;
@@ -574,7 +576,7 @@ L_30bdc4:;
   if (!fc) goto L_30c158;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (384))) + 0), 8); x[27] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (384))) + 8), 8); x[24] = (uint64_t)t; }
@@ -626,7 +628,7 @@ L_30be48:;
   if (!fc) goto L_30c1f8;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (376))) + 0), 8); x[28] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (376))) + 8), 8); x[27] = (uint64_t)t; }
@@ -666,7 +668,7 @@ L_30bf00:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30bf80:;
@@ -687,7 +689,7 @@ L_30bf80:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30bfc4:;
@@ -708,7 +710,7 @@ L_30bfc4:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30c008:;
@@ -733,7 +735,7 @@ L_30c008:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30c05c:;
@@ -757,7 +759,7 @@ L_30c05c:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30c0ac:;
@@ -778,7 +780,7 @@ L_30c0ac:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30c0f0:;
@@ -891,7 +893,7 @@ L_30c214:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30c268:;
@@ -927,7 +929,7 @@ L_30c268:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30c2e8:;
@@ -951,13 +953,13 @@ L_30c2e8:;
   if (!fc) goto L_30bb4c;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   goto L_30bb54;
 L_30c338:;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (384))) + 0), 8); x[27] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (384))) + 8), 8); x[24] = (uint64_t)t; }
@@ -966,7 +968,7 @@ L_30c338:;
 L_30c354:;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (400))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (408);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cd04UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss19SsEffectElementBaseENS_9allocatorIS3_EEE21__push_back_slow_pathIS3_EEvOT_
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (376))) + 0), 8); x[28] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (376))) + 8), 8); x[27] = (uint64_t)t; }
@@ -977,7 +979,7 @@ L_30c374:;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (432))), 8); x[8] = (uint64_t)t; }
   x[0] = x[8] + (56);
   x[1] = sp + (464);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30c8a4UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss16SsEffectBehavioraSERKS0_
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (296))), 8); x[19] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((x[19] + (24))) + 0), 8); x[8] = (uint64_t)t; }
@@ -992,7 +994,7 @@ L_30c374:;
 L_30c3a4:;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (80))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (432);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30cf9cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16vectorIPN2ss12SsEffectNodeENS_9allocatorIS3_EEE21__push_back_slow_pathIRKS3_EEvOT_
 L_30c3b0:;
   { uint8_t t = 0; memcpy(&t, (const void *)((sp + (616))), 1); x[8] = (uint64_t)t; }
@@ -1059,7 +1061,7 @@ L_30c46c:;
   { uint64_t t = 0; memcpy(&t, (const void *)((x[20] + (16))), 8); x[0] = (uint64_t)t; }
   if (x[0] == 0) goto L_30c44c;
   x[1] = x[21];
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30d094UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss10SimpleTree13addSiblingEndEPS0_
   goto L_30c450;
 L_30c490:;
@@ -1085,7 +1087,7 @@ L_30c490:;
   x[1] = (fz) ? (uint64_t)x[12] : (uint64_t)(x[9]);
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)((x[22] + (48))), &t, 4); }
   x[2] = (fz) ? (uint64_t)x[10] : (uint64_t)(x[11]);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2ec954UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm
   x[8] = x[20] + x[19] * x[21];
   { int16_t t = 0; memcpy(&t, (const void *)((x[8] + (10))), 2); x[9] = (uint32_t)(int32_t)t; }
@@ -1143,7 +1145,7 @@ L_30c594:;
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (40))), 8); x[0] = (uint64_t)t; }
   x[1] = sp + (464);
   x[2] = sp + (464);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x30d0d8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNSt6__ndk16__treeINS_12__value_typeINS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPN2ss13SsEffectModelEEENS_19__map_value_compareIS7_SB_NS_4lessIS7_EELb1EEENS5_ISB_EEE25__emplace_unique_key_argsIS7_JNS_4pairIKS7_SA_EEEEENSJ_INS_15__tree_iteratorISB_PNS_11__tree_nodeISB_PvEElEEbEERKT_DpOT0_
   { uint8_t t = 0; memcpy(&t, (const void *)((sp + (464))), 1); x[8] = (uint64_t)t; }
   if ((((uint32_t)x[8] >> 0) & 1) == 0) goto L_30c5bc;
@@ -1189,7 +1191,7 @@ L_30c614:;
   abort();  // _ZNKSt6__ndk120__vector_base_commonILb1EE20__throw_out_of_rangeEv
 L_30c61c:;
   x[0] = sp + (464);
-  lift_x8_pass = x[8];
+  lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2df270UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNKSt6__ndk121__basic_string_commonILb1EE20__throw_length_errorEv
 L_30c624:;
   abort();
