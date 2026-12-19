@@ -154,7 +154,7 @@ void scene_init_fields(void *self) {
         lift_delete(*field<void *>(&name, 0x10));
     }
     cocos2d_Ref_retain(*field<Ref *>(self, 0x2e8));
-    *reinterpret_cast<std::uint64_t *>(&PTR__visitingCamera_00bc4f58) = 0;
+    *reinterpret_cast<std::uint64_t *>(lift_load(&PTR__visitingCamera_00bc4f58, 0, 8)) = 0;
 }
 
 bool scene_init(void *self) {

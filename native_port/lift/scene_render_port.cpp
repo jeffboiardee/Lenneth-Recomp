@@ -50,7 +50,7 @@ void cocos2d_Scene_render(Scene *scene, Renderer *renderer, const Mat4 *p2, Mat4
         if ((visible & 1) == 0) {
             continue;
         }
-        *reinterpret_cast<void **>(&PTR__visitingCamera_00bc4f58) = camera;
+        *reinterpret_cast<void **>(lift_load(&PTR__visitingCamera_00bc4f58, 0, 8)) = camera;
 
         if (p3) {
             Mat4 tmp = *p3;
@@ -70,7 +70,7 @@ void cocos2d_Scene_render(Scene *scene, Renderer *renderer, const Mat4 *p2, Mat4
         cocos2d_Camera_restore(camera);
         cocos2d_Director_popMatrix(d, 1);
     }
-    *reinterpret_cast<void **>(&PTR__visitingCamera_00bc4f58) = nullptr;
+    *reinterpret_cast<void **>(lift_load(&PTR__visitingCamera_00bc4f58, 0, 8)) = nullptr;
 }
 
 static lift_fn_register lift_reg_scene_render(0x713514UL, reinterpret_cast<void *>(&cocos2d_Scene_render));

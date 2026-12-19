@@ -322,7 +322,52 @@ void cvp_create_load_logo() {
 }  // namespace
 
 static lift_fn_register lift_reg_cvp_set_string_load_logo(0x322c0cUL, reinterpret_cast<void *>(&cvp_set_string_load_logo));
-static lift_fn_register lift_reg_stinfo_set_string_fmt(0x2e7a24UL, reinterpret_cast<void *>(&CSprSSBP_StInfoSSAE_SetString));
-static lift_fn_register lift_reg_stinfo_set_string3_fmt(0x2e7cb0UL, reinterpret_cast<void *>(&CSprSSBP_StInfoSSAE_SetString3));
+// Function-table entries. Callers through the table (asm2c translations, lift_fcall) pass the format arguments in
+// registers as on Android, so these take x0-x7 and d0-d7 and format with lift_format_regs; the C-variadic functions
+// above stay for generated callers that call them by name.
+int lift_format_regs(char *out, std::size_t cap, const char *fmt, const std::uint64_t *xs, int nx, const double *ds,
+                     int nd);
+
+namespace {
+
+std::uint64_t set_string_regs(std::uint64_t self, std::uint64_t index, std::uint64_t fmt, std::uint64_t a3,
+                              std::uint64_t a4, std::uint64_t a5, std::uint64_t a6, std::uint64_t a7, double d0,
+                              double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
+    unsigned char *info = resolve_stinfo(static_cast<long>(self));
+    void *label = text_part_label(info, static_cast<int>(index));
+    if (label == nullptr) {
+        return 0;
+    }
+    const std::uint64_t xs[] = {a3, a4, a5, a6, a7};
+    const double ds[] = {d0, d1, d2, d3, d4, d5, d6, d7};
+    char buf[0x400];
+    lift_format_regs(buf, sizeof buf, reinterpret_cast<const char *>(fmt), xs, 5, ds, 8);
+    label_set_text(label, buf);
+    return 0;
+}
+
+std::uint64_t set_string3_regs(std::uint64_t self, std::uint64_t index, std::uint64_t x, std::uint64_t y,
+                               std::uint64_t fmt, std::uint64_t a5, std::uint64_t a6, std::uint64_t a7, double d0,
+                               double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
+    unsigned char *info = resolve_stinfo(static_cast<long>(self));
+    const long i = static_cast<int>(index);
+    void *label = text_part_label(info, i);
+    if (label == nullptr) {
+        return 0;
+    }
+    const std::uint64_t xs[] = {a5, a6, a7};
+    const double ds[] = {d0, d1, d2, d3, d4, d5, d6, d7};
+    char buf[0x400];
+    lift_format_regs(buf, sizeof buf, reinterpret_cast<const char *>(fmt), xs, 3, ds, 8);
+    *reinterpret_cast<std::int32_t *>(info + 0x8e0 + i * 0x50) = static_cast<std::int32_t>(x);
+    *reinterpret_cast<std::int32_t *>(info + 0x8e4 + i * 0x50) = static_cast<std::int32_t>(y);
+    label_set_text(label, buf);
+    return 0;
+}
+
+}  // namespace
+
+static lift_fn_register lift_reg_stinfo_set_string_fmt(0x2e7a24UL, reinterpret_cast<void *>(&set_string_regs));
+static lift_fn_register lift_reg_stinfo_set_string3_fmt(0x2e7cb0UL, reinterpret_cast<void *>(&set_string3_regs));
 static lift_fn_register lift_reg_cvp_create_load_logo(0x322974UL, reinterpret_cast<void *>(&cvp_create_load_logo));
 static lift_fn_register lift_reg_stinfo_add_anime_text_part(0x2e5940UL, reinterpret_cast<void *>(&stinfo_add_anime_text_part));

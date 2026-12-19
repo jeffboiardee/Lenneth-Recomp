@@ -538,6 +538,11 @@ void c_change_se_game_volume(int slot, int a, int b, int c, int d) { change_se_g
 void c_change_se_game_pan(int slot, int pan) { change_se_game_pan(get_instance(), slot, pan); }
 void c_change_bgm_volume(int slot, int a, int b) { change_bgm_volume(get_instance(), slot, a, b); }
 
+// criAtomExPlayer_CalculateWorkSizeForFader (ELF 0x66487c, CRIWARE: not lifted). Callers malloc this much and hand it
+// to Lib_CRISoundManager::addFade, whose port ignores the buffer (the host mixer fades by itself).
+static long cri_fader_work_size(...) { return 64; }
+static lift_fn_register lift_reg_cri_fader_work_size(0x66487cUL, reinterpret_cast<void *>(&cri_fader_work_size));
+
 #define REG(vaddr, fn) static lift_fn_register lift_reg_##fn(vaddr##UL, reinterpret_cast<void *>(&fn))
 REG(0x2e09e4, get_instance);
 REG(0x2fedc8, init);
