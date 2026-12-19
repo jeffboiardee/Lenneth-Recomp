@@ -3255,7 +3255,11 @@ def lift_row(decomp_dir, cols: list, ctx: LiftContext) -> bool:
     src = decomp_dir / cols[2]
     dst = OUT_DIR / cols[2]
     host_header = FUNCTION_HEADER.search(src.read_text())
-    if host_header and (host_header.group(1) in HOST_SYMBOLS or HOST_IMPORT.match(host_header.group(1))):
+    # Only PLT stubs and external symbols are host functions: a game function in .text (vaddr 0x2d8820-0x8c7118)
+    # can share a short name with one (Scene::exit, RenderQueue::realloc, DrawPrimitives::free, cocos2d::log).
+    host_va = int(host_header.group(2), 16) - GHIDRA_TO_VADDR if host_header else 0
+    if host_header and not (0x2d8820 <= host_va < 0x8c7118) and (
+            host_header.group(1) in HOST_SYMBOLS or HOST_IMPORT.match(host_header.group(1))):
         dst.unlink(missing_ok=True)
         host_bindings.append((host_header.group(1), int(host_header.group(2), 16) - GHIDRA_TO_VADDR))
         return False

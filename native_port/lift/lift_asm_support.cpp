@@ -7,3 +7,12 @@
 // result through x8, which the C calls between translated functions cannot pass. The caller stores its x8 here
 // immediately before each call and the callee loads it on entry, before making any call of its own.
 extern "C" std::uint64_t lift_x8_pass = 0;
+
+#include "native_port/lift/fn_table.h"
+
+// cocos2d::log(char const*, ...) (0x7396c4) formats with an AAPCS64 va_list, which the host vsnprintf cannot read
+// (and the output only went to logcat): a no-op here. It was bound to libm's log by name before.
+namespace {
+long cocos2d_log_noop() { return 0; }
+}  // namespace
+static lift_fn_register lift_reg_cocos2d_log(0x7396c4UL, reinterpret_cast<void *>(&cocos2d_log_noop));

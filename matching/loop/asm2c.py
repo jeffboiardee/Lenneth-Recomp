@@ -106,7 +106,10 @@ def float_params(mangled):
             if depth == 0: start = i; break
     params = d[start + 1:d.rindex(')')]
     if params.rstrip().endswith('...'): return -1  # variadic: pass d0-d7 as doubles (AAPCS64 register varargs)
-    if 'double' in params: raise Unsupported('double parameter in ' + d)
+    if 'double' in params:  # mixed float/double parameters: their kinds in order, e.g. 'dfd'
+        kinds = ''.join('d' if t == 'double' else 'f' for t in re.findall(r'(?:^|, )(float|double)(?=,|$)', params))
+        if len(kinds) > 8: raise Unsupported('too many floating-point parameters in ' + d)
+        return kinds
     return len(re.findall(r'(?:^|, )float(?=,|$)', params))
 
 _SO = None
@@ -281,6 +284,14 @@ def translate(vaddr, size, lines, byname, callees=None):
         out.append('  v[%d] = %s;' % (n, ('lift_fbits(%s)' if b == 32 else 'lift_dbits(%s)') % expr))
 
     def emit_call(target, nf, fret, note, extra=()):
+        if isinstance(nf, str):  # typed float/double parameters: call directly (lift_call_args demotes doubles)
+            xa = 'x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]' + ''.join(', ' + e for e in extra)
+            xt = ', '.join(['uint64_t'] * 8 + [('int32_t' if 'int32' in e else 'uint64_t') for e in extra] + ['double' if k == 'd' else 'float' for k in nf])
+            fa = ''.join(', %s(v[%d])' % ('lift_f64' if k == 'd' else 'lift_f32', i) for i, k in enumerate(nf))
+            out.append('  lift_x8_pass = x[8];')
+            if fret: out.append('  v[0] = lift_fbits(((float (*)(%s))lift_resolve((unsigned long)(%s)))(%s%s));  // %s (float result)' % (xt, target, xa, fa, note))
+            else: out.append('  { lift_x01 r_ = ((lift_x01 (*)(%s))lift_resolve((unsigned long)(%s)))(%s%s); x[0] = r_.a; x[1] = r_.b; }  // %s' % (xt, target, xa, fa, note))
+            return
         fa = ''.join(', lift_f64(v[%d])' % k for k in range(8)) if nf == -1 else ''.join(', lift_f32(v[%d])' % k for k in range(8 if nf == -2 else nf))
         xa = 'x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]'
         if extra and nf <= 0: xa += ''.join(', ' + e for e in extra)
@@ -651,6 +662,12 @@ def translate(vaddr, size, lines, byname, callees=None):
             if w == 16: e = '(v[%s] >> %d)' % (n_, 8 * k) + (' | (v[%s] << %d)' % (m_, 8 * (16 - k)) if k else '')
             else: e = '(u128)((((uint64_t)v[%s]) >> %d)' % (n_, 8 * k) + (' | (((uint64_t)v[%s]) << %d)' % (m_, 8 * (8 - k)) if k else '') + ')'
             out.append('  { u128 t = %s; v[%s] = t; }' % (e, d)); continue
+        if op in ('xtn', 'xtn2') and len(p) == 2 and re.match(r'v\d+\.(8b|16b|4h|8h|2s|4s)$', p[0]):
+            ew = {'8b': 8, '16b': 8, '4h': 16, '8h': 16, '2s': 32, '4s': 32}[p[0].split('.')[1]]; n = 64 // ew
+            d, sn = p[0][1:].split('.')[0], p[1].strip()[1:].split('.')[0]
+            shift = 64 if op == 'xtn2' else 0
+            keep = '(v[%s] & (u128)0xffffffffffffffffULL)' % d if op == 'xtn2' else '(u128)0'
+            out.append('  { u128 r = %s; for (int i = 0; i < %d; ++i) r |= (u128)((uint64_t)(v[%s] >> (%d * i)) & 0x%xULL) << (%d + %d * i); v[%s] = r; }' % (keep, n, sn, 2 * ew, (1 << ew) - 1, shift, ew, d)); continue
         vm2 = re.match(r'v(\d+)\.(2s|4s)$', p[0]) if p else None
         if vm2 and op in ('fmul', 'fadd', 'fsub', 'fdiv') and len(p) == 3 and re.match(r'v\d+\.s\[\d\]$', p[2]):  # by-element float op
             lanes = 2 if vm2.group(2) == '2s' else 4; en, el = re.match(r'v(\d+)\.s\[(\d)\]$', p[2]).groups()

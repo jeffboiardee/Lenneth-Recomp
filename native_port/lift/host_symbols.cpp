@@ -131,8 +131,6 @@ static const lift_host_binding lift_host_2d6c70(0x2d6c70UL, "glUniform2f", nullp
 static const lift_host_binding lift_host_2d7050(0x2d7050UL, "glGetShaderiv", nullptr);
 static const lift_host_binding lift_host_2d7290(0x2d7290UL, "glLinkProgram", nullptr);
 static const lift_host_binding lift_host_2d7650(0x2d7650UL, "glShaderSource", nullptr);
-static const lift_host_binding lift_host_6f041c(0x6f041cUL, "free", nullptr);
-static const lift_host_binding lift_host_7396c4(0x7396c4UL, "log", nullptr);
 static const lift_host_binding lift_host_764dd8(0x764dd8UL, "atof", nullptr);
 static const lift_host_binding lift_host_c91010(0xc91010UL, "glDrawArrays", nullptr);
 static const lift_host_binding lift_host_c91018(0xc91018UL, "setjmp", nullptr);
@@ -248,9 +246,5 @@ static const lift_host_binding lift_host_c91ac0(0xc91ac0UL, "glLinkProgram", nul
 static const lift_host_binding lift_host_c91ad8(0xc91ad8UL, "glShaderSource", nullptr);
 static const lift_host_binding lift_host_2bb3ec(0x2bb3ecUL, "ftell", nullptr);
 static const lift_host_binding lift_host_2bdefc(0x2bdefcUL, "glGetProgramInfoLog", nullptr);
-static const lift_host_binding lift_host_3214d4(0x3214d4UL, "exit", nullptr);
-static const lift_host_binding lift_host_31933c(0x31933cUL, "exit", nullptr);
-static const lift_host_binding lift_host_77cbcc(0x77cbccUL, "realloc", nullptr);
-static const lift_host_binding lift_host_5e7e34(0x5e7e34UL, "exit", nullptr);
 static const lift_host_binding lift_host_2b78b0(0x2b78b0UL, "glBlendEquation", nullptr);
 static const lift_host_binding lift_host_2b7400(0x2b7400UL, "glColorMask", nullptr);
