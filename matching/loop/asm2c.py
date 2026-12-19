@@ -768,6 +768,10 @@ def translate(vaddr, size, lines, byname, callees=None):
             n_, w = int(m.group(1)), {'b': 8, 'h': 16, 's': 32, 'd': 64}[m.group(2)]; sh = w * int(m.group(3))
             out.append('  { uint%d_t t = 0; memcpy(&t, (const void *)(%s), %d); v[%d] = (v[%d] & ~((((u128)1 << %d) - 1) << %d)) | ((u128)t << %d); }'
                        % (w, rd(m.group(4)), w // 8, n_, n_, w, sh, sh)); continue
+        m = op == 'st1' and re.match(r'\{\s*v(\d+)\.([bhsd])\s*\}\[(\d+)\],\s*\[(\w+)\]$', args.strip())
+        if m:  # single-lane store
+            n_, w = int(m.group(1)), {'b': 8, 'h': 16, 's': 32, 'd': 64}[m.group(2)]; sh = w * int(m.group(3))
+            out.append('  { uint%d_t t = (uint%d_t)(v[%d] >> %d); memcpy((void *)(%s), &t, %d); }' % (w, w, n_, sh, rd(m.group(4)), w // 8)); continue
         m = re.match(r'ld1r\s*$', op) and re.match(r'\{\s*v(\d+)\.(2s|4s)\s*\},\s*\[(\w+)\]$', args.strip())
         if m:
             out.append('  { uint32_t t = 0; memcpy(&t, (const void *)(%s), 4); v[%s] = lift_vsplat(t, %d); }' % (rd(m.group(3)), m.group(1), 2 if m.group(2) == '2s' else 4)); continue

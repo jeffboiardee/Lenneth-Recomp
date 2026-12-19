@@ -298,6 +298,7 @@ set(LIFT_GAME_EXCLUDED
     # StInfoSSAE::isHit: hand-ported in lift/pad_nav_port.cpp, which also records the buttons for keyboard/controller
     # navigation.
     0x3e7dcc
+    0x3e8044
     # CMenuTitle::init: compiled inside lift/title_menu_layout_port.cpp, which rearranges the title buttons after it.
     0x43f6f4
     # CMenuOption::InitTitle: compiled inside lift/option_menu_layout_port.cpp (Extras and Licenses removed).
@@ -306,6 +307,8 @@ set(LIFT_GAME_EXCLUDED
     0x424e28
     # CMenuLibrary::CMenuLibrary: compiled inside lift/collection_unlock_port.cpp (Complete Collection hidden).
     0x430a5c
+    # CMenuOptionEnv ctor and base dtor: compiled inside lift/settings_menu_port.cpp (scroll bar, keyboard support).
+    0x43781c 0x437f54
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c

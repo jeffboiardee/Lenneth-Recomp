@@ -103,6 +103,8 @@ extern "C" void CSprSSBP_StInfoSSAE_SetString(long self, const char *index_as_pt
     const long index = static_cast<int>(reinterpret_cast<long>(index_as_ptr));
     unsigned char *info = resolve_stinfo(self);
     void *label = text_part_label(info, index);
+    if (std::getenv("VALKYRIE_SETSTRING_TRACE") != nullptr)
+        std::fprintf(stderr, "setstring: self %lx info %p part %ld label %p\n", self, static_cast<void *>(info), index, label);
     if (label == nullptr) {
         return;
     }
@@ -342,6 +344,9 @@ std::uint64_t set_string_regs(std::uint64_t self, std::uint64_t index, std::uint
     const double ds[] = {d0, d1, d2, d3, d4, d5, d6, d7};
     char buf[0x400];
     lift_format_regs(buf, sizeof buf, reinterpret_cast<const char *>(fmt), xs, 5, ds, 8);
+    if (std::getenv("VALKYRIE_SETSTRING_TRACE") != nullptr)
+        std::fprintf(stderr, "setstring: info %p part %d label %p \"%s\"\n", static_cast<void *>(info),
+                     static_cast<int>(index), label, buf);
     label_set_text(label, buf);
     return 0;
 }

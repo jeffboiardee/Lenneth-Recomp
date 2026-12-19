@@ -28,6 +28,12 @@
 
 #define PTR_s_pInstance_00bc1f68 LIFT_DATA_AT(0xac1f68)
 
+// Screen-specific behaviour (lift/settings_menu_port.cpp): volume bars and scrolling lists.
+bool settings_nav_hold_x(const void *ssae, float *x);
+bool settings_nav_adjust(const void *ssae, int dir);
+bool settings_nav_reveal(const void *ssae, float cy, float h);
+void settings_nav_tick(bool touch_free);
+
 namespace {
 
 constexpr unsigned long kGetMultiTouchPosition = 0x2e80e8UL;
@@ -132,9 +138,14 @@ bool before(const Button &a, const Button &b) {
     return a.cx < b.cx;
 }
 
+// The Back button every menu puts in the top-right corner (CMenuBase::getBackButtonXPos, y 40).
+bool is_back_button(const Button &b) { return b.cy < 90.0f && b.cx > 1100.0f; }
+
+// The first key press focuses the top-left button, skipping Back when there is anything else.
 const Button *first_button() {
     const Button *best = nullptr;
     for (const Button &b : g_buttons) {
+        if (is_back_button(b) && g_buttons.size() > 1) continue;
         if (best == nullptr || before(b, *best)) best = &b;
     }
     return best;
@@ -184,8 +195,8 @@ const Button *step_direction(const Button &from, int dir) {
         const float along = dx * ux + dy * uy;
         const float across = std::fabs(dx * uy - dy * ux);
         if (along <= 0) continue;
-        // Buttons in the beam come first; among the rest, distance across counts double.
-        const float cost = (in_beam(from, b, dir) ? 0.0f : 100000.0f) + along + 2 * across;
+        // Buttons in the beam come first, nearest row/column first; among the rest, distance across counts double.
+        const float cost = in_beam(from, b, dir) ? along + 0.5f * across : 100000.0f + along + 2 * across;
         if (best == nullptr || cost < bestCost) {
             best = &b;
             bestCost = cost;
@@ -235,6 +246,7 @@ void move_focus(const Button *to, int dir = 0) {
     g_nav.phase = Phase::Gap;  // no touch for a moment: the old button plays its release without acting on it
     g_nav.delay = kFocusDelay;
     g_nav.chime = true;
+    settings_nav_reveal(to->ssae, to->cy, to->h);
 }
 
 // The frame the press animation is held on (see kHoldShare), or -1 when the animation is too short.
@@ -267,7 +279,9 @@ void clear_other_slots(unsigned char *cursor) {
 }
 
 void write_slot0(unsigned char *cursor, const Button &b, bool trig, bool push, bool release) {
-    const std::int32_t x = static_cast<std::int32_t>(std::lround(b.cx));
+    float hold_x = b.cx;
+    settings_nav_hold_x(b.ssae, &hold_x);  // a volume bar is held at its value
+    const std::int32_t x = static_cast<std::int32_t>(std::lround(hold_x));
     const std::int32_t y = static_cast<std::int32_t>(std::lround(b.cy));
     clear_other_slots(cursor);
     wr<std::int32_t>(cursor, 0x14, 1);
@@ -289,6 +303,23 @@ void clear_slot0(unsigned char *cursor) {
 }
 
 }  // namespace
+
+// CSprSSBP::StInfoSSAE::IsTrigger (ELF 0x2e8044; generated/0x3e8044.c is excluded): active (+6), touch bound (+5) and
+// triggered this frame (+0xd). Some buttons act on touch-down (Settings' text speed and switches); navigation presses
+// the focused button as soon as focus arrives, so for it a trigger counts only on the confirm frame.
+namespace {
+const void *g_trigger_ok = nullptr;
+}  // namespace
+
+bool CSprSSBP_StInfoSSAE_IsTrigger(StInfoSSAE *info) {
+    const auto *self = reinterpret_cast<const unsigned char *>(info);
+    if (self[6] == 0 || self[5] == 0) return false;
+    if (g_nav.active && self == g_nav.focus) return self == g_trigger_ok;
+    return self[0xd] != 0;
+}
+
+static lift_fn_register lift_reg_stinfo_is_trigger(
+    0x2e8044UL, reinterpret_cast<void *>(static_cast<bool (*)(StInfoSSAE *)>(&CSprSSBP_StInfoSSAE_IsTrigger)));
 
 // Called by Lib_SceneManager::update right after CCursor::Action.
 void pad_nav_apply_cursor() {
@@ -312,6 +343,8 @@ void pad_nav_apply_cursor() {
         g_buttons.swap(g_seen);
     }
     g_seen.clear();
+    g_trigger_ok = nullptr;
+    settings_nav_tick(g_nav.active && (g_nav.phase == Phase::Gap || g_nav.phase == Phase::Idle));
     if (!g_nav.active) return;
     auto *cursor = *reinterpret_cast<unsigned char **>(lift_load(&PTR_s_pInstance_00bc1f68, 0, 8));
     if (cursor == nullptr) return;
@@ -326,6 +359,8 @@ void pad_nav_apply_cursor() {
             move_focus(first_button());  // the first key press focuses the first button
             focus = find(g_nav.focus);
         }
+    } else if ((action == 3 || action == 4) && settings_nav_adjust(focus->ssae, action)) {
+        // Left/Right changed a volume bar; the held touch follows (write_slot0).
     } else if (action >= 1 && action <= 4) {
         move_focus(step_direction(*focus, action), action);
     } else if (action == 6 || action == 7) {
@@ -387,6 +422,7 @@ void pad_nav_apply_cursor() {
             break;
         case Phase::Release:
             write_slot0(cursor, *focus, false, false, true);
+            g_trigger_ok = focus->ssae;  // buttons that act on touch-down (IsTrigger) act now, on confirm
             g_nav.phase = Phase::Gap;  // the screen may change; press the focused button again if it stays
             g_nav.delay = kFocusDelay;
             break;

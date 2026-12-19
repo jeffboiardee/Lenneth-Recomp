@@ -252,3 +252,4 @@ static const lift_host_binding lift_host_2c4070(0x2c4070UL, "glScissor", nullptr
 static const lift_host_binding lift_host_2d2820(0x2d2820UL, "glTexSubImage2D", nullptr);
 static const lift_host_binding lift_host_2b95c0(0x2b95c0UL, "glGetShaderInfoLog", nullptr);
 static const lift_host_binding lift_host_2bba40(0x2bba40UL, "glReadPixels", nullptr);
+static const lift_host_binding lift_host_2b7e90(0x2b7e90UL, "glViewport", nullptr);

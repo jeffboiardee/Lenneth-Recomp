@@ -209,6 +209,15 @@ unsigned char xplibgpu_frame_is_draw(void) {
     return *slot_target(0xac5838UL);
 }
 
+// xpLibgpu::TPageCacheClearForCapture() (ELF 0x3ed9d8): a tail call of the frame object's vtable +0x70 with the
+// 320x240 RECT at 0x8e9cd0 (x 0, y 0, w 0x140, h 0xf0, shorts).
+namespace {
+void xplibgpu_tpage_cache_clear_for_capture() {
+    unsigned char *obj = frame_object();
+    lift_icall(vtable_slot(obj, 0x70), obj, static_cast<void *>(&LIFT_DATA_AT(0x8e9cd0UL)));
+}
+}  // namespace
+
 static lift_fn_register lift_reg_xplibgpu_frame_is_draw(0x3ebbf4UL, reinterpret_cast<void *>(&xplibgpu_frame_is_draw));
 static lift_fn_register lift_reg_copy_frame_buffer_texture_to_texture(
     0x3ec764UL, reinterpret_cast<void *>(&copy_frame_buffer_texture_to_texture));
@@ -223,3 +232,5 @@ static lift_fn_register lift_reg_xplibgpu_set_draw_skip_req(0x3ebbd8UL,
                                                             reinterpret_cast<void *>(&xplibgpu_set_draw_skip_req));
 static lift_fn_register lift_reg_xplibgpu_frame_set_enable_capture(
     0x3ebc04UL, reinterpret_cast<void *>(&xplibgpu_frame_set_enable_capture));
+static lift_fn_register lift_reg_xplibgpu_tpage_cache_clear_for_capture(
+    0x3ed9d8UL, reinterpret_cast<void *>(&xplibgpu_tpage_cache_clear_for_capture));
