@@ -3456,7 +3456,7 @@ undefined4 ss_Player_getLoopCount(Player *self);
 unsigned long ss_Player_getPartState(Player *self,ResluteState *param_1,char *param_2,int param_3);
 undefined8 * ss_Player_getPlayAnimeName(Player *self);
 undefined8 * ss_Player_getPlayPackName(Player *self);
-undefined4 ss_Player_getStep(Player *self);
+template <class... A> inline long ss_Player_getStep(A... a) { return lift_fcall(0x305d2cUL, a...); }
 void ss_Player_get_uv_rotation(Player *self,float *param_1,float *param_2,float param_3,float param_4,float param_5);
 ulong ss_Player_indexOfPart(Player *self,char *param_1);
 extern "C" long ss_Player_init(...);
@@ -3577,7 +3577,7 @@ void ss_SsEffectRenderV2_drawSprite(float param_1_00,float param_2,undefined8 pa
 void ss_SsEffectRenderV2_dtor(SsEffectRenderV2 *self);
 int ss_SsEffectRenderV2_getCurrentFPS(SsEffectRenderV2 *self);
 undefined8 ss_SsEffectRenderV2_getEffectTimeLength(SsEffectRenderV2 *self);
-undefined4 ss_SsEffectRenderV2_getFrame(SsEffectRenderV2 *self);
+template <class... A> inline long ss_SsEffectRenderV2_getFrame(A... a) { return lift_fcall(0x3140fcUL, a...); }
 template <class... A> inline long ss_SsEffectRenderV2_initEmitter(A... a) { return lift_fcall(0x312638UL, a...); }
 unsigned long ss_SsEffectRenderV2_isInfinity(SsEffectRenderV2 *self);
 unsigned long ss_SsEffectRenderV2_isWarning(SsEffectRenderV2 *self);
@@ -4271,7 +4271,7 @@ void LoopScrollAttachment_clearTrigger(LoopScrollAttachment *self);
 void LoopScrollAttachment_dtor(LoopScrollAttachment *self);
 void LoopScrollAttachment_forceTop(LoopScrollAttachment *self);
 undefined4 LoopScrollAttachment_getChangeCount(LoopScrollAttachment *self);
-undefined4 LoopScrollAttachment_getNowPos(LoopScrollAttachment *self);
+template <class... A> inline long LoopScrollAttachment_getNowPos(A... a) { return lift_fcall(0x3b61ccUL, a...); }
 undefined4 LoopScrollAttachment_getTopLeftIndex(LoopScrollAttachment *self);
 void LoopScrollAttachment_registPos(LoopScrollAttachment *self);
 bool LoopScrollAttachment_scrollBarShowCheck(LoopScrollAttachment *self);
@@ -4290,7 +4290,7 @@ undefined8 ScrollModule_autoControllerScrollUpdate(ScrollModule *self);
 void ScrollModule_clearAll(ScrollModule *self);
 void ScrollModule_forceScrollTop(ScrollModule *self);
 undefined8 ScrollModule_getLoopScrollAttachment(ScrollModule *self);
-undefined4 ScrollModule_getNowScrollVal(ScrollModule *self);
+template <class... A> inline long ScrollModule_getNowScrollVal(A... a) { return lift_fcall(0x3b4c18UL, a...); }
 float ScrollModule_getScrollBarMoveVal(ScrollModule *self,float param_1,float param_2);
 int ScrollModule_getScrollMaxVal(ScrollModule *self);
 unsigned long ScrollModule_isLock(ScrollModule *self);
@@ -5768,7 +5768,7 @@ extern unsigned char LAB_0086a118[1];
 #define PTR_vtable_00bc4550 LIFT_DATA_AT(0xac4550)
 #define _UNK_009dde24 LIFT_DATA_AT(0x8dde24)
 #define _UNK_009dde2c LIFT_DATA_AT(0x8dde2c)
-undefined4 cocos2d_Node_getGlobalZOrder(Node *self);
+template <class... A> inline long cocos2d_Node_getGlobalZOrder(A... a) { return lift_fcall(0x2e12a8UL, a...); }
 Node * cocos2d_Node_getChildren(Node *self);
 Sprite * cocos2d_Sprite_getBlendFunc(Sprite *self);
 Node * cocos2d_Node_getPosition(Node *self); void cocos2d_Node_getPosition(Node *self,float *param_1,float *param_2);
@@ -5809,20 +5809,20 @@ void cocos2d_Node_getNumberOfRunningActions(Node *self);
 unsigned long cocos2d_Node_getOpacity(Node *self);
 template <class... A> inline long cocos2d_Node_getParentToNodeAffineTransform(A... a) { return lift_fcall(0x702430UL, a...); }
 Node * cocos2d_Node_getParentToNodeTransform(Node *self);
-undefined4 cocos2d_Node_getPositionZ(Node *self);
-undefined4 cocos2d_Node_getRotation(Node *self);
+template <class... A> inline long cocos2d_Node_getPositionZ(A... a) { return lift_fcall(0x6ff324UL, a...); }
+template <class... A> inline long cocos2d_Node_getRotation(A... a) { return lift_fcall(0x6fe934UL, a...); }
 template <class... A> inline long cocos2d_Node_getRotation3D(A... a) { return lift_fcall(0x6fecc8UL, a...); }
 template <class... A> inline long cocos2d_Node_getRotationQuat(A... a) { return lift_fcall(0x6feec8UL, a...); }
-undefined4 cocos2d_Node_getRotationSkewX(Node *self);
-undefined4 cocos2d_Node_getRotationSkewY(Node *self);
+template <class... A> inline long cocos2d_Node_getRotationSkewX(A... a) { return lift_fcall(0x6feb60UL, a...); }
+template <class... A> inline long cocos2d_Node_getRotationSkewY(A... a) { return lift_fcall(0x6feff8UL, a...); }
 void cocos2d_Node_getRotationX(Node *self);
 void cocos2d_Node_getRotationY(Node *self);
-undefined4 cocos2d_Node_getScale(Node *self);
-undefined4 cocos2d_Node_getScaleX(Node *self);
-undefined4 cocos2d_Node_getScaleY(Node *self);
-undefined4 cocos2d_Node_getScaleZ(Node *self);
-undefined4 cocos2d_Node_getSkewX(Node *self);
-undefined4 cocos2d_Node_getSkewY(Node *self);
+template <class... A> inline long cocos2d_Node_getScale(A... a) { return lift_fcall(0x6ff124UL, a...); }
+template <class... A> inline long cocos2d_Node_getScaleX(A... a) { return lift_fcall(0x6ff170UL, a...); }
+template <class... A> inline long cocos2d_Node_getScaleY(A... a) { return lift_fcall(0x6ff1d4UL, a...); }
+template <class... A> inline long cocos2d_Node_getScaleZ(A... a) { return lift_fcall(0x6ff204UL, a...); }
+template <class... A> inline long cocos2d_Node_getSkewX(A... a) { return lift_fcall(0x6fe808UL, a...); }
+template <class... A> inline long cocos2d_Node_getSkewY(A... a) { return lift_fcall(0x6fe838UL, a...); }
 undefined4 cocos2d_Node_getTag(Node *self);
 undefined8 cocos2d_Node_getUserData(Node *self);
 undefined8 cocos2d_Node_getUserObject(Node *self);
@@ -6043,3 +6043,12 @@ void fine_lib_Lib_CRISoundManager_set_reservation_sound_data(Lib_CRISoundManager
           undefined4 param_5);
 template <class... A> inline long fine_lib_Lib_CRISoundManager_getInstance(A... a) { return lift_fcall(0x2e09e4UL, a...); }
 extern unsigned char LAB_00427500[1];
+void CMenuNewGame_Action(CMenuNewGame *self);
+void CVPDataBase_setGameModeForOpening(CVPDataBase *self,int param_1);
+extern unsigned char LAB_004289dc[1];
+extern unsigned char LAB_00428ab0[1];
+extern unsigned char LAB_00428b08[1];
+#define PTR_NewGameDialog1_00bc0158 LIFT_DATA_AT(0xac0158)
+#define PTR_NewGameDialog2_00bc0db0 LIFT_DATA_AT(0xac0db0)
+#define PTR_NewGameDialog3_00bc1998 LIFT_DATA_AT(0xac1998)
+void CMenuNewGame_Draw(CMenuNewGame *self);

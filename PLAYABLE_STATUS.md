@@ -6,7 +6,7 @@
 
 ## Size of the build
 
-- **Converted code:** the build has 2,833 automatically converted functions plus about 306 hand-written replacements ("hand ports").
+- **Converted code:** the build has 2,833 automatically converted functions plus about 308 hand-written replacements ("hand ports").
 - **Left out:** 76 converted functions don't compile yet and aren't in the build.
 - **Missing:** about 135 functions not converted yet are placeholders that stop the game, naming the function, if they are ever called.
 - **Temporary stand-ins:** 13 files still hold placeholders (marked TEMP) that stand in for a whole part of the game.
@@ -19,14 +19,14 @@
 | 2 | Game window and frame loop | **Done (macOS)** | Opens in a window on macOS and runs at 60 frames per second. `./play.sh` or `--window` opens it. The Windows and Linux window code is written but hasn't been tried. |
 | 3 | Input reaching the game engine | **Done** | Keyboard, mouse, touch and gamepad reach the game engine (cocos2d-x 3.13.1), whose event dispatcher is now a full port. `VALKYRIE_INPUT` replays taps and key presses without a window. |
 | 4 | Input reaching the game's own code | **Done** | The game's input handler is always on. Taps reach its touch handler. BACK (Escape) shows the game's own "You cannot use the back button at this time." banner. The engine's callback objects (C++ `std::function`) are now handled by generated code plus a few hand ports. |
-| 5 | Title menu responds to input | **In progress** | A tap at frame 700 reaches the game but changes nothing on screen. Next: find what the title screen checks for a tap, and whether it accepts taps yet at that point. The single-touch input handler isn't hooked up yet. |
-| 6 | Text on screen | **Partial** | The text-drawing code is ported, but the title's text calls in `load_logo_text_port.cpp` are still placeholders that do nothing, so the menu text is missing. |
+| 5 | Title menu responds to input | **Mostly done** | The title menu now draws its buttons (New Game, Collection, Options, Purchase, Prologue) in the right places, and a tap on New Game is recognised: the game opens the New Game menu. That menu's code isn't converted yet, so the game stops there; the conversion loop is working through it. Keyboard keys reach the game's virtual pad, but the title menu reacts to taps, not keys. |
+| 6 | Text on screen | **Partial** | The title menu's labels are images, so they show. The text-drawing code is ported, but the title's text calls in `load_logo_text_port.cpp` are still placeholders that do nothing. |
 | 7 | Parts of startup that are skipped | **Partial** | Scene-manager setup still skips the debug tools, controller input, the effects buffer and on-screen virtual pad setup. Done: the back-button banner and engine event listeners. A few engine listeners for restoring graphics after the GPU context is lost get no callback; that never happens on desktop. |
-| 8 | Other placeholders | Not started | The menu manager update, virtual pad update, number-sprite drawing, movie update, sound manager, window manager and the game database setup are still placeholders. Each one silently turns off part of the game. |
+| 8 | Other placeholders | **Partial** | Done: the menu manager update and the virtual pad update. The on-screen virtual pad's touch handling, number-sprite drawing, the window manager and the game database setup are still placeholders. Each one silently turns off part of the game. The sound manager and movie update placeholders are replaced on the worker branches. |
 | 9 | Global setup the game does at launch | Not started | Global objects are set up by hand as each one comes up. The game's own launch-time setup is not run as a whole yet. |
 | 10 | The game itself | Sized only | The game's first scene sets up correctly. The PlayStation emulation layer is about 440 small functions, partly done. The game logic itself is about 6,600 functions, ported in the usual "find the missing function, convert it" loop. |
-| 11 | Audio | **In progress (audio worker)** | Only placeholder sound code exists. The game's audio library (CRIWARE) is proprietary and won't be converted, so the host needs its own decoder or a replacement. |
-| 12 | Movies | **In progress (movie worker)** | Movie playback is a placeholder. Like audio, it needs a replacement on the host side. |
+| 11 | Audio | **Partly done on a branch, not merged** | The game's sound manager is ported, with a host sound decoder (HCA) and SDL audio output, and it plays test music and effects. Nothing plays during normal startup yet, because the PlayStation sound driver layer underneath isn't converted. CRIWARE code is not converted. |
+| 12 | Movies | **Done on a branch, not merged** | Movies play through both of the game's movie paths, using a host decoder (FFmpeg, video only for MPEG-1, plus ADX audio). Tested by forcing a movie: the title screen only plays its opening movie after the ending, so nothing plays at boot. The battle movie path isn't checked on screen yet. Movie sound is handed over through a small interface for the audio worker's mixer. |
 | 13 | Saves | Partial | The save location and save-data setup are ported. Writing and reading saves, and the GameCenter load (a placeholder), are not. |
 | 14 | Controller and keyboard menu navigation | Not started | Gamepad buttons are currently sent as keyboard keys. Menus built for touch still need a way to move between items with a controller; this depends on steps 5 and 10. |
 | 15 | Windows and Linux builds | Not started | Only macOS (Apple Silicon) has been built and run. The Windows (x64/ARM64) and Linux (x64/ARM64) setups haven't been tried. |
@@ -41,11 +41,15 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 | Worker | Steps | Notes |
 |---|---|---|
 | Main | 5 → 6 → 7/8 → 10 | Only this worker runs the conversion loop (`go.sh` and Ghidra). |
-| Audio | 11 | Writing its own sound decoder plus SDL audio output to replace the sound-manager placeholder. CRIWARE code is not converted. |
-| Movies | 12 | Reading the game's movie files and decoding the video on the host so the game's movie playback works. The movie audio is handed to the audio worker's output. |
+| Audio | 11 | First part finished. Branch `worktree-agent-a201fb3bb8d41ff84`, waiting to be merged. Its test build looked different from `main` only because it started from an older commit; merging fixes that. |
+| Movies | 12 | Finished. Branch `worktree-agent-ad00d123f001a2e91`, waiting to be merged. |
 
 ## Change log
 
+- **2026-12-19 (later):**
+  - The title menu buttons draw. Three conversion bugs were behind it: a cut-off shader text, a screen position read from the wrong place, and 14 engine functions that return decimal numbers but were converted as returning whole numbers.
+  - Taps on the title menu work: New Game opens the next menu.
+  - The movie worker finished; its branch is waiting to be merged.
 - **2026-12-19:**
   - The project is now in git (branch `main`). The audio and movie workers started on their own branches.
   - Step 4 is done: input reaches the game's own code.
