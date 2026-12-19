@@ -8,11 +8,13 @@
 #include "native_port/lift/ghidra_shim.h"
 
 inline void *font_manager_singleton() {
-    static bool constructed = false;
+    // Shares the original's function-local static guard (GOT 0xac2a90) with Lib_SceneManager::init (generated/0x3df8e0.c),
+    // so whichever runs first constructs the object.
+    auto *guard = reinterpret_cast<unsigned char *>(lift_load(&LIFT_DATA_AT(0xac2a90), 0, 8));
     void *fontManager = reinterpret_cast<void *>(lift_load(&LIFT_DATA_AT(0xac1d30), 0, 8));
-    if (!constructed) {
+    if ((guard[0] & 1) == 0) {
         lift_fcall(0x3cf5d0UL, fontManager);
-        constructed = true;
+        guard[0] = 1;
     }
     return fontManager;
 }

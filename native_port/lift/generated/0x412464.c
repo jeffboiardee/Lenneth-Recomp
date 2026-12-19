@@ -1,102 +1,198 @@
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
-#include "native_port/lift/image_lib_stubs.h"
-long NEON_ucvtf(...);
-// particleDraw @ 0x412464
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <cmath>
+extern "C" void lift_delete(void *);
+void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
+// _ZN2ss16SsEffectRenderV212particleDrawEPNS_15SsEffectEmitterEdS2_PNS_16particleDrawDataE @ 0x312464
+// Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.
+typedef unsigned __int128 u128;
+struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)
+extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller
+static uint64_t lift_tls[8];
+static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }
+static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }
+static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }
+static inline u128 lift_dbits(double d) { uint64_t b; memcpy(&b, &d, 8); return (u128)b; }
+static inline float lift_lane(u128 v, int i) { uint32_t b = (uint32_t)(v >> (32 * i)); float f; memcpy(&f, &b, 4); return f; }
+static inline u128 lift_setlane(u128 r, int i, float f) { uint32_t b; memcpy(&b, &f, 4); return (r & ~((u128)0xffffffffULL << (32 * i))) | ((u128)b << (32 * i)); }
+static inline u128 lift_vf(int op, u128 a, u128 b, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { float x = lift_lane(a, i), y = lift_lane(b, i); float z = op == 0 ? x / y : op == 1 ? x * y : op == 2 ? x + y : op == 3 ? x - y : op == 4 ? __builtin_fminf(x, y) : __builtin_fmaxf(x, y); r = lift_setlane(r, i, z); } return r; }
+static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }
+static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }
+static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }
+static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (u128)0xffffffffULL; for (int i = 0; i < cnt; ++i) { uint64_t e = (uint64_t)((a >> (ew * i)) & m); uint64_t o; if (op == 0) o = e << sh; else if (op == 1) o = e >> sh; else o = ew == 64 ? (uint64_t)((int64_t)e >> sh) : (uint64_t)(uint32_t)((int32_t)(uint32_t)e >> sh); r |= ((u128)o & m) << (ew * i); } return r; }
+static inline u128 lift_vi(int op, u128 a, u128 b, int ew, int n) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (((u128)1 << ew) - 1); for (int i = 0; i < n; ++i) { uint64_t x = (uint64_t)((a >> (ew * i)) & m), y = (uint64_t)((b >> (ew * i)) & m); int64_t sx = ew == 64 ? (int64_t)x : (int64_t)(x << (64 - ew)) >> (64 - ew), sy = ew == 64 ? (int64_t)y : (int64_t)(y << (64 - ew)) >> (64 - ew); uint64_t z; switch (op) { case 0: z = x + y; break; case 1: z = x - y; break; case 2: z = x * y; break; case 3: z = x == y ? ~0ULL : 0; break; case 4: z = x > y ? ~0ULL : 0; break; case 5: z = sx > sy ? ~0ULL : 0; break; case 6: z = x >= y ? ~0ULL : 0; break; default: z = sx >= sy ? ~0ULL : 0; } r |= ((u128)z & m) << (ew * i); } return r; }
+static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }
 
-/* ss_SsEffectRenderV2_particleDraw(SsEffectEmitter*, double, SsEffectEmitter*,
-   particleDrawData*) */
-
-void __thiscall
-ss_SsEffectRenderV2_particleDraw(SsEffectRenderV2 *self,SsEffectEmitter *param_1,double param_2,SsEffectEmitter *param_3,
-          particleDrawData *param_4)
-
-{
-  long lVar1;
-  long lVar2;
-  long lVar3;
-  int iVar4;
-  long lVar5;
-  ulong uVar6;
-  float local_e0;
-  float fStack_dc;
-  float local_d8;
-  float fStack_d4;
-  undefined8 local_d0;
-  undefined8 uStack_c8;
-  undefined8 local_c0;
-  undefined8 uStack_b8;
-  undefined4 local_b0;
-  undefined8 local_ac;
-  int local_a0;
-  undefined4 local_9c;
-  undefined8 local_98;
-  undefined8 local_90;
-  undefined8 local_88;
-  uint local_80;
-  undefined8 local_7c;
-  
-  if (param_1 != (SsEffectEmitter *)0x0) {
-    lVar2 = *(long *)(((unsigned char *)param_1) + 0x1a8);
-    lVar3 = *(long *)(((unsigned char *)param_1) + 0x1b0);
-    if (param_3 == (SsEffectEmitter *)0x0) {
-      iVar4 = 0;
-    }
-    else {
-      iVar4 = *(int *)param_4;
-    }
-    SsEffectEmitter_updateEmitter(param_1,param_2,iVar4);
-    if (0 < (int)((ulong)(lVar3 - lVar2) >> 2)) {
-      lVar5 = 0;
-      uVar6 = 0;
-      do {
-        lVar1 = *(long *)(((unsigned char *)param_1) + 0x1c0) + lVar5;
-        if (*(int *)(lVar1 + 0xc) != 0) {
-          local_90 = 0;
-          local_88 = 0;
-          local_80 = 0xffffffff;
-          local_7c = 0;
-          uStack_c8 = 0;
-          local_d0 = 0;
-          uStack_b8 = 0;
-          local_c0 = 0;
-          local_b0 = 0xffffffff;
-          local_ac = 0;
-          local_a0 = (int)uVar6 + *(int *)(lVar1 + 4);
-          local_9c = 0;
-          iVar4 = (int)*(undefined8 *)(lVar1 + 0x10);
-          local_98 = CONCAT44((int)*(undefined8 *)(lVar1 + 0x18),iVar4);
-          if (param_3 != (SsEffectEmitter *)0x0) {
-            local_9c = *(undefined4 *)param_4;
-          }
-          if (*(int *)(*(long *)(((unsigned char *)param_1) + 0x1c0) + lVar5 + 8) != 0) {
-            if (param_3 != (SsEffectEmitter *)0x0) {
-              uStack_c8 = *(undefined8 *)(((unsigned char *)param_4) + 8);
-              local_d0 = *(undefined8 *)param_4;
-              SsEffectEmitter_updateParticle(param_3,(float)((int)uStack_c8 + iVar4),(particleDrawData *)&local_d0,false
-                        );
-              *(undefined8 *)(((unsigned char *)param_1) + 0x1e0) = local_c0;
-            }
-            SsEffectEmitter_updateParticle(param_1,(float)(param_2 + 0.0),(particleDrawData *)&local_a0,false);
-            fStack_d4 = (float)NEON_ucvtf(local_80 >> 0x18);
-            local_e0 = (float)NEON_ucvtf(local_80 & 0xff);
-            fStack_dc = (float)NEON_ucvtf(local_80 >> 8 & 0xff);
-            local_d8 = (float)NEON_ucvtf(local_80 >> 0x10 & 0xff);
-            fStack_d4 = fStack_d4 / 255.0;
-            local_e0 = local_e0 / 255.0;
-            fStack_dc = fStack_dc / 255.0;
-            local_d8 = local_d8 / 255.0;
-            ss_SsEffectRenderV2_drawSprite(local_90 & 0xffffffff,(*(uint32_t *)((char *)&local_90 + 4)),(undefined4)local_7c,(*(uint32_t *)((char *)&local_7c + 4)),
-                       (undefined4)local_88,(*(uint32_t *)((char *)&local_88 + 4)),self,((unsigned char *)param_1) + 8,&local_e0);
-          }
-        }
-        uVar6 = uVar6 + 1;
-        lVar5 = lVar5 + 0x20;
-      } while (((ulong)(lVar3 - lVar2) >> 2 & 0xffffffff) != uVar6);
-    }
-  }
-  return;
+static lift_x01 asm_312464(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                   double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
+  uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7, lift_x8_pass};
+  u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};
+  alignas(16) unsigned char stack[0x4000];
+  uint64_t sp = (uint64_t)(stack + sizeof stack); int fn = 0, fz = 0, fc = 0, fv = 0;
+  (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;
+  sp = sp + (-224);
+  { uint64_t t = (uint64_t)((uint64_t)(v[9] & 0xffffffffffffffffULL)); memcpy((void *)(((sp + (112))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)((uint64_t)(v[8] & 0xffffffffffffffffULL)); memcpy((void *)(((sp + (112))) + 8), &t, 8); }
+  { uint64_t t = (uint64_t)(x[28]); memcpy((void *)(((sp + (128))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(x[27]); memcpy((void *)(((sp + (128))) + 8), &t, 8); }
+  { uint64_t t = (uint64_t)(x[26]); memcpy((void *)(((sp + (144))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(x[25]); memcpy((void *)(((sp + (144))) + 8), &t, 8); }
+  { uint64_t t = (uint64_t)(x[24]); memcpy((void *)(((sp + (160))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(x[23]); memcpy((void *)(((sp + (160))) + 8), &t, 8); }
+  { uint64_t t = (uint64_t)(x[22]); memcpy((void *)(((sp + (176))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(x[21]); memcpy((void *)(((sp + (176))) + 8), &t, 8); }
+  { uint64_t t = (uint64_t)(x[20]); memcpy((void *)(((sp + (192))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(x[19]); memcpy((void *)(((sp + (192))) + 8), &t, 8); }
+  { uint64_t t = (uint64_t)(x[29]); memcpy((void *)(((sp + (208))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(x[30]); memcpy((void *)(((sp + (208))) + 8), &t, 8); }
+  x[29] = sp + (208);
+  if (x[1] == 0) goto L_312614;
+  { uint64_t t = 0; memcpy(&t, (const void *)(((x[1] + (424))) + 0), 8); x[8] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((x[1] + (424))) + 8), 8); x[9] = (uint64_t)t; }
+  x[19] = x[3];
+  x[20] = x[2];
+  v[8] = v[0];
+  x[26] = x[9] - x[8];
+  x[21] = x[1];
+  x[22] = x[0];
+  x[23] = x[26] >> 2;
+  if (x[2] == 0) goto L_3124b8;
+  { uint32_t t = 0; memcpy(&t, (const void *)(x[19]), 4); x[1] = (uint64_t)t; }
+  goto L_3124bc;
+L_3124b8:;
+  x[1] = (uint32_t)(0ULL);
+L_3124bc:;
+  x[0] = x[21];
+  v[0] = v[8];
+  lift_x8_pass = x[8];
+  { lift_x01 r_ = ((lift_x01 (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, double))lift_resolve((unsigned long)(0x311ec0UL)))(x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0])); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss15SsEffectEmitter13updateEmitterEdi
+  { uint32_t a = (uint32_t)((uint32_t)x[23]), b = (uint32_t)(0x1ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  if ((fn != fv)) goto L_312614;
+  v[0] = (u128)(uint64_t)(0ULL);
+  x[8] = sp + (64);
+  v[0] = lift_dbits((lift_f64(v[8]) + lift_f64(v[0])));
+  x[24] = 0ULL;
+  x[25] = 0ULL;
+  x[23] = x[21] + (8);
+  x[26] = (x[26] >> 2) & 0xffffffffULL;
+  x[27] = (uint32_t)(0xffffffffffffffffULL);
+  v[9] = (u128)0x0ULL;
+  x[28] = x[8] + (16);
+  v[8] = lift_fbits((float)lift_f64(v[0]));
+  goto L_312580;
+L_312500:;
+  x[1] = sp + (64);
+  x[0] = x[21];
+  v[0] = v[8];
+  x[2] = (uint32_t)(0ULL);
+  lift_x8_pass = x[8];
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3110e8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0])); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss15SsEffectEmitter14updateParticleEfPNS_16particleDrawDataEb
+  { uint8_t t = 0; memcpy(&t, (const void *)((sp + (99))), 1); v[4] = (u128)t; }
+  { uint8_t t = 0; memcpy(&t, (const void *)((sp + (96))), 1); v[6] = (u128)t; }
+  { uint8_t t = 0; memcpy(&t, (const void *)((sp + (97))), 1); v[7] = (u128)t; }
+  { uint8_t t = 0; memcpy(&t, (const void *)((sp + (98))), 1); v[16] = (u128)t; }
+  x[8] = (uint32_t)(0x437f0000ULL);
+  v[5] = (u128)(uint64_t)((uint32_t)x[8]);
+  v[4] = lift_fbits((float)((uint64_t)(v[4] & 0xffffffffULL)));
+  v[6] = lift_fbits((float)((uint64_t)(v[6] & 0xffffffffULL)));
+  v[7] = lift_fbits((float)((uint64_t)(v[7] & 0xffffffffULL)));
+  v[16] = lift_fbits((float)((uint64_t)(v[16] & 0xffffffffULL)));
+  { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (80))) + 0), 4); v[0] = (u128)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (80))) + 4), 4); v[1] = (u128)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (100))) + 0), 4); v[2] = (u128)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (100))) + 4), 4); v[3] = (u128)t; }
+  v[17] = lift_fbits((lift_f32(v[4]) / lift_f32(v[5])));
+  v[6] = lift_fbits((lift_f32(v[6]) / lift_f32(v[5])));
+  v[7] = lift_fbits((lift_f32(v[7]) / lift_f32(v[5])));
+  v[16] = lift_fbits((lift_f32(v[16]) / lift_f32(v[5])));
+  { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (88))) + 0), 4); v[4] = (u128)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)(((sp + (88))) + 4), 4); v[5] = (u128)t; }
+  x[2] = sp;
+  x[0] = x[22];
+  x[1] = x[23];
+  { uint32_t t = (uint32_t)((uint64_t)(v[6] & 0xffffffffULL)); memcpy((void *)((sp) + 0), &t, 4); }
+  { uint32_t t = (uint32_t)((uint64_t)(v[7] & 0xffffffffULL)); memcpy((void *)((sp) + 4), &t, 4); }
+  { uint32_t t = (uint32_t)((uint64_t)(v[16] & 0xffffffffULL)); memcpy((void *)(((sp + (8))) + 0), &t, 4); }
+  { uint32_t t = (uint32_t)((uint64_t)(v[17] & 0xffffffffULL)); memcpy((void *)(((sp + (8))) + 4), &t, 4); }
+  lift_x8_pass = x[8];
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3120b4UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1])); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss16SsEffectRenderV210drawSpriteEPNS_11SsCellValueENS_8SsPoint2ES3_ffNS_8SsTColorIfEENS_17SsRenderBlendType5_enumE
+L_312570:;
+  x[25] = x[25] + (1);
+  { uint64_t a = (uint64_t)(x[26]), b = (uint64_t)(x[25]), r = a - b; fn = (int64_t)r < 0; fz = r == 0; fc = a >= b; fv = (int64_t)((a ^ b) & (a ^ r)) < 0; }
+  x[24] = x[24] + (32);
+  if (fz) goto L_312614;
+L_312580:;
+  { uint64_t t = 0; memcpy(&t, (const void *)((x[21] + (448))), 8); x[8] = (uint64_t)t; }
+  x[9] = x[8] + x[24];
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[9] + (12))), 4); x[10] = (uint64_t)t; }
+  if ((uint32_t)x[10] == 0) goto L_312570;
+  v[0] = 0;
+  { uint64_t t = (uint64_t)(0ULL); memcpy((void *)((x[28]) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(0ULL); memcpy((void *)((x[28]) + 8), &t, 8); }
+  { uint32_t t = (uint32_t)((uint32_t)x[27]); memcpy((void *)((sp + (96))), &t, 4); }
+  { uint64_t t = (uint64_t)((uint64_t)(v[9] & 0xffffffffffffffffULL)); memcpy((void *)((sp + (100))), &t, 8); }
+  { u128 t = (u128)(v[0]); memcpy((void *)(((sp + (16))) + 0), &t, 16); }
+  { u128 t = (u128)(v[0]); memcpy((void *)(((sp + (16))) + 16), &t, 16); }
+  { uint32_t t = (uint32_t)((uint32_t)x[27]); memcpy((void *)((sp + (48))), &t, 4); }
+  { uint64_t t = (uint64_t)((uint64_t)(v[9] & 0xffffffffffffffffULL)); memcpy((void *)((sp + (52))), &t, 8); }
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[9] + (4))), 4); x[10] = (uint64_t)t; }
+  x[10] = (uint32_t)((uint32_t)x[25] + (uint32_t)x[10]);
+  { uint32_t t = (uint32_t)((uint32_t)x[10]); memcpy((void *)(((sp + (64))) + 0), &t, 4); }
+  { uint32_t t = (uint32_t)(0ULL); memcpy((void *)(((sp + (64))) + 4), &t, 4); }
+  { u128 t = 0; memcpy(&t, (const void *)((x[9] + (16))), 16); v[0] = (u128)t; }
+  { u128 r = (u128)0; for (int i = 0; i < 2; ++i) r |= (u128)((uint64_t)(v[0] >> (64 * i)) & 0xffffffffULL) << (0 + 32 * i); v[0] = r; }
+  { uint64_t t = (uint64_t)((uint64_t)(v[0] & 0xffffffffffffffffULL)); memcpy((void *)((sp + (72))), &t, 8); }
+  if (x[20] == 0) goto L_3125d0;
+  { uint32_t t = 0; memcpy(&t, (const void *)(x[19]), 4); x[9] = (uint64_t)t; }
+  { uint32_t t = (uint32_t)((uint32_t)x[9]); memcpy((void *)((sp + (68))), &t, 4); }
+L_3125d0:;
+  x[8] = x[8] + x[24];
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (8))), 4); x[8] = (uint64_t)t; }
+  if ((uint32_t)x[8] == 0) goto L_312570;
+  if (x[20] == 0) goto L_312500;
+  { u128 t = 0; memcpy(&t, (const void *)(x[19]), 16); v[1] = (u128)t; }
+  x[9] = (uint32_t)((uint64_t)(v[0] & 0xffffffffULL));
+  x[1] = sp + (16);
+  x[0] = x[20];
+  x[8] = (uint32_t)((uint32_t)(v[1] >> (32 * 2)));
+  x[8] = (uint32_t)((uint32_t)x[8] + (uint32_t)x[9]);
+  v[0] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
+  x[2] = (uint32_t)(0ULL);
+  { u128 t = (u128)(v[1]); memcpy((void *)((sp + (16))), &t, 16); }
+  lift_x8_pass = x[8];
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3110e8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0])); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss15SsEffectEmitter14updateParticleEfPNS_16particleDrawDataEb
+  { uint64_t t = 0; memcpy(&t, (const void *)((sp + (32))), 8); x[8] = (uint64_t)t; }
+  { uint64_t t = (uint64_t)(x[8]); memcpy((void *)((x[21] + (480))), &t, 8); }
+  goto L_312500;
+L_312614:;
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (208))) + 0), 8); x[29] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (208))) + 8), 8); x[30] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (192))) + 0), 8); x[20] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (192))) + 8), 8); x[19] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (176))) + 0), 8); x[22] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (176))) + 8), 8); x[21] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (160))) + 0), 8); x[24] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (160))) + 8), 8); x[23] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (144))) + 0), 8); x[26] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (144))) + 8), 8); x[25] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (128))) + 0), 8); x[28] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (128))) + 8), 8); x[27] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (112))) + 0), 8); v[9] = (u128)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (112))) + 8), 8); v[8] = (u128)t; }
+  sp = sp + (224);
+  return lift_x01{x[0], x[1]};
+  return lift_x01{x[0], x[1]};
 }
 
 
-static lift_fn_register lift_reg_ss_SsEffectRenderV2_particleDraw(0x312464UL, (void *)static_cast<void (*)(SsEffectRenderV2 *, SsEffectEmitter *, double, SsEffectEmitter *, particleDrawData *)>(&ss_SsEffectRenderV2_particleDraw));
+
+// The generated name, kept for callers that link to it by name.
+void __thiscall ss_SsEffectRenderV2_particleDraw(SsEffectRenderV2 *self,SsEffectEmitter *param_1,double param_2,SsEffectEmitter *param_3, particleDrawData *param_4)
+{
+  asm_312464((uint64_t)(uintptr_t)self, (uint64_t)(uintptr_t)param_1, (uint64_t)(uintptr_t)param_3, (uint64_t)(uintptr_t)param_4, 0, 0, 0, 0, (double)param_2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0).a;
+}
+
+static lift_fn_register lift_reg_asm_312464(0x312464UL, (void *)&asm_312464);
