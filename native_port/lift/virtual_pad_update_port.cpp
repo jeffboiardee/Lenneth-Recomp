@@ -13,11 +13,7 @@
 //   +0x1e u16 / +0x1a,+0x1b  last touch bits / analog sent
 //   +0x160 u8 confirm-button swap (0: A = cross, B = circle; else swapped)
 //
-// TEMP: VirtualPad::touch_update (ELF 0x3d6210, 7472 bytes) is only ported up to its first step: when the
-// Lib_MultiInput singleton exists (guard GOT 0xac38c0, object GOT 0xac2628) it runs Lib_MultiInput::update (0x3d815c),
-// which retires ended touches (state 3 -> 0 after two frames). The rest handles the on-screen touch buttons, which are
-// not built yet (VirtualPad::init/setPadMode/setDispCtrl are stubs too), so +0x18 stays 0 and only the controller
-// path drives the pad. Port it with the SpriteStudio touch-button layer.
+// VirtualPad::touch_update (ELF 0x3d6210) and setDispCtrl (0x3d5a14) are converted from the machine code (generated/).
 namespace {
 
 constexpr unsigned long kTouchUpdate = 0x3d6210UL;
@@ -27,14 +23,6 @@ constexpr unsigned long kVSyncProc = 0x3ea12cUL;
 template <typename T>
 T &at(unsigned char *p, unsigned long off) {
     return *reinterpret_cast<T *>(p + off);
-}
-
-void touch_update_stub(unsigned char *) {
-    const auto *guard = reinterpret_cast<const unsigned char *>(lift_load(&LIFT_DATA_AT(0xac38c0), 0, 8));
-    if ((__atomic_load_n(guard, __ATOMIC_ACQUIRE) & 1) == 0) {
-        return;  // the original constructs the singleton here (0x3d7d54); Lib_SceneManager does that first in practice
-    }
-    lift_fcall(0x3d815cUL, reinterpret_cast<void *>(lift_load(&LIFT_DATA_AT(0xac2628), 0, 8)));
 }
 
 void virtual_pad_update(unsigned char *self) {
@@ -90,7 +78,5 @@ void valkyrie_virtual_pad_controller_key(int key, bool pressed) {
 }
 
 static lift_fn_register lift_reg_virtual_pad_update(0x3d6198UL, reinterpret_cast<void *>(&virtual_pad_update));
-static lift_fn_register lift_reg_virtual_pad_touch_update_stub(0x3d6210UL,
-                                                               reinterpret_cast<void *>(&touch_update_stub));
 static lift_fn_register lift_reg_virtual_pad_controller_state_send(
     0x3d49d4UL, reinterpret_cast<void *>(&game_controller_event_state_send));
