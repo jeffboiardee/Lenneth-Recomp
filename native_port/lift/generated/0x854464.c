@@ -1,3 +1,4 @@
+// NOTE: hand-fixed: 1 virtual call(s) had dropped the receiver; it is passed again.
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/image_lib_stubs.h"
@@ -12,7 +13,7 @@ void cocos2d_UserDefault_destroyInstance(void)
   
   puVar1 = (decltype(puVar1))lift_load(&PTR__userDefault_00bc55b8, 0, 8);
   if (*(long **)lift_load(&PTR__userDefault_00bc55b8, 0, 8) != (long *)0x0) {
-    lift_icall((void *)(**(long **)lift_load(&PTR__userDefault_00bc55b8, 0, 8) + 0x78));
+    lift_icall((void *)(**(long **)lift_load(&PTR__userDefault_00bc55b8, 0, 8) + 0x78), *(long **)lift_load(&PTR__userDefault_00bc55b8, 0, 8));
   }
   *(undefined8 *)puVar1 = 0;
   return;

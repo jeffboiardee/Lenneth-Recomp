@@ -22,9 +22,9 @@ void FUN_00843848(lift_string
         (lift_string *)lift_load(&PTR_LISTENER_ID_00bc3fc8, 0, 8)) {
       uVar1 = *(ulong *)((*(unsigned char **)&PTR_LISTENER_ID_00bc3fc8) + 8);
       pcVar2 = (char *)(*(char **)((*(unsigned char **)&PTR_LISTENER_ID_00bc3fc8) + 0x10));
-      if ((PTR_LISTENER_ID_00bc3fc8 & 1) == 0) {
+      if ((*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc3fc8, 0, 8) & 1) == 0) {
         pcVar2 = (*(unsigned char **)&PTR_LISTENER_ID_00bc3fc8) + 1;
-        uVar1 = (ulong)((byte)PTR_LISTENER_ID_00bc3fc8 >> 1);
+        uVar1 = (ulong)((byte)*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc3fc8, 0, 8) >> 1);
       }
                     /* try { // try from 008438b0 to 00843987 has its CatchHandler @ 008439c8 */
       lift_string_assign(param_1,pcVar2,uVar1);
@@ -35,9 +35,9 @@ void FUN_00843848(lift_string
         (lift_string *)lift_load(&PTR_LISTENER_ID_00bc5c80, 0, 8)) {
       uVar1 = *(ulong *)((*(unsigned char **)&PTR_LISTENER_ID_00bc5c80) + 8);
       pcVar2 = (char *)(*(char **)((*(unsigned char **)&PTR_LISTENER_ID_00bc5c80) + 0x10));
-      if ((PTR_LISTENER_ID_00bc5c80 & 1) == 0) {
+      if ((*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc5c80, 0, 8) & 1) == 0) {
         pcVar2 = (*(unsigned char **)&PTR_LISTENER_ID_00bc5c80) + 1;
-        uVar1 = (ulong)((byte)PTR_LISTENER_ID_00bc5c80 >> 1);
+        uVar1 = (ulong)((byte)*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc5c80, 0, 8) >> 1);
       }
       lift_string_assign(param_1,pcVar2,uVar1);
     }
@@ -47,9 +47,9 @@ void FUN_00843848(lift_string
         (lift_string *)lift_load(&PTR_LISTENER_ID_00bbfe38, 0, 8)) {
       uVar1 = *(ulong *)((*(unsigned char **)&PTR_LISTENER_ID_00bbfe38) + 8);
       pcVar2 = (char *)(*(char **)((*(unsigned char **)&PTR_LISTENER_ID_00bbfe38) + 0x10));
-      if ((PTR_LISTENER_ID_00bbfe38 & 1) == 0) {
+      if ((*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bbfe38, 0, 8) & 1) == 0) {
         pcVar2 = (*(unsigned char **)&PTR_LISTENER_ID_00bbfe38) + 1;
-        uVar1 = (ulong)((byte)PTR_LISTENER_ID_00bbfe38 >> 1);
+        uVar1 = (ulong)((byte)*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bbfe38, 0, 8) >> 1);
       }
       lift_string_assign(param_1,pcVar2,uVar1);
     }
@@ -59,9 +59,9 @@ void FUN_00843848(lift_string
         (lift_string *)lift_load(&PTR_LISTENER_ID_00bc5758, 0, 8)) {
       uVar1 = *(ulong *)((*(unsigned char **)&PTR_LISTENER_ID_00bc5758) + 8);
       pcVar2 = (char *)(*(char **)((*(unsigned char **)&PTR_LISTENER_ID_00bc5758) + 0x10));
-      if ((PTR_LISTENER_ID_00bc5758 & 1) == 0) {
+      if ((*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc5758, 0, 8) & 1) == 0) {
         pcVar2 = (*(unsigned char **)&PTR_LISTENER_ID_00bc5758) + 1;
-        uVar1 = (ulong)((byte)PTR_LISTENER_ID_00bc5758 >> 1);
+        uVar1 = (ulong)((byte)*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc5758, 0, 8) >> 1);
       }
       lift_string_assign(param_1,pcVar2,uVar1);
     }
@@ -71,9 +71,9 @@ void FUN_00843848(lift_string
         (lift_string *)lift_load(&PTR_LISTENER_ID_00bc4c18, 0, 8)) {
       uVar1 = *(ulong *)((*(unsigned char **)&PTR_LISTENER_ID_00bc4c18) + 8);
       pcVar2 = (char *)(*(char **)((*(unsigned char **)&PTR_LISTENER_ID_00bc4c18) + 0x10));
-      if ((PTR_LISTENER_ID_00bc4c18 & 1) == 0) {
+      if ((*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc4c18, 0, 8) & 1) == 0) {
         pcVar2 = (*(unsigned char **)&PTR_LISTENER_ID_00bc4c18) + 1;
-        uVar1 = (ulong)((byte)PTR_LISTENER_ID_00bc4c18 >> 1);
+        uVar1 = (ulong)((byte)*(unsigned char *)lift_load(&PTR_LISTENER_ID_00bc4c18, 0, 8) >> 1);
       }
       lift_string_assign(param_1,pcVar2,uVar1);
     }

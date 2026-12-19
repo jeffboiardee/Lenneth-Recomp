@@ -10,7 +10,7 @@ void _saveBinary(uchar *param_1,int param_2,char *param_3,int param_4)
 {
   int iVar1;
   
-  if (((PTR_singleton_00bc2578 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2578, 0, 8) & 1) == 0) &&
      (iVar1 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2578, 0, 8)), iVar1 != 0)) {
                     /* try { // try from 004a56b8 to 004a56c3 has its CatchHandler @ 004a56f0 */
     Debugs_Debugs((Debugs *)lift_load(&PTR_singleton_00bc1a30, 0, 8));

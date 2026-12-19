@@ -30,7 +30,7 @@ void __thiscall CMenuMakerLogo_CMenuMakerLogo(CMenuMakerLogo *self)
   *(undefined4 *)(((unsigned char *)self) + 0xac) = 0;
   puVar4 = (decltype(puVar4))lift_load(&PTR_vtable_00bc4a28, 0, 8);
   puVar3 = (decltype(puVar3))lift_load(&PTR_singleton_00bc2ca8, 0, 8);
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar5 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar2 = (decltype(puVar2))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar5 != 0)) {
     *(undefined **)lift_load(&PTR_singleton_00bc21c0, 0, 8) = puVar4 + 0x10;

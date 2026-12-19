@@ -3,7 +3,7 @@
 #include "native_port/lift/image_lib_stubs.h"
 // Lib_SCRISoundManager_stopSEGame @ 0x3f79bc
 
-void Lib_SCRISoundManager_stopSEGame(int param_1)
+void Lib_SCRISoundManager_stopSEGame__0x3f79bc(int param_1)
 
 {
   Lib_CRISoundManager *self;
@@ -14,4 +14,4 @@ void Lib_SCRISoundManager_stopSEGame(int param_1)
 }
 
 
-static lift_fn_register lift_reg_Lib_SCRISoundManager_stopSEGame(0x2f79bcUL, (void *)static_cast<void (*)(int)>(&Lib_SCRISoundManager_stopSEGame));
+static lift_fn_register lift_reg_Lib_SCRISoundManager_stopSEGame(0x2f79bcUL, (void *)static_cast<void (*)(int)>(&Lib_SCRISoundManager_stopSEGame__0x3f79bc));

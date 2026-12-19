@@ -35,7 +35,7 @@ void CCursor_Action(void)
   float fVar24;
   
   puVar2 = (decltype(puVar2))lift_load(&PTR_singleton_00bc38c0, 0, 8);
-  if (((PTR_singleton_00bc38c0 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc38c0, 0, 8) & 1) == 0) &&
      (iVar8 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc38c0, 0, 8)), iVar8 != 0)) {
                     /* try { // try from 003ed3dc to 003ed3e7 has its CatchHandler @ 003ed640 */
     fine_lib_Lib_MultiInput_Lib_MultiInput((Lib_MultiInput *)lift_load(&PTR_singleton_00bc2628, 0, 8));
@@ -251,7 +251,7 @@ void CCursor_Action(void)
     *(undefined8 *)(lVar16 + 0x18) = 0;
     *(undefined8 *)(lVar16 + 0x10) = 0;
     *(undefined8 *)(lVar16 + 8) = 0;
-    if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+    if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
        (iVar8 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar5 = (decltype(puVar5))lift_load(&PTR_vtable_00bc4a28, 0, 8),
        puVar2 = (decltype(puVar2))lift_load(&PTR_singleton_00bc21c0, 0, 8), iVar8 != 0)) {
       *(undefined4 *)((*(unsigned char **)&PTR_singleton_00bc21c0) + 0x1a) = 0x80808080;

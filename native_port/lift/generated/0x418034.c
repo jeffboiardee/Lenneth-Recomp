@@ -22,7 +22,7 @@ void __thiscall TitleScene_TitleScene(TitleScene *self)
   *(undefined4 *)(((unsigned char *)self) + 0x20) = 0;
   *(unsigned char *)((char *)((unsigned char *)self) + 0x24) = 0x0;
   *(undefined **)self = puVar2 + 0x10;
-  if (((PTR_singleton_00bc55e0 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc55e0, 0, 8) & 1) == 0) &&
      (iVar6 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc55e0, 0, 8)), puVar2 = (decltype(puVar2))lift_load(&PTR_singleton_00bc0350, 0, 8),
      iVar6 != 0)) {
     puVar1 = (undefined8 *)((*(unsigned char **)&PTR_singleton_00bc0350) + 0x174);
@@ -234,7 +234,7 @@ void __thiscall TitleScene_TitleScene(TitleScene *self)
   CVPDataBase_setIsSkipCampBattleVoice(pCVar7,false);
   puVar5 = (decltype(puVar5))lift_load(&PTR_vtable_00bc4a28, 0, 8);
   puVar4 = (decltype(puVar4))lift_load(&PTR_singleton_00bc2ca8, 0, 8);
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar6 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar3 = (decltype(puVar3))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar6 != 0)) {
     *(undefined **)lift_load(&PTR_singleton_00bc21c0, 0, 8) = puVar5 + 0x10;

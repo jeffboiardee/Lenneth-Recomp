@@ -124,7 +124,7 @@ void __thiscall CMenuLibrary_CMenuLibrary(CMenuLibrary *self)
   puVar9 = (decltype(puVar9))lift_load(&PTR_singleton_00bc59b8, 0, 8);
   puVar8 = (decltype(puVar8))lift_load(&PTR_singleton_00bc3b70, 0, 8);
   if ((uVar12 & 1) != 0) {
-    if (((PTR_singleton_00bc3b70 & 1) == 0) &&
+    if (((*(unsigned char *)lift_load(&PTR_singleton_00bc3b70, 0, 8) & 1) == 0) &&
        (iVar11 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc3b70, 0, 8)), iVar11 != 0)) {
       memset(puVar9 + 8,0,0x420);
       lift_cxa_atexit(lift_load(&PTR__Lib_GameCenterManager_00bc3408, 0, 8),puVar9,&PTR_LOOP_00b784e0);

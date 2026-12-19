@@ -26,7 +26,7 @@ void GFontManager_addStringVpProgFunc(float param_1,float param_2,float param_3,
   fStack_4c = param_1;
   xpLibgpu_Ps1ToCocosPosWH(param_1,local_50,&fStack_4c,&local_50);
   xpLibgpu_Ps1ToCocosPosWH(param_3,param_3,&local_54,&local_58);
-  if (((PTR_singleton_00bc2a90 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2a90, 0, 8) & 1) == 0) &&
      (iVar2 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2a90, 0, 8)), iVar2 != 0)) {
                     /* try { // try from 004b3134 to 004b313f has its CatchHandler @ 004b3170 */
     FontManager_FontManager((FontManager *)lift_load(&PTR_singleton_00bc1d30, 0, 8));

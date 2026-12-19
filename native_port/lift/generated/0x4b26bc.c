@@ -12,7 +12,7 @@ void GControlPad__setEnableGPadCtrl(bool param_1)
   undefined *puVar2;
   int iVar3;
   
-  if ((PTR_singleton_00bc2ca8 & 1) == 0) {
+  if ((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) {
     iVar3 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8));
     puVar2 = (decltype(puVar2))lift_load(&PTR_singleton_00bc21c0, 0, 8);
     if (iVar3 != 0) {

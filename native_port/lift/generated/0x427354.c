@@ -1,3 +1,4 @@
+// NOTE: hand-fixed: 1 virtual call(s) had dropped the receiver; it is passed again.
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/image_lib_stubs.h"
@@ -26,7 +27,7 @@ void __thiscall CMenuManager_Update(CMenuManager *self,int param_1)
   lVar2 = tpidr_el0;
   local_80 = *(long *)(lVar2 + 0x28);
   if (*(long **)self != (long *)0x0) {
-    lift_icall((void *)(**(long **)((unsigned char *)self) + 0x18));
+    lift_icall((void *)(**(long **)((unsigned char *)self) + 0x18), *(long **)((unsigned char *)self));
     plVar3 = (long *)(*(long **)self);
     if ((1.0 <= *(float *)(plVar3 + 10)) && (2 < *(int *)((long)plVar3 + 0x5c))) {
       lift_icall((void *)(*plVar3 + 8));

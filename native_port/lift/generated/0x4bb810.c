@@ -14,7 +14,7 @@ void __thiscall CommonDialogButtons_padUpdate(CommonDialogButtons *self)
   int iVar4;
   undefined4 uVar5;
   
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar4 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar3 = (decltype(puVar3))lift_load(&PTR_vtable_00bc4a28, 0, 8),
      puVar2 = (decltype(puVar2))lift_load(&PTR_singleton_00bc21c0, 0, 8), iVar4 != 0)) {
     *(undefined4 *)((*(unsigned char **)&PTR_singleton_00bc21c0) + 0x1a) = 0x80808080;

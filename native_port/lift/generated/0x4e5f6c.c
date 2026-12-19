@@ -1,3 +1,4 @@
+// NOTE: hand-fixed: 1 virtual call(s) had dropped the receiver; it is passed again.
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/image_lib_stubs.h"
@@ -69,7 +70,7 @@ void FUN_004e5f6c(undefined8 *param_1)
        CONCAT44(lift_f32hi((uint64_t)(*(undefined8 *)((long)puVar10 + 0x54))) * fVar18,
                 lift_f32lo(*(undefined8 *)((long)puVar10 + 0x54)) * fVar18);
   puVar8 = (decltype(puVar8))lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8);
-  uVar9 = lift_icall((void *)(**(long **)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8) + 0x88));
+  uVar9 = lift_icall((void *)(**(long **)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8) + 0x88), *(long **)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8));
   lift_icall((void *)(**(long **)puVar8 + 0x90), *(long **)puVar8,0);
   puVar7 = (decltype(puVar7))lift_load(&PTR_g_xpDEnv_00bc38b8, 0, 8);
   if ((*(unsigned char **)&PTR_g_xpDEnv_00bc38b8)[0x22] == '\0') {

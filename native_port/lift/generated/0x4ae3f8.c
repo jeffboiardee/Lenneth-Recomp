@@ -5,14 +5,15 @@
 
 /* WindowManager_PARTS_DATA_updateAlpha(int) */
 
-void WindowManager_PARTS_DATA_updateAlpha(int param_1)
+// NOTE: hand-fixed. updateAlpha(int) is a member of PARTS_DATA: x0 is the PARTS_DATA (its Sprite* at +0) and w1, the
+// alpha, passes straight through to Sprite::setOpacity (+0x480). Ghidra typed `this` as the int and dropped the alpha.
+void WindowManager_PARTS_DATA_updateAlpha(void *self, int alpha)
 
 {
-                    /* WARNING: Could not recover jumptable at 0x004ae404. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  lift_icall((void *)(**(long **)(ulong)(uint)param_1 + 0x480));
+  long *sprite = *(long **)self;
+  lift_icall((void *)(*sprite + 0x480), sprite, (unsigned long)(unsigned int)alpha);
   return;
 }
 
 
-static lift_fn_register lift_reg_WindowManager_PARTS_DATA_updateAlpha(0x3ae3f8UL, (void *)static_cast<void (*)(int)>(&WindowManager_PARTS_DATA_updateAlpha));
+static lift_fn_register lift_reg_WindowManager_PARTS_DATA_updateAlpha(0x3ae3f8UL, (void *)static_cast<void (*)(void *, int)>(&WindowManager_PARTS_DATA_updateAlpha));

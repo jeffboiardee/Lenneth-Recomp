@@ -40,7 +40,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
   local_50 = 0;
   uStack_68 = 0;
   local_70 = 0;
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -104,7 +104,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&local_70 + 4)) = (int)((ulong)local_70 >> 0x20);
     local_70 = CONCAT44((*(uint32_t *)((char *)&local_70 + 4)),(int)local_70 + 1);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -168,7 +168,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&uStack_68 + 4)) = (int)((ulong)uStack_68 >> 0x20);
     uStack_68 = CONCAT44((*(uint32_t *)((char *)&uStack_68 + 4)),(int)uStack_68 + 1);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -236,7 +236,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&uStack_68 + 0)) = (int)uVar5;
     uStack_68 = CONCAT44((*(uint32_t *)((char *)&uStack_68 + 4)) + 1,(int)uStack_68);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -304,7 +304,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&local_70 + 0)) = (int)uVar5;
     local_70 = CONCAT44((*(uint32_t *)((char *)&local_70 + 4)) + 1,(int)local_70);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -368,7 +368,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&local_60 + 4)) = (int)((ulong)local_60 >> 0x20);
     local_60 = CONCAT44((*(uint32_t *)((char *)&local_60 + 4)),(int)local_60 + 1);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -432,7 +432,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&uStack_58 + 4)) = (int)((ulong)uStack_58 >> 0x20);
     uStack_58 = CONCAT44((*(uint32_t *)((char *)&uStack_58 + 4)),(int)uStack_58 + 1);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -500,7 +500,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&uStack_58 + 0)) = (int)uVar5;
     uStack_58 = CONCAT44((*(uint32_t *)((char *)&uStack_58 + 4)) + 1,(int)uStack_58);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -568,7 +568,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&local_60 + 0)) = (int)uVar5;
     local_60 = CONCAT44((*(uint32_t *)((char *)&local_60 + 4)) + 1,(int)local_60);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -632,7 +632,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&local_50 + 4)) = (int)((ulong)local_50 >> 0x20);
     local_50 = CONCAT44((*(uint32_t *)((char *)&local_50 + 4)),(int)local_50 + 1);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -700,7 +700,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&local_50 + 0)) = (int)uVar5;
     local_50 = CONCAT44((*(uint32_t *)((char *)&local_50 + 4)) + 1,(int)local_50);
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -763,7 +763,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
   if ((bVar2 & 1) != 0) {
     local_48 = local_48 + 1;
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -826,7 +826,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
   if ((bVar2 >> 1 & 1) != 0) {
     local_44 = local_44 + 1;
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -889,7 +889,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
   if ((bVar2 >> 3 & 1) != 0) {
     iStack_40 = iStack_40 + 1;
   }
-  if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar6 = (decltype(puVar6))lift_load(&PTR_singleton_00bc21c0, 0, 8),
      iVar7 != 0)) {
     puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;
@@ -953,7 +953,7 @@ void __thiscall CJoyPad_Action(CJoyPad *self)
     (*(uint32_t *)((char *)&uStack_3c + 4)) = (int)((ulong)uStack_3c >> 0x20);
     uStack_3c = CONCAT44((*(uint32_t *)((char *)&uStack_3c + 4)),(int)uStack_3c + 1);
   }
-  if (((PTR_singleton_00bc38c0 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc38c0, 0, 8) & 1) == 0) &&
      (iVar7 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc38c0, 0, 8)), iVar7 != 0)) {
                     /* try { // try from 003ee814 to 003ee81f has its CatchHandler @ 003ee850 */
     fine_lib_Lib_MultiInput_Lib_MultiInput((Lib_MultiInput *)lift_load(&PTR_singleton_00bc2628, 0, 8));

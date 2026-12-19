@@ -34,7 +34,7 @@ void __thiscall bootpspScene_bootpspScene(bootpspScene *self)
   *(undefined **)self = puVar1;
   *(unsigned char *)((char *)self + 0x14) = 0x0;
   puVar1 = (decltype(puVar1))lift_load(&PTR_singleton_00bc3448, 0, 8);
-  if (((PTR_singleton_00bc3448 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc3448, 0, 8) & 1) == 0) &&
      (iVar4 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc3448, 0, 8)), iVar4 != 0)) {
                     /* try { // try from 00418ef8 to 00418f03 has its CatchHandler @ 00418f78 */
     fine_lib_Lib_CPKManager_Lib_CPKManager((Lib_CPKManager *)lift_load(&PTR_singleton_00bc5978, 0, 8));

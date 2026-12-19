@@ -9,7 +9,7 @@ void Lib_CRIMovieManager_prepareMovie__0x3f7c98(void)
   undefined *puVar1;
   int iVar2;
   
-  if (((PTR_singleton_00bc3e80 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc3e80, 0, 8) & 1) == 0) &&
      (iVar2 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc3e80, 0, 8)), puVar1 = (decltype(puVar1))lift_load(&PTR_singleton_00bc50c8, 0, 8),
      iVar2 != 0)) {
     *(undefined8 *)((*(unsigned char **)&PTR_singleton_00bc50c8) + 8) = 0;

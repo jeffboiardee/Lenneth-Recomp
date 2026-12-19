@@ -26,7 +26,7 @@ void drawMessage(float param_1,float param_2,float param_3,int param_4,uchar par
   fStack_6c = param_1;
   xpLibgpu_Ps1ToCocosPosXY(param_1,param_2 + -2.0,&fStack_6c,&local_70);
   xpLibgpu_Ps1ToCocosPosWH(param_3,param_3,&local_74,&local_78);
-  if (((PTR_singleton_00bc1b18 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc1b18, 0, 8) & 1) == 0) &&
      (iVar2 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc1b18, 0, 8)), iVar2 != 0)) {
                     /* try { // try from 004b8d60 to 004b8d6b has its CatchHandler @ 004b8d9c */
     TitleFontManager_TitleFontManager((TitleFontManager *)lift_load(&PTR_singleton_00bc1200, 0, 8));

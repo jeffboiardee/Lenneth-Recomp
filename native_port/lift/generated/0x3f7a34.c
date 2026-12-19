@@ -3,7 +3,7 @@
 #include "native_port/lift/image_lib_stubs.h"
 // Lib_SCRISoundManager_changeSEGamePan @ 0x3f7a34
 
-void Lib_SCRISoundManager_changeSEGamePan(int param_1,int param_2)
+void Lib_SCRISoundManager_changeSEGamePan__0x3f7a34(int param_1,int param_2)
 
 {
   Lib_CRISoundManager *self;
@@ -14,4 +14,4 @@ void Lib_SCRISoundManager_changeSEGamePan(int param_1,int param_2)
 }
 
 
-static lift_fn_register lift_reg_Lib_SCRISoundManager_changeSEGamePan(0x2f7a34UL, (void *)static_cast<void (*)(int, int)>(&Lib_SCRISoundManager_changeSEGamePan));
+static lift_fn_register lift_reg_Lib_SCRISoundManager_changeSEGamePan(0x2f7a34UL, (void *)static_cast<void (*)(int, int)>(&Lib_SCRISoundManager_changeSEGamePan__0x3f7a34));

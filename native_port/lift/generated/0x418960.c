@@ -109,7 +109,7 @@ void __thiscall TitleScene_update(TitleScene *self)
   else if (*(int *)(((unsigned char *)self) + 0x20) == 0) {
     *(undefined4 *)(((unsigned char *)self) + 0x20) = 1;
     Title_CValkyrieTitleApp_titleInit(*(CValkyrieTitleApp **)(((unsigned char *)self) + 0x18));
-    if (((PTR_singleton_00bc3b70 & 1) == 0) &&
+    if (((*(unsigned char *)lift_load(&PTR_singleton_00bc3b70, 0, 8) & 1) == 0) &&
        (iVar5 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc3b70, 0, 8)), puVar4 = (decltype(puVar4))lift_load(&PTR_singleton_00bc59b8, 0, 8),
        iVar5 != 0)) {
       memset((*(unsigned char **)&PTR_singleton_00bc59b8) + 8,0,0x420);

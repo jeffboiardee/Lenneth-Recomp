@@ -8,7 +8,7 @@ undefined4 Lib_CPKManager_loadFileID(int param_1,int param_2,void **param_3)
 {
   int iVar1;
   
-  if (((PTR_singleton_00bc3448 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc3448, 0, 8) & 1) == 0) &&
      (iVar1 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc3448, 0, 8)), iVar1 != 0)) {
                     /* try { // try from 003f77bc to 003f77c7 has its CatchHandler @ 003f77d8 */
     fine_lib_Lib_CPKManager_Lib_CPKManager((Lib_CPKManager *)lift_load(&PTR_singleton_00bc5978, 0, 8));

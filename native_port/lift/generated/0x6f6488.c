@@ -12,7 +12,7 @@ undefined * getApkPath(void)
   undefined *puVar1;
   
   puVar1 = (undefined *)(*(undefined **)((*(unsigned char **)&PTR_g_apkPath_00bc5b88) + 0x10));
-  if ((PTR_g_apkPath_00bc5b88 & 1) == 0) {
+  if ((*(unsigned char *)lift_load(&PTR_g_apkPath_00bc5b88, 0, 8) & 1) == 0) {
     puVar1 = (*(unsigned char **)&PTR_g_apkPath_00bc5b88) + 1;
   }
   return puVar1;

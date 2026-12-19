@@ -42,7 +42,7 @@ void __thiscall bootpspScene_update(bootpspScene *self)
     lift_icall((void *)(**(long **)puVar1 + 0x200), *(long **)puVar1,uVar8,0x10000);
     *(undefined8 *)(puVar5 + 8) = uVar8;
     *(undefined8 *)(puVar4 + 0x10) = uVar8;
-    if (((PTR_singleton_00bc2ca8 & 1) == 0) &&
+    if (((*(unsigned char *)lift_load(&PTR_singleton_00bc2ca8, 0, 8) & 1) == 0) &&
        (iVar6 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc2ca8, 0, 8)), puVar5 = (decltype(puVar5))lift_load(&PTR_singleton_00bc21c0, 0, 8),
        iVar6 != 0)) {
       puVar1 = (*(unsigned char **)&PTR_vtable_00bc4a28) + 0x10;

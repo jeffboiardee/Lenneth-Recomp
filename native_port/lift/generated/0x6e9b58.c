@@ -19,7 +19,7 @@ extern "C" void Title_DemoCheck(void)
   
   puVar4 = (decltype(puVar4))lift_load(&PTR_DemoCount_00bc44f8, 0, 8);
   puVar3 = (decltype(puVar3))lift_load(&PTR_AllFlag1_00bc2158, 0, 8);
-  if (((((byte)PTR_AllFlag1_00bc2158 >> 2 & 1) == 0) && (LIFT_DATA_PTR_BYTE(0xac4518) != '\x02')) &&
+  if (((((byte)*(unsigned char *)lift_load(&PTR_AllFlag1_00bc2158, 0, 8) >> 2 & 1) == 0) && (LIFT_DATA_PTR_BYTE(0xac4518) != '\x02')) &&
      (*(int *)lift_load(&PTR_DemoCount_00bc44f8, 0, 8) < 0x708)) {
     if (LIFT_DATA_PTR_BYTE(0xac5800) == '\0') {
       iVar6 = Lib_CRIMovieManager_isplayMovie();

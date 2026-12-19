@@ -41,7 +41,7 @@ int CCD_OpenReadMalloc(void **param_1,int param_2)
     DAT_00d47bbc = param_2;
   }
 LAB_004fa554:
-  if (((PTR_singleton_00bc3448 & 1) == 0) &&
+  if (((*(unsigned char *)lift_load(&PTR_singleton_00bc3448, 0, 8) & 1) == 0) &&
      (iVar1 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc3448, 0, 8)), iVar1 != 0)) {
                     /* try { // try from 004fa604 to 004fa60f has its CatchHandler @ 004fa620 */
     fine_lib_Lib_CPKManager_Lib_CPKManager((Lib_CPKManager *)lift_load(&PTR_singleton_00bc5978, 0, 8));

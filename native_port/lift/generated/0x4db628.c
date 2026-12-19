@@ -1,3 +1,4 @@
+// NOTE: hand-fixed: 1 virtual call(s) had dropped the receiver; it is passed again.
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/image_lib_stubs.h"
@@ -53,7 +54,7 @@ void xpLibgpu_DrawOTag(ulong *param_1)
       glBlendFunc(0x302,0x303);
       glGetError();
       puVar3 = (decltype(puVar3))lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8);
-      lift_icall((void *)(**(long **)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8) + 0x10));
+      lift_icall((void *)(**(long **)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8) + 0x10), *(long **)lift_load(&PTR_g_texClutMgr_00bc3f28, 0, 8));
       glColorMask(1,1,1,1);
       glGetError();
       lift_icall((void *)(**(long **)puVar3 + 0x90), *(long **)puVar3,0);
