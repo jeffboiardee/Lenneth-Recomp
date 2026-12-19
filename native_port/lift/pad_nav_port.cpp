@@ -53,10 +53,20 @@ std::vector<Button> g_buttons;  // the previous frame's buttons, used for naviga
 
 enum class Phase { Idle, Gap, Press, Hold, Release };
 
+// Cursor updates (two per rendered frame at 60 fps) between a focus change and the new button's press, so the old
+// button's release animation plays first and quick moves across a row do not ripple.
+constexpr int kFocusDelay = 16;
+// The press animation is held at this share of its length while the button is focused: the shrink is (nearly) done
+// and the highlight is at its brightest. Blurring lets the game play the rest.
+constexpr float kHoldShare = 0.45f;
+
 struct Nav {
     bool active = false;
     const void *focus = nullptr;
+    const void *came_from = nullptr;  // the button focused before, for stepping straight back
+    int came_dir = 0;                 // the direction (1-4) that left came_from, 0 after Tab or the first focus
     Phase phase = Phase::Idle;
+    int delay = 0;    // cursor updates left in Gap before the press
     int pending = 0;  // queued action: 1 up, 2 down, 3 left, 4 right, 5 confirm, 6 next, 7 previous
 } g_nav;
 
@@ -144,7 +154,23 @@ const Button *step_order(const Button &from, bool forward) {
 
 // Nearest button on the side of a direction, with distance across the axis weighted twice (so a button straight
 // ahead beats a closer one off to the side in a grid). Wraps to the farthest button on the other side when nothing lies in that direction.
+int opposite(int dir) { return dir == 1 ? 2 : dir == 2 ? 1 : dir == 3 ? 4 : 3; }
+
+// True when b overlaps from across the direction of travel (same row for left/right, same column for up/down).
+bool in_beam(const Button &from, const Button &b, int dir) {
+    if (dir == 3 || dir == 4) return std::fabs(b.cy - from.cy) < 0.5f * (b.h + from.h);
+    return std::fabs(b.cx - from.cx) < 0.5f * (b.w + from.w);
+}
+
 const Button *step_direction(const Button &from, int dir) {
+    // Reversing the last move returns to the button it came from (New Game -> Down -> Up -> Down lands where it was).
+    if (g_nav.came_from != nullptr && g_nav.came_dir != 0 && dir == opposite(g_nav.came_dir)) {
+        if (const Button *back = find(g_nav.came_from)) {
+            const float along = (back->cx - from.cx) * (dir == 3 ? -1.0f : dir == 4 ? 1.0f : 0.0f) +
+                                (back->cy - from.cy) * (dir == 1 ? -1.0f : dir == 2 ? 1.0f : 0.0f);
+            if (along > 0) return back;
+        }
+    }
     const float ux = dir == 3 ? -1.0f : dir == 4 ? 1.0f : 0.0f;
     const float uy = dir == 1 ? -1.0f : dir == 2 ? 1.0f : 0.0f;  // y grows downwards
     const Button *best = nullptr;
@@ -155,7 +181,8 @@ const Button *step_direction(const Button &from, int dir) {
         const float along = dx * ux + dy * uy;
         const float across = std::fabs(dx * uy - dy * ux);
         if (along <= 0) continue;
-        const float cost = along + 2 * across;
+        // Buttons in the beam come first; among the rest, distance across counts double.
+        const float cost = (in_beam(from, b, dir) ? 0.0f : 100000.0f) + along + 2 * across;
         if (best == nullptr || cost < bestCost) {
             best = &b;
             bestCost = cost;
@@ -177,10 +204,26 @@ const Button *step_direction(const Button &from, int dir) {
     return best;
 }
 
-void move_focus(const Button *to) {
+void move_focus(const Button *to, int dir = 0) {
     if (to == nullptr || to->ssae == g_nav.focus) return;
+    g_nav.came_from = g_nav.focus;
+    g_nav.came_dir = dir;
     g_nav.focus = to->ssae;
-    g_nav.phase = Phase::Gap;  // one frame with no touch, so the old button resets without a release
+    g_nav.phase = Phase::Gap;  // no touch for a moment: the old button plays its release without acting on it
+    g_nav.delay = kFocusDelay;
+}
+
+// Holds the focused button's press animation part-way (see kHoldShare). StInfoSSAE: +0x94 frame count, +0x98 current
+// frame (float), +0xa0 playing.
+void hold_press_animation(const void *ssae) {
+    auto *s = static_cast<unsigned char *>(const_cast<void *>(ssae));
+    const int count = rd<std::int32_t>(s, 0x94);
+    if (count < 2) return;
+    const float at = std::floor((count - 1) * kHoldShare * 2.0f) / 2.0f;
+    if (rd<float>(s, 0x98) >= at) {
+        wr<float>(s, 0x98, at);
+        s[0xa0] = 0;
+    }
 }
 
 // While the keyboard drives the menus, slots 1-4 are emptied: a stale touch left in one would otherwise match
@@ -235,7 +278,7 @@ void pad_nav_apply_cursor() {
             focus = find(g_nav.focus);
         }
     } else if (action >= 1 && action <= 4) {
-        move_focus(step_direction(*focus, action));
+        move_focus(step_direction(*focus, action), action);
     } else if (action == 6 || action == 7) {
         move_focus(step_order(*focus, action == 6));
     } else if (action == 5 && (g_nav.phase == Phase::Hold || g_nav.phase == Phase::Press)) {
@@ -266,6 +309,10 @@ void pad_nav_apply_cursor() {
         case Phase::Idle:
         case Phase::Gap:
             clear_slot0(cursor);
+            if (g_nav.phase == Phase::Gap && g_nav.delay > 0) {
+                --g_nav.delay;
+                break;
+            }
             g_nav.phase = Phase::Press;
             break;
         case Phase::Press:
@@ -274,10 +321,12 @@ void pad_nav_apply_cursor() {
             break;
         case Phase::Hold:
             write_slot0(cursor, *focus, false, true, false);
+            hold_press_animation(focus->ssae);
             break;
         case Phase::Release:
             write_slot0(cursor, *focus, false, false, true);
             g_nav.phase = Phase::Gap;  // the screen may change; press the focused button again if it stays
+            g_nav.delay = kFocusDelay;
             break;
     }
 }
