@@ -93,6 +93,8 @@ set(LIFT_GAME_EXCLUDED
     0x400cdc 0x400d40 0x400dc0
     # GLProgramState destructors: hand-ported in lift/gl_program_state_dtor_port.cpp (tables hold host std::string keys)
     0x8735a8 0x87380c
+    # Lib_GameCenterManager::SetAchievementID: host no-op in lift/lib_game_center_port.cpp (no Google Play Games)
+    0x40152c
     # Float field getters typed undefined4 by Ghidra: hand-ported in lift/float_getters_port.cpp
     0x4140fc 0x4b61cc 0x4b4c18 0x405d2c 0x7fe808 0x7fe838 0x7fe934 0x7feb60 0x7feff8 0x7ff124 0x7ff170 0x7ff1d4
     0x7ff204 0x7ff324
