@@ -7,6 +7,7 @@
 // result through x8, which the C calls between translated functions cannot pass. The caller stores its x8 here
 // immediately before each call and the callee loads it on entry, before making any call of its own.
 extern "C" std::uint64_t lift_x8_pass = 0;
+extern "C" std::uint64_t lift_sp_pass = 0;  // an asm2c caller's emulated sp, for its stack arguments
 
 #include "native_port/lift/fn_table.h"
 

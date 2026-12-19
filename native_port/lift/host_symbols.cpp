@@ -248,3 +248,5 @@ static const lift_host_binding lift_host_2bb3ec(0x2bb3ecUL, "ftell", nullptr);
 static const lift_host_binding lift_host_2bdefc(0x2bdefcUL, "glGetProgramInfoLog", nullptr);
 static const lift_host_binding lift_host_2b78b0(0x2b78b0UL, "glBlendEquation", nullptr);
 static const lift_host_binding lift_host_2b7400(0x2b7400UL, "glColorMask", nullptr);
+static const lift_host_binding lift_host_2bba40(0x2bba40UL, "glReadPixels", nullptr);
+static const lift_host_binding lift_host_2d2820(0x2d2820UL, "glTexSubImage2D", nullptr);
