@@ -231,8 +231,6 @@ extern "C" void lift_trap_122(void) __asm__("_Title_DemoCheck");
 extern "C" void lift_trap_122(void) { lift_trap_report("_Title_DemoCheck"); }
 extern "C" void lift_trap_125(void) __asm__("__Z10CursolMainv");
 extern "C" void lift_trap_125(void) { lift_trap_report("__Z10CursolMainv"); }
-extern "C" void lift_trap_127(void) __asm__("__Z31xpLibgpu_PutDispDrawEnvDrawOTagP18VPSP_DISP_DRAW_ENVPy");
-extern "C" void lift_trap_127(void) { lift_trap_report("__Z31xpLibgpu_PutDispDrawEnvDrawOTagP18VPSP_DISP_DRAW_ENVPy"); }
 extern "C" void lift_trap_133(void) __asm__("__Z27CMenuCampMain_CMenuCampMainP13CMenuCampMain");
 extern "C" void lift_trap_133(void) { lift_trap_report("__Z27CMenuCampMain_CMenuCampMainP13CMenuCampMain"); }
 extern "C" void lift_trap_134(void) __asm__("__Z33fine_lib_Lib_CRIMovieManager_initP19Lib_CRIMovieManagerPviffffP4Nodei");
@@ -281,16 +279,12 @@ extern "C" void lift_trap_161(void) __asm__("__Z39fine_lib_Lib_CRISoundManager_s
 extern "C" void lift_trap_161(void) { lift_trap_report("__Z39fine_lib_Lib_CRISoundManager_stopSEGameP19Lib_CRISoundManageri"); }
 extern "C" void lift_trap_164(void) __asm__("_CVPSystemData_Save");
 extern "C" void lift_trap_164(void) { lift_trap_report("_CVPSystemData_Save"); }
-extern "C" void lift_trap_165(void) __asm__("__Z14LiteDraw_beginP8LiteDraw");
-extern "C" void lift_trap_165(void) { lift_trap_report("__Z14LiteDraw_beginP8LiteDraw"); }
 extern "C" void lift_trap_166(void) __asm__("__Z39CMenuOptionPropHelp_CMenuOptionPropHelpP19CMenuOptionPropHelpi");
 extern "C" void lift_trap_166(void) { lift_trap_report("__Z39CMenuOptionPropHelp_CMenuOptionPropHelpP19CMenuOptionPropHelpi"); }
 extern "C" void lift_trap_167(void) __asm__("__Z41CMenuOptionInnerHelp_CMenuOptionInnerHelpP20CMenuOptionInnerHelpii");
 extern "C" void lift_trap_167(void) { lift_trap_report("__Z41CMenuOptionInnerHelp_CMenuOptionInnerHelpP20CMenuOptionInnerHelpii"); }
 extern "C" void lift_trap_168(void) __asm__("__Z13XpFont_drawChP6XpFontPyPPhffffj");
 extern "C" void lift_trap_168(void) { lift_trap_report("__Z13XpFont_drawChP6XpFontPyPPhffffj"); }
-extern "C" void lift_trap_169(void) __asm__("__Z28CMenuOptionLicense_drawTextsP18CMenuOptionLicensei");
-extern "C" void lift_trap_169(void) { lift_trap_report("__Z28CMenuOptionLicense_drawTextsP18CMenuOptionLicensei"); }
 extern "C" void lift_trap_170(void) __asm__("_fine_lib_AndroidStoreManager_analysisPuchaseData");
 extern "C" void lift_trap_170(void) { lift_trap_report("_fine_lib_AndroidStoreManager_analysisPuchaseData"); }
 extern "C" void lift_trap_174(void) __asm__("__Z10BuyDLCItemi");
