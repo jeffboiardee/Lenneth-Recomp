@@ -359,6 +359,11 @@ def translate(vaddr, size, lines, byname, callees=None):
         if op == 'bfi':
             lsb, w = int(p[2][1:], 0), int(p[3][1:], 0); mask = ((1 << w) - 1) << lsb
             wr(p[0], '(%s & ~0x%xULL) | ((%s << %d) & 0x%xULL)' % (rd(p[0]), mask, rd(p[1]), lsb, mask)); continue
+        if op in ('ubfiz', 'sbfiz'):
+            lsb, w = int(p[2][1:], 0), int(p[3][1:], 0)
+            if op == 'ubfiz': wr(p[0], '(%s & 0x%xULL) << %d' % (rd(p[1]), (1 << w) - 1, lsb))
+            else: wr(p[0], '(uint64_t)(((int64_t)(%s << %d)) >> %d) << %d' % (rd(p[1]), 64 - w, 64 - w, lsb))
+            continue
         if op in ('ubfx', 'sbfx'):
             lsb, w = int(p[2][1:], 0), int(p[3][1:], 0)
             if op == 'ubfx': wr(p[0], '(%s >> %d) & 0x%xULL' % (rd(p[1]), lsb, (1 << w) - 1))
@@ -507,6 +512,16 @@ def translate(vaddr, size, lines, byname, callees=None):
                 out.append('  *(volatile uint8_t *)x[0] = 1;  // __cxa_guard_release')
             elif name == '__cxa_guard_abort':
                 out.append('  (void)0;  // __cxa_guard_abort')
+            elif name in ('_ZNSt6__ndk16localeC1Ev', '_ZNSt6__ndk16localeD1Ev', '_ZNSt6__ndk18ios_baseD2Ev'):
+                out.append('  (void)0;  // %s: no state on the host' % name)
+            elif name == '_ZNSt6__ndk18ios_base4initEPv':
+                out.append('  lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)')
+            elif name == '_ZNSt6__ndk113basic_ostreamIcNS_11char_traitsIcEEElsEi':
+                out.append('  lift_ostringstream_put_int(x[0], (int)x[1]);  // ostream << int (returns the stream in x0)')
+            elif name == '_ZNKSt6__ndk115basic_stringbufIcNS_11char_traitsIcEENS_9allocatorIcEEE3strEv':
+                out.append('  lift_ostringstream_str(x[0] - 8, (void *)x[8]);  // stringbuf::str(): result string at x8')
+            elif name in ('_ZNKSt6__ndk120__vector_base_commonILb1EE20__throw_out_of_rangeEv', '_ZNKSt6__ndk121__basic_string_commonILb1EE20__throw_out_of_rangeEv'):
+                out.append('  abort();  // %s' % name)
             elif name == '__cxa_atexit': out.append('  x[0] = 0;  // __cxa_atexit: static destructors are not run at exit')
             elif re.match(r'_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEC[12]IDnEEPKc$', name):
                 out.append('  lift_string_lift_string((void *)x[0], (const char *)x[1]);')
@@ -537,7 +552,7 @@ def main():
         except Unsupported as e:
             print('%s: unsupported: %s' % (g, e)); continue
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
-             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);',
+             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x: translated instruction by instruction from the disassembly by matching/loop/asm2c.py' % (name, va),
              '// (static data initialiser; the Ghidra decompile of it did not compile).',
              'typedef unsigned __int128 u128;', 'static uint64_t lift_tls[8];',
@@ -604,7 +619,7 @@ def main_sinit():
          '// __cxa_atexit registrations are dropped: static destructors are not run at exit.',
          '#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
          '#include <cstdio>', '#include <cstdlib>', '#include <cstring>', '#include <unordered_map>',
-         'extern "C" void lift_delete(void *);',
+         'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
          'typedef unsigned __int128 u128;', 'static uint64_t lift_tls[8];',
          'static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }',
              'static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }',
@@ -694,7 +709,7 @@ def main_fn(vaddrs):
         if os.path.exists(R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)) and '--force' not in sys.argv:
             print('0x%x: generated file exists, not overwriting' % va); continue
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
-             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);',
+             '#include <cstdlib>', '#include <cstring>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x' % (rev.get(va, '?'), va),
              '// Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.',
              'typedef unsigned __int128 u128;', 'static uint64_t lift_tls[8];',

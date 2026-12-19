@@ -97,3 +97,20 @@ void lift_vector_string_emplace_range(void* vec, const char* first, const char* 
     lift_string_assign(slot, first, (unsigned long)(last - first));
     v[1] += 24;
 }
+
+// Host stand-ins for the NDK libc++ ostringstream calls in code translated by matching/loop/asm2c.py: the stream's
+// text is kept in a side table keyed by the ostringstream object (whose inline-constructed internals are unused).
+#include <map>
+#include <string>
+static std::map<uint64_t, std::string> &lift_ostringstreams() {
+    static std::map<uint64_t, std::string> m;
+    return m;
+}
+void lift_ostringstream_reset(uint64_t stream) { lift_ostringstreams()[stream].clear(); }
+void lift_ostringstream_put_int(uint64_t stream, int value) { lift_ostringstreams()[stream] += std::to_string(value); }
+void lift_ostringstream_str(uint64_t stream, void *result) {
+    const std::string &text = lift_ostringstreams()[stream];
+    lift_string *out = static_cast<lift_string *>(result);
+    std::memset(out->lift_bytes, 0, sizeof out->lift_bytes);
+    lift_string_assign(out, text.data(), text.size());
+}
