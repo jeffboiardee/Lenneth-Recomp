@@ -17,3 +17,6 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# Worker worktrees
+/.claude/
