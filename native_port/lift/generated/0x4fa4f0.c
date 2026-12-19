@@ -1,7 +1,7 @@
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/image_lib_stubs.h"
-// NOTE: hand-fixed. The lifter's DAT_ macros are byte lvalues, so `DAT_00d47bbc = -1` stored 0xff and
+// NOTE: hand-fixed (also: returns loadFileID's result, as the original's tail call does). The lifter's DAT_ macros are byte lvalues, so `DAT_00d47bbc = -1` stored 0xff and
 // `-1 < DAT_00d47bbc` was always true (every file went down the sound-archive path with id 255).
 // DAT_00d47bbc is an int in the original; give it its real width in this file.
 #undef DAT_00d47bbc
@@ -10,14 +10,14 @@
 
 /* CCD_OpenReadMalloc(void**, int) */
 
-void CCD_OpenReadMalloc(void **param_1,int param_2)
+int CCD_OpenReadMalloc(void **param_1,int param_2)
 
 {
   int iVar1;
   long lVar2;
   
   if (param_1 == (void **)0x0) {
-    return;
+    return 0;
   }
   *param_1 = (void *)0x0;
   CBios_checkAndChangeModuleFile(*(CBios **)lift_load(&PTR_pBiosU_00bc5480, 0, 8),param_2);
@@ -51,9 +51,9 @@ LAB_004fa554:
   if (DAT_00d47bb8 == '\0') {
     iVar1 = 0;
   }
-  fine_lib_Lib_CPKManager_loadFileID((Lib_CPKManager *)lift_load(&PTR_singleton_00bc5978, 0, 8),iVar1,lift_load_arg(&DAT_00d47bbc),param_1);
-  return;
+  // The original tail-calls loadFileID and returns its result (the loaded size); callers such as Title::FieldMove store it.
+  return (int)fine_lib_Lib_CPKManager_loadFileID((Lib_CPKManager *)lift_load(&PTR_singleton_00bc5978, 0, 8),iVar1,lift_load_arg(&DAT_00d47bbc),param_1);
 }
 
 
-static lift_fn_register lift_reg_CCD_OpenReadMalloc(0x3fa4f0UL, (void *)static_cast<void (*)(void **, int)>(&CCD_OpenReadMalloc));
+static lift_fn_register lift_reg_CCD_OpenReadMalloc(0x3fa4f0UL, (void *)static_cast<int (*)(void **, int)>(&CCD_OpenReadMalloc));

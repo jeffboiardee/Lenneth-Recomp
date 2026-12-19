@@ -233,6 +233,9 @@ set(LIFT_GAME_EXCLUDED
     # setOpacity) into one scrambled lift_icall; hand-ported from the disassembly in
     # lift/common_dialog_window_base_update_port.cpp.
     0x4b9c98
+    # Lib_SCRISoundManager_stopSEGame/changeSEGameVolume/Pan: hand-ported in lift/lib_cri_sound_manager_port.cpp (forwarded by name
+    # in lift/hand_port_symbol_forwards.cpp).
+    0x3f79bc 0x3f79e0 0x3f7a34
     # CommonDialogWindowBase::windowUpdateCorner/4Line/Inner: hand-ported in lift/common_dialog_window_base_update_port.cpp
     0x4ba104 0x4ba418 0x4ba978
     # Debugs::saveBinary calls Lib_FileManager::getSavePathStatic/getOSConvertPath and FileUtils::

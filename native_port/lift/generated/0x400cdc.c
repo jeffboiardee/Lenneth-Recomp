@@ -6,7 +6,7 @@
 /* fine_lib_Lib_CRISoundManager_set_reservation_sound_data(int, int, int) */
 
 void __thiscall
-fine_lib_Lib_CRISoundManager_set_reservation_sound_data(Lib_CRISoundManager *self,int param_1,int param_2,int param_3)
+fine_lib_Lib_CRISoundManager_set_reservation_sound_data__0x400cdc(Lib_CRISoundManager *self,int param_1,int param_2,int param_3)
 
 {
   long lVar1;
@@ -29,4 +29,4 @@ fine_lib_Lib_CRISoundManager_set_reservation_sound_data(Lib_CRISoundManager *sel
 }
 
 
-static lift_fn_register lift_reg_fine_lib_Lib_CRISoundManager_set_reservation_sound_data(0x300cdcUL, (void *)static_cast<void (*)(Lib_CRISoundManager *, int, int, int)>(&fine_lib_Lib_CRISoundManager_set_reservation_sound_data));
+static lift_fn_register lift_reg_fine_lib_Lib_CRISoundManager_set_reservation_sound_data(0x300cdcUL, (void *)static_cast<void (*)(Lib_CRISoundManager *, int, int, int)>(&fine_lib_Lib_CRISoundManager_set_reservation_sound_data__0x400cdc));

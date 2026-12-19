@@ -277,8 +277,6 @@ extern "C" void lift_trap_152(void) __asm__("__Z15Camp_MessageOutP14windowdata_t
 extern "C" void lift_trap_152(void) { lift_trap_report("__Z15Camp_MessageOutP14windowdata_taghihi"); }
 extern "C" void lift_trap_153(void) __asm__("__Z22Camp_GetMessageToAsciiiPc");
 extern "C" void lift_trap_153(void) { lift_trap_report("__Z22Camp_GetMessageToAsciiiPc"); }
-extern "C" void lift_trap_154(void) __asm__("_FUN_005ca0dc");
-extern "C" void lift_trap_154(void) { lift_trap_report("_FUN_005ca0dc"); }
 extern "C" void lift_trap_155(void) __asm__("__Z44fine_lib_Lib_CRISoundManager_changeSEGamePanP19Lib_CRISoundManagerii");
 extern "C" void lift_trap_155(void) { lift_trap_report("__Z44fine_lib_Lib_CRISoundManager_changeSEGamePanP19Lib_CRISoundManagerii"); }
 extern "C" void lift_trap_156(void) __asm__("__Z47fine_lib_Lib_CRISoundManager_changeSEGameVolumeiiiii");
@@ -287,3 +285,7 @@ extern "C" void lift_trap_158(void) __asm__("_CSoundDriver_pspSasPlay");
 extern "C" void lift_trap_158(void) { lift_trap_report("_CSoundDriver_pspSasPlay"); }
 extern "C" void lift_trap_159(void) __asm__("_CSoundDriver_pspSasSetDefParam");
 extern "C" void lift_trap_159(void) { lift_trap_report("_CSoundDriver_pspSasSetDefParam"); }
+extern "C" void lift_trap_160(void) __asm__("__Z22PspHsdAt3_updateVolumeP9PspHsdAt3i");
+extern "C" void lift_trap_160(void) { lift_trap_report("__Z22PspHsdAt3_updateVolumeP9PspHsdAt3i"); }
+extern "C" void lift_trap_161(void) __asm__("__Z39fine_lib_Lib_CRISoundManager_stopSEGameP19Lib_CRISoundManageri");
+extern "C" void lift_trap_161(void) { lift_trap_report("__Z39fine_lib_Lib_CRISoundManager_stopSEGameP19Lib_CRISoundManageri"); }

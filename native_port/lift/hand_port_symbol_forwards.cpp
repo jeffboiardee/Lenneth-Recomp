@@ -43,3 +43,14 @@ void fine_lib_Lib_CRISoundManager_set_reservation_sound_data(Lib_CRISoundManager
                                                              int param_3) {
     body<void (*)(Lib_CRISoundManager *, int, int, int)>(0x300cdcUL)(self, param_1, param_2, param_3);
 }
+
+// Hand-ported in lift/lib_cri_sound_manager_port.cpp (C wrappers over Lib_CRISoundManager).
+void Lib_SCRISoundManager_changeSEGameVolume(int param_1, int param_2, int param_3, int param_4, int param_5) {
+    body<void (*)(int, int, int, int, int)>(0x2f79e0UL)(param_1, param_2, param_3, param_4, param_5);
+}
+
+void Lib_SCRISoundManager_changeSEGamePan(int param_1, int param_2) {
+    body<void (*)(int, int)>(0x2f7a34UL)(param_1, param_2);
+}
+
+void Lib_SCRISoundManager_stopSEGame(int param_1) { body<void (*)(int)>(0x2f79bcUL)(param_1); }
