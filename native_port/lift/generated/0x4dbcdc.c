@@ -23,7 +23,7 @@ static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i 
 static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }
 static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }
 static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (u128)0xffffffffULL; for (int i = 0; i < cnt; ++i) { uint64_t e = (uint64_t)((a >> (ew * i)) & m); uint64_t o; if (op == 0) o = e << sh; else if (op == 1) o = e >> sh; else o = ew == 64 ? (uint64_t)((int64_t)e >> sh) : (uint64_t)(uint32_t)((int32_t)(uint32_t)e >> sh); r |= ((u128)o & m) << (ew * i); } return r; }
-static inline u128 lift_vi(int op, u128 a, u128 b, int ew, int n) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (((u128)1 << ew) - 1); for (int i = 0; i < n; ++i) { uint64_t x = (uint64_t)((a >> (ew * i)) & m), y = (uint64_t)((b >> (ew * i)) & m); int64_t sx = ew == 64 ? (int64_t)x : (int64_t)(x << (64 - ew)) >> (64 - ew), sy = ew == 64 ? (int64_t)y : (int64_t)(y << (64 - ew)) >> (64 - ew); uint64_t z; switch (op) { case 0: z = x + y; break; case 1: z = x - y; break; case 2: z = x * y; break; case 3: z = x == y ? ~0ULL : 0; break; case 4: z = x > y ? ~0ULL : 0; break; case 5: z = sx > sy ? ~0ULL : 0; break; case 6: z = x >= y ? ~0ULL : 0; break; default: z = sx >= sy ? ~0ULL : 0; } r |= ((u128)z & m) << (ew * i); } return r; }
+static inline u128 lift_vi(int op, u128 a, u128 b, int ew, int n) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (((u128)1 << ew) - 1); for (int i = 0; i < n; ++i) { uint64_t x = (uint64_t)((a >> (ew * i)) & m), y = (uint64_t)((b >> (ew * i)) & m); int64_t sx = ew == 64 ? (int64_t)x : (int64_t)(x << (64 - ew)) >> (64 - ew), sy = ew == 64 ? (int64_t)y : (int64_t)(y << (64 - ew)) >> (64 - ew); uint64_t z; switch (op) { case 0: z = x + y; break; case 1: z = x - y; break; case 2: z = x * y; break; case 3: z = x == y ? ~0ULL : 0; break; case 4: z = x > y ? ~0ULL : 0; break; case 5: z = sx > sy ? ~0ULL : 0; break; case 6: z = x >= y ? ~0ULL : 0; break; case 7: z = sx >= sy ? ~0ULL : 0; break; default: { int8_t sh = (int8_t)(y & 0xff); if (sh >= 0) z = sh >= 64 ? 0 : x << sh; else if (op == 8) z = -sh >= 64 ? 0 : x >> -sh; else z = (uint64_t)(sx >> (-sh >= 64 ? 63 : -sh)); } } r |= ((u128)z & m) << (ew * i); } return r; }
 static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }
 
 static lift_x01 asm_3dbcdc(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
@@ -1501,7 +1501,7 @@ L_3dd924:;
 L_3dd92c:;
   x[0] = (uint32_t)(0x40ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -1550,7 +1550,7 @@ L_3dd92c:;
 L_3dd9d8:;
   x[0] = (uint32_t)(0x18ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -1919,7 +1919,7 @@ L_3ddea4:;
 L_3ddeb0:;
   x[0] = (uint32_t)(0x40ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -2061,7 +2061,7 @@ L_3ddf5c:;
 L_3de0a8:;
   x[0] = (uint32_t)(0x18ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -2150,7 +2150,7 @@ L_3de1b0:;
 L_3de1bc:;
   x[0] = (uint32_t)(0x24ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -2321,7 +2321,7 @@ L_3de300:;
 L_3de410:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -2372,7 +2372,7 @@ L_3de410:;
 L_3de4c4:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -2411,7 +2411,7 @@ L_3de4c4:;
 L_3de54c:;
   x[0] = (uint32_t)(0x24ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -2452,7 +2452,7 @@ L_3de54c:;
 L_3de5dc:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -2519,7 +2519,7 @@ L_3de690:;
 L_3de6d0:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -2565,7 +2565,7 @@ L_3de758:;
 L_3de770:;
   x[0] = (uint32_t)(0x20ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -2594,7 +2594,7 @@ L_3de770:;
 L_3de7d4:;
   x[0] = (uint32_t)(0x28ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (22))), 2); v[3] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[4] = (u128)t; }
@@ -3659,7 +3659,7 @@ L_3df688:;
 L_3df694:;
   x[0] = (uint32_t)(0x18ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -3856,7 +3856,7 @@ L_3df8f4:;
 L_3df918:;
   x[0] = (uint32_t)(0x18ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -3986,7 +3986,7 @@ L_3df994:;
 L_3dfae0:;
   x[0] = (uint32_t)(0x28ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (22))), 2); v[3] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[4] = (u128)t; }
@@ -4084,7 +4084,7 @@ L_3dfc08:;
 L_3dfc14:;
   x[0] = (uint32_t)(0x24ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -4125,7 +4125,7 @@ L_3dfc14:;
 L_3dfca4:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -4464,7 +4464,7 @@ L_3e0024:;
 L_3e0134:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -4503,7 +4503,7 @@ L_3e0134:;
 L_3e01bc:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -4554,7 +4554,7 @@ L_3e01bc:;
 L_3e0270:;
   x[0] = (uint32_t)(0x20ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -4599,7 +4599,7 @@ L_3e02d4:;
 L_3e0314:;
   x[0] = (uint32_t)(0x40ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -4648,7 +4648,7 @@ L_3e0314:;
 L_3e03c0:;
   x[0] = (uint32_t)(0x40ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -4704,7 +4704,7 @@ L_3e046c:;
 L_3e0484:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -4743,7 +4743,7 @@ L_3e0484:;
 L_3e050c:;
   x[0] = (uint32_t)(0x24ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -5854,7 +5854,7 @@ L_3e1460:;
 L_3e146c:;
   x[0] = (uint32_t)(0x18ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -6174,7 +6174,7 @@ L_3e1748:;
 L_3e18b4:;
   x[0] = (uint32_t)(0x18ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -6215,7 +6215,7 @@ L_3e1934:;
 L_3e1940:;
   x[0] = (uint32_t)(0x28ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (22))), 2); v[3] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[4] = (u128)t; }
@@ -6323,7 +6323,7 @@ L_3e1a90:;
 L_3e1a9c:;
   x[0] = (uint32_t)(0x24ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -6370,7 +6370,7 @@ L_3e1a9c:;
 L_3e1b44:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -6574,7 +6574,7 @@ L_3e1de4:;
 L_3e1e04:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -6790,7 +6790,7 @@ L_3e1fdc:;
 L_3e2104:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
@@ -6849,7 +6849,7 @@ L_3e2104:;
 L_3e21d8:;
   x[0] = (uint32_t)(0x20ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -6898,7 +6898,7 @@ L_3e224c:;
 L_3e228c:;
   x[0] = (uint32_t)(0x40ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -6955,7 +6955,7 @@ L_3e228c:;
 L_3e2358:;
   x[0] = (uint32_t)(0x40ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -7012,7 +7012,7 @@ L_3e2358:;
 L_3e2424:;
   x[0] = (uint32_t)(0x30ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (20))), 2); v[2] = (u128)t; }
@@ -7064,7 +7064,7 @@ L_3e24c4:;
 L_3e24dc:;
   x[0] = (uint32_t)(0x24ULL);
   lift_x8_pass = x[8];
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN8xpLibgpu11GetGuMemoryEj (float result)
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3ebc30UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8xpLibgpu11GetGuMemoryEj
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (12))), 2); v[0] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (14))), 2); v[1] = (u128)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (16))), 2); v[2] = (u128)t; }
