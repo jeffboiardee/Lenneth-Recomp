@@ -30,6 +30,7 @@
 namespace {
 
 constexpr unsigned long kGetMultiTouchPosition = 0x2e80e8UL;
+constexpr unsigned long kMenuSoundPlay = 0x327878UL;
 
 template <typename T>
 T rd(const void *base, unsigned long off) {
@@ -67,6 +68,7 @@ struct Nav {
     int came_dir = 0;                 // the direction (1-4) that left came_from, 0 after Tab or the first focus
     Phase phase = Phase::Idle;
     int delay = 0;    // cursor updates left in Gap before the press
+    bool chime = false;  // play the select sound when the press starts (a focus move, not a re-press after confirm)
     int pending = 0;  // queued action: 1 up, 2 down, 3 left, 4 right, 5 confirm, 6 next, 7 previous
 } g_nav;
 
@@ -211,6 +213,7 @@ void move_focus(const Button *to, int dir = 0) {
     g_nav.focus = to->ssae;
     g_nav.phase = Phase::Gap;  // no touch for a moment: the old button plays its release without acting on it
     g_nav.delay = kFocusDelay;
+    g_nav.chime = true;
 }
 
 // Holds the focused button's press animation part-way (see kHoldShare). StInfoSSAE: +0x94 frame count, +0x98 current
@@ -316,6 +319,12 @@ void pad_nav_apply_cursor() {
             g_nav.phase = Phase::Press;
             break;
         case Phase::Press:
+            if (g_nav.chime) {
+                // CMenuManager::SoundPlay(2) (ELF 0x327878): winData/SE001, the click the menus play when a tab or
+                // toggle is first touched (1 = SE004 back, 0 = SE003 confirm).
+                lift_fcall(kMenuSoundPlay, 2);
+                g_nav.chime = false;
+            }
             write_slot0(cursor, *focus, true, true, false);
             g_nav.phase = Phase::Hold;
             break;

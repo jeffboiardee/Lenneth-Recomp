@@ -238,6 +238,8 @@ std::int64_t get_playing_bgm_time(void *self, int slot) {
 // ---- menu SE / voices -------------------------------------------------------------------------------------
 
 int play_se(void *self, void *data, int size, int param, float volume) {
+    static const bool trace = std::getenv("VALKYRIE_AUDIO_TRACE") != nullptr;  // logs each menu SE
+    if (trace) std::fprintf(stderr, "[audio] playSE %d bytes, param %d, volume %.0f\n", size, param, volume);
     int slot = -1;
     for (int i = 0; i < 16; ++i) {
         const int s = status_at(self, 0x20 + i * 8);
