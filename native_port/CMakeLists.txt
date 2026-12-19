@@ -301,6 +301,10 @@ set(LIFT_GAME_EXCLUDED
     0x43f6f4
     # CMenuOption::InitTitle: compiled inside lift/option_menu_layout_port.cpp (Extras and Licenses removed).
     0x42c64c
+    # CVPSystemData::Load: compiled inside lift/collection_unlock_port.cpp (collection unlocked after loading).
+    0x424e28
+    # CMenuLibrary::CMenuLibrary: compiled inside lift/collection_unlock_port.cpp (Complete Collection hidden).
+    0x430a5c
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c
