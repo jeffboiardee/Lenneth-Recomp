@@ -80,4 +80,4 @@ void lift_c_png_handle_sBIT(long param_1,long param_2,uint param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_sBIT_86933c(0x86933cUL, (void *)static_cast<void (*)(long, long, uint)>(&lift_c_png_handle_sBIT));

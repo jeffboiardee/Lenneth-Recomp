@@ -41,4 +41,4 @@ void __thiscall cocos2d_GLProgramStateCache_dtor(GLProgramStateCache *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_GLProgramStateCache_dtor_779014(0x779014UL, (void *)static_cast<void (*)(GLProgramStateCache *)>(&cocos2d_GLProgramStateCache_dtor));

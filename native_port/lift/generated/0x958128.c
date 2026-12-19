@@ -79,4 +79,4 @@ LAB_00958174:
   } while( true );
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_format_number_858128(0x858128UL, (void *)static_cast<void (*)(char *, long, int, ulong)>(&lift_c_png_format_number));

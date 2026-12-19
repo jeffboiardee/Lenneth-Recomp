@@ -108,4 +108,4 @@ LAB_0096d928:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_pCAL_86d728(0x86d728UL, (void *)static_cast<void (*)(long, long, char *, undefined4, undefined4, uint, uint, char *, long *)>(&lift_c_png_set_pCAL));

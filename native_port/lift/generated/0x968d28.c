@@ -46,4 +46,4 @@ LAB_00968d94:
   } while( true );
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_crc_finish_868d28(0x868d28UL, (void *)static_cast<unsigned long (*)(long, uint)>(&lift_c_png_crc_finish));

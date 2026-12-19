@@ -51,4 +51,4 @@ LAB_00954f20:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_colorspace_set_gamma_854ea0(0x854ea0UL, (void *)static_cast<void (*)(long, int *, int)>(&lift_c_png_colorspace_set_gamma));

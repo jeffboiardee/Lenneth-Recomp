@@ -31,4 +31,4 @@ joined_r0x0096c9a8:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_finish_IDAT_86c934(0x86c934UL, (void *)static_cast<void (*)(long)>(&lift_c_png_read_finish_IDAT));

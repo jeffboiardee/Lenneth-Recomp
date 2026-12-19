@@ -19,4 +19,4 @@ void lift_c_png_read_update_info(long param_1,undefined8 param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_update_info_85d4a4(0x85d4a4UL, (void *)static_cast<void (*)(long, undefined8)>(&lift_c_png_read_update_info));

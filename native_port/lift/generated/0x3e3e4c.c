@@ -30,4 +30,4 @@ CSprSSBP * __thiscall CSSBPManager_LoadSSBP(CSSBPManager *self,int param_1)
   return this_00;
 }
 
-
+static lift_fn_register lift_reg_CSSBPManager_LoadSSBP_2e3e4c(0x2e3e4cUL, (void *)static_cast<CSprSSBP * (*)(CSSBPManager *, int)>(&CSSBPManager_LoadSSBP));

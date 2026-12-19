@@ -14,4 +14,4 @@ void lift_c_jpeg_alloc_huff_table(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_alloc_huff_table_881c04(0x881c04UL, (void *)static_cast<void (*)(long)>(&lift_c_jpeg_alloc_huff_table));

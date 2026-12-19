@@ -185,4 +185,4 @@ LAB_0095d650:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_row_85d51c(0x85d51cUL, (void *)static_cast<void (*)(long, long, long)>(&lift_c_png_read_row));

@@ -88,4 +88,4 @@ LAB_00952820:
   png_error(param_1,"Invalid IHDR data");
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_check_IHDR_852694(0x852694UL, (void *)static_cast<void (*)(long, uint, uint, int, uint, int, int, int)>(&lift_c_png_check_IHDR));

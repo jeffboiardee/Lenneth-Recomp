@@ -41,4 +41,4 @@ void lift_c_png_colorspace_sync(long param_1,long param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_colorspace_sync_851ec0(0x851ec0UL, (void *)static_cast<void (*)(long, long)>(&lift_c_png_colorspace_sync));

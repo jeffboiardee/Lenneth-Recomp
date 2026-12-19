@@ -16,4 +16,4 @@ void * lift_c_png_create_info_struct(long param_1)
   return __s;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_create_info_struct_85105c(0x85105cUL, (void *)static_cast<void * (*)(long)>(&lift_c_png_create_info_struct));

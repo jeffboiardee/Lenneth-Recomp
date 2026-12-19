@@ -93,4 +93,4 @@ LAB_009b59c8:
   return ~param_1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_crc32_8b597c(0x8b597cUL, (void *)static_cast<uint (*)(uint, uint *, uint)>(&lift_c_crc32));

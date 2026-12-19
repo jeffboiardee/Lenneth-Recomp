@@ -109,4 +109,4 @@ void cocos2d_VolatileTextureMgr_reloadAllTextures(void)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_VolatileTextureMgr_reloadAllTextures_78a74c(0x78a74cUL, (void *)static_cast<void (*)()>(&cocos2d_VolatileTextureMgr_reloadAllTextures));

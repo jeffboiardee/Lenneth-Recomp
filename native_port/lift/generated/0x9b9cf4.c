@@ -38,4 +38,4 @@ undefined8 lift_c_inflateReset2(long param_1,uint param_2)
   return 0xfffffffe;
 }
 
-
+static lift_fn_register lift_reg_lift_c_inflateReset2_8b9cf4(0x8b9cf4UL, (void *)static_cast<undefined8 (*)(long, uint)>(&lift_c_inflateReset2));

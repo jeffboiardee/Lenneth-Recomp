@@ -28,7 +28,7 @@ void __thiscall TitleScene_update(TitleScene *self)
       plVar6 = (long *)(*(long **)(((unsigned char *)self) + 0x18));
       if ((char)plVar6[1] != '\0') {
         if (plVar6 != (long *)0x0) {
-          lift_icall((void *)(*plVar6 + 8));
+          lift_icall((void *)(*plVar6 + 8), (void *)plVar6);
         }
         *(undefined8 *)(((unsigned char *)self) + 0x18) = 0;
       }

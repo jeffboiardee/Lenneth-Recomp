@@ -131,4 +131,4 @@ LAB_00969e98:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_sPLT_869e34(0x869e34UL, (void *)static_cast<void (*)(long, undefined8, uint)>(&lift_c_png_handle_sPLT));

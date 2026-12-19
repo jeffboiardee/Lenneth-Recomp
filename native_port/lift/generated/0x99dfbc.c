@@ -236,4 +236,4 @@ LAB_0099e070:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_color_deconverter_89dfbc(0x89dfbcUL, (void *)static_cast<void (*)(long *)>(&lift_c_jinit_color_deconverter));

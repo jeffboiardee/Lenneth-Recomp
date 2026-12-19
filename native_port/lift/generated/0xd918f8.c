@@ -12,4 +12,4 @@ void lift_dynamic_cast(void)
   halt_baddata();
 }
 
-
+static lift_fn_register lift_reg_lift_dynamic_cast_c918f8(0xc918f8UL, (void *)static_cast<void (*)()>(&lift_dynamic_cast));

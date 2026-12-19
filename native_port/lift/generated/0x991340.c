@@ -71,4 +71,4 @@ void lift_c_jinit_memory_mgr(long *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_memory_mgr_891340(0x891340UL, (void *)static_cast<void (*)(long *)>(&lift_c_jinit_memory_mgr));

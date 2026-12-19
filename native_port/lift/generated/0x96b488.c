@@ -161,4 +161,4 @@ LAB_0096b580:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_iTXt_86b488(0x86b488UL, (void *)static_cast<void (*)(long, undefined8, uint)>(&lift_c_png_handle_iTXt));

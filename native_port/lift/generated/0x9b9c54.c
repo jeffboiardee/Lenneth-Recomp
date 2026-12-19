@@ -38,4 +38,4 @@ undefined8 lift_c_inflateResetKeep(long param_1)
   return 0;
 }
 
-
+static lift_fn_register lift_reg_lift_c_inflateResetKeep_8b9c54(0x8b9c54UL, (void *)static_cast<undefined8 (*)(long)>(&lift_c_inflateResetKeep));

@@ -202,7 +202,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
                     /* try { // try from 004b9218 to 004b9227 has its CatchHandler @ 004b94b8 */
     plVar4 = (long *)cocos2d_Sprite_createWithTexture(pTVar3,((lift_string *)frame_80),false);
     *puVar6 = (undefined8)(plVar4);
-    pTVar3 = (Texture2D *)lift_icall((void *)(*plVar4 + 0x538));
+    pTVar3 = (Texture2D *)lift_icall((void *)(*plVar4 + 0x538), (void *)plVar4);
     cocos2d_Texture2D_setTexParameters(pTVar3,(_TexParams *)&local_90);
     lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),*puVar6,1);
     *(undefined1 *)(puVar6 + 3) = 0;

@@ -30,4 +30,4 @@ void lift_c_png_set_hIST(long param_1,long param_2,void *param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_hIST_86d53c(0x86d53cUL, (void *)static_cast<void (*)(long, long, void *)>(&lift_c_png_set_hIST));

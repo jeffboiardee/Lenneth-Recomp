@@ -11,4 +11,4 @@ void lift_c_png_create_read_struct(void)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_create_read_struct_85cf8c(0x85cf8cUL, (void *)static_cast<void (*)()>(&lift_c_png_create_read_struct));

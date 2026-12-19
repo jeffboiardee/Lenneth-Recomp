@@ -53,4 +53,4 @@ void lift_c_png_destroy_read_struct(long *param_1,undefined8 param_2,undefined8 
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_destroy_read_struct_85f920(0x85f920UL, (void *)static_cast<void (*)(long *, undefined8, undefined8)>(&lift_c_png_destroy_read_struct));

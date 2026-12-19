@@ -15,4 +15,4 @@ void __thiscall cocos2d_Ref_retain(Ref *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Ref_retain_74f464(0x74f464UL, (void *)static_cast<void (*)(Ref *)>(&cocos2d_Ref_retain));

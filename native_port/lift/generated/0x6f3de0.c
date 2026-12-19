@@ -28,4 +28,4 @@ GLView * cocos2d_GLViewImpl_create(void *param_1)
   return self;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_GLViewImpl_create_5f3de0(0x5f3de0UL, (void *)static_cast<GLView * (*)(void *)>(&cocos2d_GLViewImpl_create));

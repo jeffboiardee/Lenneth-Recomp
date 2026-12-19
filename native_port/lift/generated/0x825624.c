@@ -104,4 +104,4 @@ void __thiscall cocos2d_FileUtils_dtor(FileUtils *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_FileUtils_dtor_725624(0x725624UL, (void *)static_cast<void (*)(FileUtils *)>(&cocos2d_FileUtils_dtor));

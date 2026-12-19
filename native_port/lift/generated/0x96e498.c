@@ -64,4 +64,4 @@ LAB_0096e53c:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_tRNS_86e498(0x86e498UL, (void *)static_cast<void (*)(long, long, void *, int, undefined8 *)>(&lift_c_png_set_tRNS));

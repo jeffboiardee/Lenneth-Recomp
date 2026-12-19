@@ -33,7 +33,7 @@ ss_SsEffectRenderEmitter_genarate(SsEffectRenderEmitter *self,SsEffectRenderer *
             if (plVar2 == (long *)0x0) {
               return 0;
             }
-            lift_icall((void *)(*plVar2 + 0x10));
+            lift_icall((void *)(*plVar2 + 0x10), (void *)plVar2);
             lift_icall((void *)(*plVar2 + 0x20), *(undefined4 *)(((unsigned char *)param_1) + 0x137a84),plVar2);
             uVar3 = lift_icall((void *)(*plVar2 + 0x18), plVar2,param_1);
             if ((uVar3 & 1) == 0) {

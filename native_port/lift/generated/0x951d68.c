@@ -44,4 +44,4 @@ void lift_c_png_zstream_error(long param_1,undefined4 param_2)
   }
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_zstream_error_851d68(0x851d68UL, (void *)static_cast<void (*)(long, undefined4)>(&lift_c_png_zstream_error));

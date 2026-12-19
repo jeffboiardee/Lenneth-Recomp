@@ -55,7 +55,7 @@ void FUN_00985298(long *param_1)
       *(int *)(lVar8 + 0x2c) = iVar7;
       *(undefined4 *)(lVar8 + 0x28) = 0x1b;
       *(undefined4 *)(*param_1 + 0x30) = 4;
-      lift_icall((void *)(*param_1));
+      lift_icall((void *)(*param_1), (void *)param_1);
     }
     uVar6 = (decltype(uVar6))jdiv_round_up((int)param_1[6],
                           (long)((int)param_1[0x34] * *(int *)((long)param_1 + 0x22c)));

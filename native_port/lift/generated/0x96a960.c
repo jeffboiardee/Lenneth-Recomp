@@ -143,4 +143,4 @@ LAB_0096aa98:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_pCAL_86a960(0x86a960UL, (void *)static_cast<void (*)(long, long, uint)>(&lift_c_png_handle_pCAL));

@@ -59,6 +59,13 @@ unsigned long device_is_network_connect(const char *) { return 0; }
 void google_play_games_init() {}
 void google_play_games_sign_in() {}
 
+// The rest of fine_lib::GooglePlayGamesManager (ELF 0x2f01b0..0x2f0730) wraps static AppActivity methods (JNI) for
+// Google Play Games: sign-in state, achievements and Saved Games (cloud saves). The desktop build has no Play Games
+// service, so the player is never signed in: isSignInConnect reports 0, the UI calls show nothing, and the
+// achievement list / cloud save requests return without a result (as when the service is unavailable on a device).
+unsigned long google_play_games_is_sign_in_connect() { return 0; }
+void google_play_games_noop() {}
+
 // fine_lib::Lib_DeviceSystem::isBatteyCharge (ELF 0x2f13b8) and getBatteryPow (ELF 0x2f1324): AppActivity battery
 // queries (JNI). The host reports a full battery that is not charging, so the frame's battery gauge reads 100%.
 unsigned long device_is_battery_charge() { return 0; }
@@ -73,5 +80,13 @@ static lift_fn_register lift_reg_device_lvl_check(0x2f1450UL, reinterpret_cast<v
 static lift_fn_register lift_reg_device_is_network_connect(0x2f1154UL, reinterpret_cast<void *>(&device_is_network_connect));
 static lift_fn_register lift_reg_google_play_games_init(0x2f00a0UL, reinterpret_cast<void *>(&google_play_games_init));
 static lift_fn_register lift_reg_google_play_games_sign_in(0x2f0130UL, reinterpret_cast<void *>(&google_play_games_sign_in));
+static lift_fn_register lift_reg_google_play_games_sign_out(0x2f01b0UL, reinterpret_cast<void *>(&google_play_games_noop));
+static lift_fn_register lift_reg_google_play_games_is_sign_in_connect(0x2f0230UL, reinterpret_cast<void *>(&google_play_games_is_sign_in_connect));
+static lift_fn_register lift_reg_google_play_games_show_achievement(0x2f02c4UL, reinterpret_cast<void *>(&google_play_games_noop));
+static lift_fn_register lift_reg_google_play_games_show_achievement_unlock(0x2f035cUL, reinterpret_cast<void *>(&google_play_games_noop));
+static lift_fn_register lift_reg_google_play_games_get_achievement_list(0x2f0408UL, reinterpret_cast<void *>(&google_play_games_noop));
+static lift_fn_register lift_reg_saved_games_ui_show(0x2f05c0UL, reinterpret_cast<void *>(&google_play_games_noop));
+static lift_fn_register lift_reg_saved_games_write_call_back(0x2f0640UL, reinterpret_cast<void *>(&google_play_games_noop));
+static lift_fn_register lift_reg_saved_games_read_call_back(0x2f0730UL, reinterpret_cast<void *>(&google_play_games_noop));
 static lift_fn_register lift_reg_device_is_battery_charge(0x2f13b8UL, reinterpret_cast<void *>(&device_is_battery_charge));
 static lift_fn_register lift_reg_device_get_battery_pow(0x2f1324UL, reinterpret_cast<void *>(&device_get_battery_pow));

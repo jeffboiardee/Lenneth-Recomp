@@ -29,7 +29,7 @@ LAB_0040f5d8:
         return 0;
       }
       pSVar3 = (SsEffectNode *)(*(SsEffectNode **)(((unsigned char *)pSVar3) + 0x20));
-      lift_icall((void *)(*plVar1 + 0x10));
+      lift_icall((void *)(*plVar1 + 0x10), (void *)plVar1);
       lift_icall((void *)(*plVar1 + 0x20), *(undefined4 *)(((unsigned char *)param_1) + 0x137a84),plVar1);
       lift_icall((void *)(*plVar1 + 0x18), plVar1,param_1);
       if (pSVar3 == (SsEffectNode *)0x0) goto LAB_0040f5d8;

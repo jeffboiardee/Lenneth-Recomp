@@ -155,4 +155,4 @@ LAB_0096e2c4:
   return uVar6;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_text_2_86e070(0x86e070UL, (void *)static_cast<undefined8 (*)(long, long, int *, int)>(&lift_c_png_set_text_2));

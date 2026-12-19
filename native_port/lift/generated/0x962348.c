@@ -18,4 +18,4 @@ void lift_c_png_set_expand_gray_1_2_4_to_8(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_expand_gray_1_2_4_to_8_862348(0x862348UL, (void *)static_cast<void (*)(long)>(&lift_c_png_set_expand_gray_1_2_4_to_8));

@@ -15,4 +15,4 @@ void lift_c_jpeg_open_backing_store(long *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_open_backing_store_891504(0x891504UL, (void *)static_cast<void (*)(long *)>(&lift_c_jpeg_open_backing_store));

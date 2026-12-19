@@ -22,4 +22,4 @@ undefined8 __thiscall CampDataBaseManager_getCommonData(CampDataBaseManager *sel
   return *(undefined8 *)(((unsigned char *)this_00) + 0x20);
 }
 
-
+static lift_fn_register lift_reg_CampDataBaseManager_getCommonData_362068(0x362068UL, (void *)static_cast<undefined8 (*)(CampDataBaseManager *)>(&CampDataBaseManager_getCommonData));

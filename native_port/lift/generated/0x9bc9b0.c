@@ -484,4 +484,4 @@ LAB_009bd1b8:
   } while( true );
 }
 
-
+static lift_fn_register lift_reg_lift_c_FUN_009bc9b0_8bc9b0(0x8bc9b0UL, (void *)static_cast<undefined8 (*)(int, long, uint, long *, uint *, char *)>(&lift_c_FUN_009bc9b0));

@@ -137,7 +137,7 @@ LAB_007ffb28:
       lift_icall((void *)(*plVar4 + 0x18), plVar4,alStack_a0);
     }
     else {
-      local_80 = (long *)lift_icall((void *)(*plVar4 + 0x10));
+      local_80 = (long *)lift_icall((void *)(*plVar4 + 0x10), (void *)plVar4);
     }
                     /* try { // try from 007ffc58 to 007ffc6f has its CatchHandler @ 007ffdc4 */
     cocos2d_Node_doEnumerateRecursive(self,self,((ulong *)((char *)frame_e8 + 0x0)),alStack_a0);
@@ -196,7 +196,7 @@ LAB_007ffba8:
     }
     else {
                     /* try { // try from 007ffbb8 to 007ffbbb has its CatchHandler @ 007ffd68 */
-      local_b0 = (long *)lift_icall((void *)(*plVar4 + 0x10));
+      local_b0 = (long *)lift_icall((void *)(*plVar4 + 0x10), (void *)plVar4);
     }
   }
                     /* try { // try from 007ffcbc to 007ffccf has its CatchHandler @ 007ffd78 */

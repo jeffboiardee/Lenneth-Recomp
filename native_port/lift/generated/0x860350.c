@@ -20,4 +20,4 @@ void __thiscall cocos2d_Color4F_Color4F(Color4F *self,Color3B *param_1,float par
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Color4F_Color4F_760350(0x760350UL, (void *)static_cast<void (*)(Color4F *, Color3B *, float)>(&cocos2d_Color4F_Color4F));

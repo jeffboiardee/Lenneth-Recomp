@@ -22,4 +22,4 @@ void lift_c_png_chunk_error(long param_1,undefined1 *param_2)
   png_error(param_1,puVar1);
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_chunk_error_85883c(0x85883cUL, (void *)static_cast<void (*)(long, undefined1 *)>(&lift_c_png_chunk_error));

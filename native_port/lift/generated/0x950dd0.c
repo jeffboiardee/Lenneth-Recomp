@@ -57,4 +57,4 @@ unsigned long lift_c_png_user_version_check(long param_1,long param_2)
   return bVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_user_version_check_850dd0(0x850dd0UL, (void *)static_cast<unsigned long (*)(long, long)>(&lift_c_png_user_version_check));

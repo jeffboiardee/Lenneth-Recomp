@@ -26,4 +26,4 @@ void cocos2d_RenderState_initialize(void)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderState_initialize_77b128(0x77b128UL, (void *)static_cast<void (*)()>(&cocos2d_RenderState_initialize));

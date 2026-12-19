@@ -53,4 +53,4 @@ lift_c_png_icc_check_tag_table
   return 1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_icc_check_tag_table_85251c(0x85251cUL, (void *)static_cast<undefined8 (*)(undefined8, undefined8, undefined8, uint, long)>(&lift_c_png_icc_check_tag_table));

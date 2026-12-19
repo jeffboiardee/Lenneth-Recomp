@@ -102,7 +102,7 @@ void __thiscall cocos2d_Director_createStatsLabel(Director *self)
     }
                     /* try { // try from 0083e5e0 to 0083e5ef has its CatchHandler @ 0083eba0 */
     plVar9 = (long *)cocos2d_FileUtils_getInstance();
-    lift_icall((void *)(*plVar9 + 0x10));
+    lift_icall((void *)(*plVar9 + 0x10), (void *)plVar9);
   }
                     /* try { // try from 0083e5f0 to 0083e5ff has its CatchHandler @ 0083eb9c */
   uVar7 = (decltype(uVar7))cocos2d_Texture2D_getDefaultAlphaPixelFormat();

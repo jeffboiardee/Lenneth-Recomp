@@ -16,4 +16,4 @@ long lift_c_jdiv_round_up(long param_1,long param_2)
   return lVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jdiv_round_up_88fcd0(0x88fcd0UL, (void *)static_cast<long (*)(long, long)>(&lift_c_jdiv_round_up));

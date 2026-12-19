@@ -165,4 +165,4 @@ joined_r0x0095f918:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_end_85f470(0x85f470UL, (void *)static_cast<void (*)(long, long)>(&lift_c_png_read_end));

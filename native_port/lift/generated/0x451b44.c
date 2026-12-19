@@ -33,7 +33,7 @@ switchD_00451b6c_default:
   }
                     /* WARNING: Could not recover jumptable at 0x00451b9c. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  uVar2 = lift_icall((void *)(*plVar1 + 0x30));
+  uVar2 = lift_icall((void *)(*plVar1 + 0x30), (void *)plVar1);
   return uVar2;
 }
 

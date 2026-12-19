@@ -15,4 +15,4 @@ void lift_c_png_set_error_fn(long param_1,undefined8 param_2,undefined8 param_3,
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_error_fn_858a54(0x858a54UL, (void *)static_cast<void (*)(long, undefined8, undefined8, undefined8)>(&lift_c_png_set_error_fn));

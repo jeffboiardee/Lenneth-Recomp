@@ -26,4 +26,4 @@ void lift_c_png_chunk_warning(long param_1,undefined1 *param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_chunk_warning_858684(0x858684UL, (void *)static_cast<void (*)(long, undefined1 *)>(&lift_c_png_chunk_warning));

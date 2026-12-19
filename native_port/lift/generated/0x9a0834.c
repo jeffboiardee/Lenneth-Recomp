@@ -45,7 +45,7 @@ void FUN_009a0834(long *param_1,uint param_2,long *param_3)
     lVar15 = *param_1;
     *(uint *)(lVar15 + 0x2c) = param_2;
     *(undefined4 *)(lVar15 + 0x28) = 0x34;
-    lift_icall((void *)(*param_1));
+    lift_icall((void *)(*param_1), (void *)param_1);
   }
   lVar15 = param_1[(long)(int)param_2 + 0x21];
   if (lVar15 == 0) {

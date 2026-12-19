@@ -17,4 +17,4 @@ void __thiscall cocos2d_Director_setGLDefaultValues(Director *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Director_setGLDefaultValues_73c660(0x73c660UL, (void *)static_cast<void (*)(Director *)>(&cocos2d_Director_setGLDefaultValues));

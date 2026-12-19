@@ -49,4 +49,4 @@ void lift_c_png_set_sCAL_s(long param_1,long param_2,int param_3,char *param_4,c
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_sCAL_s_86d9a4(0x86d9a4UL, (void *)static_cast<void (*)(long, long, int, char *, char *)>(&lift_c_png_set_sCAL_s));

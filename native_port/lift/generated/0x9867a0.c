@@ -98,7 +98,7 @@ void FUN_009867a0(long *param_1,char *param_2,uint param_3,long param_4)
     *(undefined4 *)(lVar5 + 0x28) = 0x5b;
     *(uint *)(lVar5 + 0x2c) = (uint)(byte)param_2[5];
     *(undefined4 *)(*param_1 + 0x30) = uVar7;
-    lift_icall((void *)(*param_1 + 8));
+    lift_icall((void *)(*param_1 + 8), (void *)param_1);
     return;
   }
 LAB_009867cc:

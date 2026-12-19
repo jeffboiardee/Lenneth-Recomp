@@ -22,4 +22,4 @@ void __thiscall cocos2d_RenderState_StateBlock_setDepthFunction(StateBlock *self
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderState_StateBlock_setDepthFunction_77c83c(0x77c83cUL, (void *)static_cast<void (*)(StateBlock *, int)>(&cocos2d_RenderState_StateBlock_setDepthFunction));

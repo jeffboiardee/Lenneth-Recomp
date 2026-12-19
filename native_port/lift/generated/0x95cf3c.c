@@ -19,4 +19,4 @@ long lift_c_png_create_read_struct_2(void)
   return lVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_create_read_struct_2_85cf3c(0x85cf3cUL, (void *)static_cast<long (*)()>(&lift_c_png_create_read_struct_2));

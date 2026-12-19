@@ -15,4 +15,4 @@ void lift_c_png_app_error(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_app_error_858820(0x858820UL, (void *)static_cast<void (*)(long)>(&lift_c_png_app_error));

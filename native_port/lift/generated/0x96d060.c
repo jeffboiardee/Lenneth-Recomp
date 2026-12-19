@@ -15,4 +15,4 @@ void lift_c_png_set_bKGD(long param_1,long param_2,undefined8 *param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_bKGD_86d060(0x86d060UL, (void *)static_cast<void (*)(long, long, undefined8 *)>(&lift_c_png_set_bKGD));

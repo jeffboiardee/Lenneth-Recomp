@@ -126,4 +126,4 @@ CommonDialog_createRetryYesNoButton(CommonDialog *self,char *param_1,char *param
   return;
 }
 
-
+static lift_fn_register lift_reg_CommonDialog_createRetryYesNoButton_3bf464(0x3bf464UL, (void *)static_cast<void (*)(CommonDialog *, char *, char *, int, int)>(&CommonDialog_createRetryYesNoButton));

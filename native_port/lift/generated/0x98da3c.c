@@ -209,7 +209,7 @@ LAB_0098dd28:
       }
       else {
         *(undefined4 *)(lVar20 + 0x28) = 0x61;
-        lift_icall((void *)(*param_1 + 8));
+        lift_icall((void *)(*param_1 + 8), (void *)param_1);
       }
       lVar9 = lift_icall((void *)(param_1[1] + 0x10), param_1,1,iVar5,(long)param_1[0x12]);
       iVar22 = (int)param_1[0x12];
@@ -340,4 +340,4 @@ LAB_0098dd0c:
   goto LAB_0098dcd4;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_1pass_quantizer_88da3c(0x88da3cUL, (void *)static_cast<void (*)(long *)>(&lift_c_jinit_1pass_quantizer));

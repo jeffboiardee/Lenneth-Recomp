@@ -22,4 +22,4 @@ long lift_c_png_malloc(long param_1)
   return lVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_malloc_859d8c(0x859d8cUL, (void *)static_cast<long (*)(long)>(&lift_c_png_malloc));

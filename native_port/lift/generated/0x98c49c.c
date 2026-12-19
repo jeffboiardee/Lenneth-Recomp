@@ -120,4 +120,4 @@ LAB_0098c544:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_upsampler_88c49c(0x88c49cUL, (void *)static_cast<void (*)(long *)>(&lift_c_jinit_upsampler));

@@ -15,4 +15,4 @@ void lift_c_png_crc_read(long param_1,undefined8 param_2,undefined4 param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_crc_read_868a64(0x868a64UL, (void *)static_cast<void (*)(long, undefined8, undefined4)>(&lift_c_png_crc_read));

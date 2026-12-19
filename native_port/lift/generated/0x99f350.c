@@ -34,4 +34,4 @@ void lift_c_jinit_inverse_dct(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_inverse_dct_89f350(0x89f350UL, (void *)static_cast<void (*)(long)>(&lift_c_jinit_inverse_dct));

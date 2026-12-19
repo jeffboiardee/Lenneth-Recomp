@@ -217,4 +217,4 @@ joined_r0x009511e8:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_free_data_85116c(0x85116cUL, (void *)static_cast<void (*)(long, long, uint, uint)>(&lift_c_png_free_data));

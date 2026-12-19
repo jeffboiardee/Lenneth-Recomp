@@ -28,7 +28,7 @@ undefined8 lift_c_jpeg_start_decompress(long *param_1)
       lVar5 = *param_1;
       *(int *)(lVar5 + 0x2c) = iVar1;
       *(undefined4 *)(lVar5 + 0x28) = 0x15;
-      lift_icall((void *)(*param_1));
+      lift_icall((void *)(*param_1), (void *)param_1);
     }
     uVar3 = (decltype(uVar3))FUN_009848d0((long)(param_1));
     return uVar3;
@@ -62,4 +62,4 @@ LAB_00984acc:
   } while( true );
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_start_decompress_8849e8(0x8849e8UL, (void *)static_cast<undefined8 (*)(long *)>(&lift_c_jpeg_start_decompress));

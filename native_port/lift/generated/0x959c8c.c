@@ -37,4 +37,4 @@ void * lift_c_png_realloc_array(undefined8 param_1,void *param_2,int param_3,int
   return (void *)0x0;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_realloc_array_859c8c(0x859c8cUL, (void *)static_cast<void * (*)(undefined8, void *, int, int, ulong)>(&lift_c_png_realloc_array));

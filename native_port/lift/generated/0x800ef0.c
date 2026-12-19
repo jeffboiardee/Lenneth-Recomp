@@ -19,4 +19,4 @@ void __thiscall cocos2d_Node_visit(Node *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Node_visit_700ef0(0x700ef0UL, (void *)static_cast<void (*)(Node *)>(&cocos2d_Node_visit));

@@ -14,4 +14,4 @@ void __thiscall cocos2d_Node_setRotationX(Node *self,float param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Node_setRotationX_2e12c8(0x2e12c8UL, (void *)static_cast<void (*)(Node *, float)>(&cocos2d_Node_setRotationX));

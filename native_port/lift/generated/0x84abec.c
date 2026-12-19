@@ -34,4 +34,4 @@ EventListener * cocos2d_EventListenerCustom_create(void *param_1,function *param
   return self;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_EventListenerCustom_create_74abec(0x74abecUL, (void *)static_cast<EventListener * (*)(void *, function *)>(&cocos2d_EventListenerCustom_create));

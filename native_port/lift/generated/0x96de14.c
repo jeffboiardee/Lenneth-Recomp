@@ -15,4 +15,4 @@ void lift_c_png_set_sBIT(long param_1,long param_2,undefined4 *param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_sBIT_86de14(0x86de14UL, (void *)static_cast<void (*)(long, long, undefined4 *)>(&lift_c_png_set_sBIT));

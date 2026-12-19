@@ -283,7 +283,7 @@ void Title_FieldLoad(int param_1)
     *(undefined8 *)(lVar16 + 0x526) = 0;
   }
 LAB_006ecb1c:
-  CSoundDriver_SetVolumeBalance((uchar)*(undefined8 *)puVar3,*(uchar *)(*(long *)puVar5 + 0x5ed));
+  CSoundDriver_SetVolumeBalance(*(void **)puVar3,*(uchar *)(*(long *)puVar5 + 0x5ed),0x7f);
   self = (Title *)xpLibgpu_ResetGraph(1);
   Title_TitleAllFree(self);
   puVar7 = (decltype(puVar7))lift_load(&PTR_pPrimHead_00bc2d78, 0, 8);

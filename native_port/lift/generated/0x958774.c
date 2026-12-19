@@ -15,4 +15,4 @@ void lift_c_png_longjmp(long param_1)
   abort();
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_longjmp_858774(0x858774UL, (void *)static_cast<void (*)(long)>(&lift_c_png_longjmp));

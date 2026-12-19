@@ -38,4 +38,4 @@ LAB_00950da4:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_calculate_crc_850d28(0x850d28UL, (void *)static_cast<void (*)(long, long, ulong)>(&lift_c_png_calculate_crc));

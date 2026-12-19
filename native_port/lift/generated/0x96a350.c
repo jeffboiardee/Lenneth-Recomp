@@ -99,4 +99,4 @@ LAB_0096a418:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_bKGD_86a350(0x86a350UL, (void *)static_cast<void (*)(long, long, int)>(&lift_c_png_handle_bKGD));

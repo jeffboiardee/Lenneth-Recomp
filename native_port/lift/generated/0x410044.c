@@ -20,7 +20,7 @@ void __thiscall ss_SsEffectRenderer_dtor(SsEffectRenderer *self)
   ss_SsEffectRenderer_clearUpdateList(self);
   plVar2 = (long *)(*(long **)(((unsigned char *)self) + 0x137a70));
   if (plVar2 != (long *)0x0) {
-    lift_icall((void *)(*plVar2 + 8));
+    lift_icall((void *)(*plVar2 + 8), (void *)plVar2);
   }
   *(undefined8 *)(((unsigned char *)self) + 0x137a70) = 0;
   if (*(long *)(((unsigned char *)self) + 0x137ad0) != 0) {

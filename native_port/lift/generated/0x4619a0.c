@@ -22,4 +22,4 @@ undefined1 __thiscall CampDataBaseManager_getPriodMax(CampDataBaseManager *self)
   return *(undefined1 *)(*(long *)(((unsigned char *)this_00) + 0x20) + 0x11);
 }
 
-
+static lift_fn_register lift_reg_CampDataBaseManager_getPriodMax_3619a0(0x3619a0UL, (void *)static_cast<undefined1 (*)(CampDataBaseManager *)>(&CampDataBaseManager_getPriodMax));

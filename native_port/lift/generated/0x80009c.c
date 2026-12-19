@@ -179,7 +179,7 @@ LAB_0080024c:
           }
           else {
                     /* try { // try from 00800318 to 0080031b has its CatchHandler @ 00800428 */
-            local_80 = (long *)lift_icall((void *)(*plVar6 + 0x10));
+            local_80 = (long *)lift_icall((void *)(*plVar6 + 0x10), (void *)plVar6);
           }
                     /* try { // try from 00800364 to 00800373 has its CatchHandler @ 00800438 */
           uVar8 = (decltype(uVar8))cocos2d_Node_doEnumerate((Node *)uVar8,((lift_string *)frame_118),alStack_a0);

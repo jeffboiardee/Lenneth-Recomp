@@ -13,4 +13,4 @@ undefined8 lift_c_png_get_io_ptr(long param_1)
   return *(undefined8 *)(param_1 + 0x140);
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_get_io_ptr_851660(0x851660UL, (void *)static_cast<undefined8 (*)(long)>(&lift_c_png_get_io_ptr));

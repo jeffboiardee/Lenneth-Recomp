@@ -149,4 +149,4 @@ LAB_0096b938:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_unknown_86b7c0(0x86b7c0UL, (void *)static_cast<void (*)(long, undefined8, uint, int)>(&lift_c_png_handle_unknown));

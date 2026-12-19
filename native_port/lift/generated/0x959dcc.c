@@ -16,4 +16,4 @@ void * lift_c_png_calloc(undefined8 param_1,size_t param_2)
   return __s;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_calloc_859dcc(0x859dccUL, (void *)static_cast<void * (*)(undefined8, size_t)>(&lift_c_png_calloc));

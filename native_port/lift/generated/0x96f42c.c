@@ -174,4 +174,4 @@ void lift_c_png_do_swap(int *param_1,undefined1 *param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_swap_86f42c(0x86f42cUL, (void *)static_cast<void (*)(int *, undefined1 *)>(&lift_c_png_do_swap));

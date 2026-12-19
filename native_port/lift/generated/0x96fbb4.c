@@ -79,4 +79,4 @@ void lift_c_png_do_bgr(int *param_1,undefined1 *param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_bgr_86fbb4(0x86fbb4UL, (void *)static_cast<void (*)(int *, undefined1 *)>(&lift_c_png_do_bgr));

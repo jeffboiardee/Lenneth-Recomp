@@ -86,4 +86,4 @@ LAB_0096a1b0:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_tRNS_86a13c(0x86a13cUL, (void *)static_cast<void (*)(long, long, uint)>(&lift_c_png_handle_tRNS));

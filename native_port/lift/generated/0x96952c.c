@@ -152,4 +152,4 @@ LAB_00969584:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_cHRM_86952c(0x86952cUL, (void *)static_cast<void (*)(long, undefined8, int)>(&lift_c_png_handle_cHRM));

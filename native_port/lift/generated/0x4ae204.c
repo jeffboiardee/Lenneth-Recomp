@@ -31,7 +31,7 @@ WindowManager_PARTS_DATA_initBG(PARTS_DATA *self,char *param_1,int param_2,Node 
                     /* try { // try from 004ae28c to 004ae29b has its CatchHandler @ 004ae310 */
   plVar3 = (long *)cocos2d_Sprite_createWithTexture(pTVar2,((lift_string *)frame_60),false);
   *(long **)self = plVar3;
-  pTVar2 = (Texture2D *)lift_icall((void *)(*plVar3 + 0x538));
+  pTVar2 = (Texture2D *)lift_icall((void *)(*plVar3 + 0x538), (void *)plVar3);  // Sprite::getTexture() on the new sprite
   cocos2d_Texture2D_setTexParameters(pTVar2,(_TexParams *)&DAT_009e656c);
   lift_icall((void *)(*(long *)((unsigned char *)param_3) + 0x200), param_3,*(undefined8 *)self,param_2);
   lift_icall((void *)(**(long **)((unsigned char *)self) + 0x160), *(long **)self,0);

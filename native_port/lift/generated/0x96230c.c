@@ -18,4 +18,4 @@ void lift_c_png_set_palette_to_rgb(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_palette_to_rgb_86230c(0x86230cUL, (void *)static_cast<void (*)(long)>(&lift_c_png_set_palette_to_rgb));

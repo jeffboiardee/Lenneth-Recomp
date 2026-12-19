@@ -41,4 +41,4 @@ void lift_c_png_do_packswap(long param_1,byte *param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_packswap_86f668(0x86f668UL, (void *)static_cast<void (*)(long, byte *)>(&lift_c_png_do_packswap));

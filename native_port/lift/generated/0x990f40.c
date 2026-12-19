@@ -26,7 +26,7 @@ long FUN_00990f40(long *param_1,ulong param_2,undefined4 param_3,undefined4 para
     lVar5 = *param_1;
     *(uint *)(lVar5 + 0x2c) = uVar3;
     *(undefined4 *)(lVar5 + 0x28) = 0xf;
-    lift_icall((void *)(*param_1));
+    lift_icall((void *)(*param_1), (void *)param_1);
     lVar5 = param_1[1];
     if (1 < uVar3) {
       lVar6 = *param_1;

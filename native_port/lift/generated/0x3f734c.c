@@ -99,4 +99,4 @@ fine_lib_Lib_CRIMovieManager_init(Lib_CRIMovieManager *self,void *param_1,int pa
   return;
 }
 
-
+static lift_fn_register lift_reg_fine_lib_Lib_CRIMovieManager_init_2f734c(0x2f734cUL, (void *)static_cast<void (*)(Lib_CRIMovieManager *, void *, int, float, float, float, float, Node *, int)>(&fine_lib_Lib_CRIMovieManager_init));

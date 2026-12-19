@@ -44,4 +44,4 @@ Ref * cocos2d_RenderState_StateBlock_create(void)
   return self;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderState_StateBlock_create_77afe0(0x77afe0UL, (void *)static_cast<Ref * (*)()>(&cocos2d_RenderState_StateBlock_create));

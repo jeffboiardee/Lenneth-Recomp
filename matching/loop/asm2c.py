@@ -205,6 +205,14 @@ def translate(vaddr, size, lines, byname, callees=None):
         if a in targets:
             flush(); out.append('L_%x:;' % a)
         p = split_args(args)
+        op = {'ldarb': 'ldrb', 'ldarh': 'ldrh', 'ldar': 'ldr', 'ldapr': 'ldr', 'stlrb': 'strb', 'stlrh': 'strh', 'stlr': 'str'}.get(op, op)
+        if op in ('mov', 'ins') and len(p) == 2 and re.match(r'v\d+\.s\[\d\]$', p[0]):
+            n, lane = map(int, re.match(r'v(\d+)\.s\[(\d)\]$', p[0]).groups())
+            mm = re.match(r'v(\d+)\.s\[(\d)\]$', p[1])
+            src = '(uint32_t)(v[%s] >> (32 * %s))' % mm.groups() if mm else '(uint32_t)%s' % rd(p[1])
+            out.append('  v[%d] = (v[%d] & ~((u128)0xffffffffULL << %d)) | ((u128)%s << %d);' % (n, n, 32 * lane, src, 32 * lane)); continue
+        if op in ('mov', 'umov') and len(p) == 2 and re.match(r'[wx]\d+$', p[0]) and re.match(r'v\d+\.s\[\d\]$', p[1]):
+            wr(p[0], '(uint32_t)(v[%s] >> (32 * %s))' % re.match(r'v(\d+)\.s\[(\d)\]$', p[1]).groups()); continue
         if op == 'adrp':
             k, n, _ = reg(p[0]); track[n] = int(re.search(r'0x([0-9a-f]+)', p[1]).group(1), 16); continue
         if op in ('add', 'sub') and len(p) >= 3 and p[2].startswith('#'):
@@ -344,7 +352,7 @@ def translate(vaddr, size, lines, byname, callees=None):
         if op in ('fmul', 'fdiv', 'fadd', 'fsub') and len(p) == 3 and '.' not in p[0]:
             c = {'fmul': '*', 'fdiv': '/', 'fadd': '+', 'fsub': '-'}[op]
             fset(p[0], '(%s %s %s)' % (fval(p[1]), c, fval(p[2]))); continue
-        if op in ('fcvtzs', 'fcvtzu', 'fcvtpu', 'fcvtps', 'fcvtmu', 'fcvtms') and len(p) == 2:
+        if op in ('fcvtzs', 'fcvtzu', 'fcvtpu', 'fcvtps', 'fcvtmu', 'fcvtms') and len(p) == 2 and '.' not in p[0]:
             f = fval(p[1]); rnd = {'z': 'trunc', 'p': 'ceil', 'm': 'floor'}[op[4]]
             t = ('uint64_t' if reg(p[0])[2] == 64 else 'uint32_t') if op.endswith('u') else ('int64_t' if reg(p[0])[2] == 64 else 'int32_t')
             wr(p[0], '(uint64_t)(%s)__builtin_%s(%s)' % (t, rnd, f)); continue
@@ -427,6 +435,27 @@ def translate(vaddr, size, lines, byname, callees=None):
             wr(p[0], '(%s) ? ~0ULL : 0ULL' % cond_c('b.' + p[1])); continue
         if op == 'movi' and re.match(r'd\d+$', p[0]):
             k, n, b = reg(p[0]); out.append('  v[%d] = (u128)0x%xULL;' % (n, int(p[1][1:], 0))); continue
+        vm = re.match(r'v(\d+)\.(2s|4s)$', p[0]) if p else None
+        if vm and op in ('fdiv', 'fmul', 'fadd', 'fsub', 'fmin', 'fmax', 'fminnm', 'fmaxnm') and len(p) == 3:
+            lanes = 2 if vm.group(2) == '2s' else 4
+            o = {'fdiv': 0, 'fmul': 1, 'fadd': 2, 'fsub': 3, 'fmin': 4, 'fminnm': 4, 'fmax': 5, 'fmaxnm': 5}[op]
+            out.append('  v[%s] = lift_vf(%d, v[%s], v[%s], %d);' % (vm.group(1), o, p[1][1:].split('.')[0], p[2][1:].split('.')[0], lanes)); continue
+        if vm and op in ('scvtf', 'ucvtf', 'fcvtzs', 'fcvtzu', 'fneg', 'fabs') and len(p) == 2:
+            lanes = 2 if vm.group(2) == '2s' else 4
+            o = {'scvtf': 0, 'ucvtf': 1, 'fcvtzs': 2, 'fcvtzu': 3, 'fneg': 4, 'fabs': 5}[op]
+            out.append('  v[%s] = lift_vf1(%d, v[%s], %d);' % (vm.group(1), o, p[1][1:].split('.')[0], lanes)); continue
+        if vm and op == 'dup':
+            lanes = 2 if vm.group(2) == '2s' else 4
+            src = rd(p[1]) if re.match(r'[wx]\d+$', p[1]) else '(uint32_t)(v[%s] >> (32 * %s))' % tuple(re.match(r'v(\d+)\.s\[(\d)\]', p[1]).groups())
+            out.append('  { uint64_t e = (uint32_t)(%s); v[%s] = lift_vsplat(e, %d); }' % (src, vm.group(1), lanes)); continue
+        m = re.match(r'v(\d+)\.s\[(\d)\]$', p[0]) if p and op in ('mov', 'ins') else None
+        if m:
+            n, lane = int(m.group(1)), int(m.group(2))
+            mm = re.match(r'v(\d+)\.s\[(\d)\]$', p[1])
+            src = '(uint32_t)(v[%s] >> (32 * %s))' % mm.groups() if mm else '(uint32_t)%s' % rd(p[1])
+            out.append('  v[%d] = (v[%d] & ~((u128)0xffffffffULL << %d)) | ((u128)%s << %d);' % (n, n, 32 * lane, src, 32 * lane)); continue
+        if op == 'mov' and len(p) == 2 and re.match(r'[wx]\d+$', p[0]) and re.match(r'v(\d+)\.s\[(\d)\]$', p[1]):
+            wr(p[0], '(uint32_t)(v[%s] >> (32 * %s))' % re.match(r'v(\d+)\.s\[(\d)\]$', p[1]).groups()); continue
         if op == 'cset':
             wr(p[0], '(%s) ? 1ULL : 0ULL' % cond_c('b.' + p[1])); continue
         if op in ('ldrsw', 'ldrsh', 'ldrsb', 'ldursw', 'ldursh', 'ldursb'):
@@ -472,6 +501,12 @@ def translate(vaddr, size, lines, byname, callees=None):
                 out.append('  { uint64_t n = x[0]; if (n < 2) n = 2; for (;; ++n) { bool pr = true; for (uint64_t d = 2; d * d <= n; ++d) if (n % d == 0) { pr = false; break; } if (pr) break; } x[0] = n; }  // std::__next_prime')
             elif name in LIBC:
                 out.append('  x[0] = (uint64_t)(%s);  // libc' % LIBC[name])
+            elif name == '__cxa_guard_acquire':
+                out.append('  x[0] = (*(volatile uint8_t *)x[0] == 0) ? 1 : 0;  // __cxa_guard_acquire (single-threaded)')
+            elif name == '__cxa_guard_release':
+                out.append('  *(volatile uint8_t *)x[0] = 1;  // __cxa_guard_release')
+            elif name == '__cxa_guard_abort':
+                out.append('  (void)0;  // __cxa_guard_abort')
             elif name == '__cxa_atexit': out.append('  x[0] = 0;  // __cxa_atexit: static destructors are not run at exit')
             elif re.match(r'_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEC[12]IDnEEPKc$', name):
                 out.append('  lift_string_lift_string((void *)x[0], (const char *)x[1]);')
@@ -510,6 +545,11 @@ def main():
              'static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }',
              'static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }',
              'static inline u128 lift_dbits(double d) { uint64_t b; memcpy(&b, &d, 8); return (u128)b; }',
+             'static inline float lift_lane(u128 v, int i) { uint32_t b = (uint32_t)(v >> (32 * i)); float f; memcpy(&f, &b, 4); return f; }',
+             'static inline u128 lift_setlane(u128 r, int i, float f) { uint32_t b; memcpy(&b, &f, 4); return (r & ~((u128)0xffffffffULL << (32 * i))) | ((u128)b << (32 * i)); }',
+             'static inline u128 lift_vf(int op, u128 a, u128 b, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { float x = lift_lane(a, i), y = lift_lane(b, i); float z = op == 0 ? x / y : op == 1 ? x * y : op == 2 ? x + y : op == 3 ? x - y : op == 4 ? __builtin_fminf(x, y) : __builtin_fmaxf(x, y); r = lift_setlane(r, i, z); } return r; }',
+             'static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }',
+             'static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }',
              'static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }',
              'static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }', '',
              'extern "C" void %s(void) LIFT_C_LABEL("%s");' % (name, name),
@@ -570,6 +610,11 @@ def main_sinit():
              'static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }',
              'static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }',
              'static inline u128 lift_dbits(double d) { uint64_t b; memcpy(&b, &d, 8); return (u128)b; }',
+             'static inline float lift_lane(u128 v, int i) { uint32_t b = (uint32_t)(v >> (32 * i)); float f; memcpy(&f, &b, 4); return f; }',
+             'static inline u128 lift_setlane(u128 r, int i, float f) { uint32_t b; memcpy(&b, &f, 4); return (r & ~((u128)0xffffffffULL << (32 * i))) | ((u128)b << (32 * i)); }',
+             'static inline u128 lift_vf(int op, u128 a, u128 b, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { float x = lift_lane(a, i), y = lift_lane(b, i); float z = op == 0 ? x / y : op == 1 ? x * y : op == 2 ? x + y : op == 3 ? x - y : op == 4 ? __builtin_fminf(x, y) : __builtin_fmaxf(x, y); r = lift_setlane(r, i, z); } return r; }',
+             'static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }',
+             'static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }',
              'static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }',
              'static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }', ''] + out_fns + [
          'namespace { struct StaticInit { int index; unsigned long vaddr; void (*fn)(); const unsigned long *callees; }; }',
@@ -592,6 +637,46 @@ def main_sinit():
     print('%d translated, %d skipped' % (len(table), len(skipped)))
     for k, e, why in skipped: print('  [%d] 0x%x: %s' % (k, e, why))
 
+def by_name_forwarder(path, fn):
+    """When a generated body exists, keep its C name and signature as a forwarder to the translation, so callers
+    that link to it by name still work. Returns the forwarder lines, [] if there is no file, None if unparseable."""
+    import os
+    if not os.path.exists(path): return []
+    lines = open(path).read().split('\n')
+    try:
+        brace = next(i for i, l in enumerate(lines) if l.strip() == '{')
+    except StopIteration:
+        return None
+    end = brace
+    while end > 0 and lines[end - 1].strip() == '': end -= 1
+    start = end
+    while start > 0 and lines[start - 1].strip() and not lines[start - 1].startswith(('#include', '//', '/*')): start -= 1
+    head = ' '.join(l.strip() for l in lines[start:end])
+    decls = []
+    if ';' in head:
+        decls = [head[:head.rindex(';') + 1]]; head = head[head.rindex(';') + 1:].strip()
+    m = re.match(r'(.*?)\b(\w+)\s*\((.*)\)\s*(LIFT_C_LABEL\(.*\))?\s*$', head)
+    if not m: return None
+    ret = m.group(1).replace('__thiscall', '').strip()
+    params = [q.strip() for q in m.group(3).split(',')] if m.group(3).strip() not in ('', 'void') else []
+    xs, ds = [], []
+    for q in params:
+        pm = re.match(r'(.*?)(\w+)$', q)
+        if not pm or '(' in q: return None
+        t, n = pm.group(1).strip(), pm.group(2)
+        if t in ('float', 'double'): ds.append('(double)' + n)
+        elif t.endswith('&'): xs.append('(uint64_t)(uintptr_t)&' + n)
+        else: xs.append('(uint64_t)(uintptr_t)' + n if '*' in t else '(uint64_t)' + n)
+    if len(xs) > 8 or len(ds) > 8: return None
+    args = ', '.join(xs + ['0'] * (8 - len(xs)) + ds + ['0.0'] * (8 - len(ds)))
+    call = '%s(%s)' % (fn, args)
+    plain_ret = ret.replace('extern "C"', '').strip()
+    if plain_ret == 'void': body = '  %s;' % call
+    elif plain_ret in ('float', 'double'): return None
+    elif '*' in plain_ret: body = '  return (%s)(uintptr_t)%s;' % (plain_ret, call)
+    else: body = '  return (%s)%s;' % (plain_ret, call)
+    return ['', '// The generated name, kept for callers that link to it by name.'] + decls + [head, '{', body, '}', '']
+
 def main_fn(vaddrs):
     """Translates whole functions (by vaddr) into registered host functions asm_<vaddr> taking every argument
     register: x0-x7 and d0-d7 (a float argument arrives in the low 32 bits of its d register). Returns x0."""
@@ -605,7 +690,7 @@ def main_fn(vaddrs):
         except Unsupported as e:
             print('0x%x: unsupported: %s' % (va, e)); continue
         fn = 'asm_%x' % va
-        import os
+        import os  # noqa
         if os.path.exists(R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)) and '--force' not in sys.argv:
             print('0x%x: generated file exists, not overwriting' % va); continue
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
@@ -617,6 +702,11 @@ def main_fn(vaddrs):
              'static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }',
              'static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }',
              'static inline u128 lift_dbits(double d) { uint64_t b; memcpy(&b, &d, 8); return (u128)b; }',
+             'static inline float lift_lane(u128 v, int i) { uint32_t b = (uint32_t)(v >> (32 * i)); float f; memcpy(&f, &b, 4); return f; }',
+             'static inline u128 lift_setlane(u128 r, int i, float f) { uint32_t b; memcpy(&b, &f, 4); return (r & ~((u128)0xffffffffULL << (32 * i))) | ((u128)b << (32 * i)); }',
+             'static inline u128 lift_vf(int op, u128 a, u128 b, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { float x = lift_lane(a, i), y = lift_lane(b, i); float z = op == 0 ? x / y : op == 1 ? x * y : op == 2 ? x + y : op == 3 ? x - y : op == 4 ? __builtin_fminf(x, y) : __builtin_fmaxf(x, y); r = lift_setlane(r, i, z); } return r; }',
+             'static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }',
+             'static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }',
              'static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }',
              'static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }',
              '',
@@ -629,6 +719,11 @@ def main_fn(vaddrs):
              '  (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;'] + body + ['  return x[0];', '}', '',
              'static lift_fn_register lift_reg_%s(0x%xUL, (void *)&%s);' % (fn, va, fn), '']
         path = R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)
+        fwd = by_name_forwarder(path, fn)
+        if fwd is None and os.path.exists(path):
+            print('0x%x: could not parse the existing signature, not overwriting' % va); continue
+        c = [l for l in c if not l.startswith('static lift_fn_register')] + (fwd or []) + [
+             'static lift_fn_register lift_reg_%s(0x%xUL, (void *)&%s);' % (fn, va, fn), '']
         open(path, 'w').write('\n'.join(c))
         print('0x%x: %s -> %s (%d statements)' % (va, rev.get(va, '?'), path.split('/')[-1], len(body)))
 

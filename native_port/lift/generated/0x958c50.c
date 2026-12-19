@@ -13,4 +13,4 @@ undefined4 lift_c_png_get_image_height(long param_1,long param_2)
   return *(undefined4 *)(param_2 + 4);
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_get_image_height_858c50(0x858c50UL, (void *)static_cast<undefined4 (*)(long, long)>(&lift_c_png_get_image_height));

@@ -116,4 +116,4 @@ LAB_0096c804:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_IDAT_data_86c6d8(0x86c6d8UL, (void *)static_cast<void (*)(long, long, ulong)>(&lift_c_png_read_IDAT_data));

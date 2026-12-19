@@ -77,4 +77,4 @@ void __thiscall cocos2d_Node_setAdditionalTransform(Node *self,AffineTransform *
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Node_setAdditionalTransform_702150(0x702150UL, (void *)static_cast<void (*)(Node *, AffineTransform *)>(&cocos2d_Node_setAdditionalTransform));

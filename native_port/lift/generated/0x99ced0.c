@@ -68,4 +68,4 @@ void lift_c_jinit_d_coef_controller(long param_1,int param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_d_coef_controller_89ced0(0x89ced0UL, (void *)static_cast<void (*)(long, int)>(&lift_c_jinit_d_coef_controller));

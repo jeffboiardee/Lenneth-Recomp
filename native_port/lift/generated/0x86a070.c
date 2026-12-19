@@ -27,4 +27,4 @@ LAB_0086a0bc:
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_CustomCommand_dtor_76a070(0x76a070UL, (void *)static_cast<void (*)(CustomCommand *)>(&cocos2d_CustomCommand_dtor));

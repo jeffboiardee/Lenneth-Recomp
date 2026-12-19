@@ -23,4 +23,4 @@ void cocos2d_call_ztell64(zlib_filefunc64_32_def_s *param_1,void *param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_call_ztell64_7d9658(0x7d9658UL, (void *)static_cast<void (*)(zlib_filefunc64_32_def_s *, void *)>(&cocos2d_call_ztell64));

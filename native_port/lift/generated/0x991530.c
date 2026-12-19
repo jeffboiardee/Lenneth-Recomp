@@ -10,4 +10,4 @@ void lift_c_jpeg_mem_term(void)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_mem_term_891530(0x891530UL, (void *)static_cast<void (*)()>(&lift_c_jpeg_mem_term));

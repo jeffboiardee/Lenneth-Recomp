@@ -1,73 +1,127 @@
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
-#include "native_port/lift/image_lib_stubs.h"
-// initDrawTexts @ 0x43af24
+#include <cstdlib>
+#include <cstring>
+extern "C" void lift_delete(void *);
+// _ZN18CMenuOptionLicense13initDrawTextsEv @ 0x33af24
+// Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.
+typedef unsigned __int128 u128;
+static uint64_t lift_tls[8];
+static inline float lift_f32(u128 v) { uint32_t b = (uint32_t)v; float f; memcpy(&f, &b, 4); return f; }
+static inline double lift_f64(u128 v) { uint64_t b = (uint64_t)v; double f; memcpy(&f, &b, 8); return f; }
+static inline u128 lift_fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return (u128)b; }
+static inline u128 lift_dbits(double d) { uint64_t b; memcpy(&b, &d, 8); return (u128)b; }
+static inline float lift_lane(u128 v, int i) { uint32_t b = (uint32_t)(v >> (32 * i)); float f; memcpy(&f, &b, 4); return f; }
+static inline u128 lift_setlane(u128 r, int i, float f) { uint32_t b; memcpy(&b, &f, 4); return (r & ~((u128)0xffffffffULL << (32 * i))) | ((u128)b << (32 * i)); }
+static inline u128 lift_vf(int op, u128 a, u128 b, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { float x = lift_lane(a, i), y = lift_lane(b, i); float z = op == 0 ? x / y : op == 1 ? x * y : op == 2 ? x + y : op == 3 ? x - y : op == 4 ? __builtin_fminf(x, y) : __builtin_fmaxf(x, y); r = lift_setlane(r, i, z); } return r; }
+static inline u128 lift_vf1(int op, u128 a, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) { uint32_t bits = (uint32_t)(a >> (32 * i)); float x = lift_lane(a, i); uint32_t o; float z; if (op == 0) { z = (float)(int32_t)bits; memcpy(&o, &z, 4); } else if (op == 1) { z = (float)bits; memcpy(&o, &z, 4); } else if (op == 2) o = (uint32_t)(int32_t)x; else if (op == 3) o = (uint32_t)x; else { z = op == 4 ? -x : __builtin_fabsf(x); memcpy(&o, &z, 4); } r |= (u128)o << (32 * i); } return r; }
+static inline u128 lift_vsplat(uint64_t e, int lanes) { u128 r = 0; for (int i = 0; i < lanes; ++i) r |= (u128)(uint32_t)e << (32 * i); return r; }
+static inline uint64_t lift_cnt8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint64_t)__builtin_popcountll((v >> (8 * i)) & 0xff) << (8 * i); return r; }
+static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }
 
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* CMenuOptionLicense_initDrawTexts() */
-
-void __thiscall CMenuOptionLicense_initDrawTexts(CMenuOptionLicense *self)
-
-{
-  undefined *puVar1;
-  ulong uVar2;
-  ulong uVar3;
-  undefined8 *puVar4;
-  long lVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  lift_vreg auVar9;
-  float fVar10;
-  
-  Title_InitTitleFldDB();
-  *(ulong *)(((unsigned char *)self) + 0xcc) =
-       CONCAT44(lift_f32hi((uint64_t)(*(undefined8 *)(((unsigned char *)self) + 0xd4))) /
-                (float)(*(ulong *)DAT_009de188 >> 0x20),
-                lift_f32lo(*(undefined8 *)(((unsigned char *)self) + 0xd4)) / (float)DAT_009de188);
-  ScrollModule_setScrollAreaHeight(*(ScrollModule **)(((unsigned char *)self) + 0x80),
-             (int)((float)(ulong)((*(long *)(((unsigned char *)self) + 0x98) - *(long *)(((unsigned char *)self) + 0x90) >> 3) *
-                                 -0x5555555555555555) * 24.0 + 24.0));
-  lVar5 = *(long *)(((unsigned char *)self) + 0x80);
-  iVar6 = (int)(*(float *)(((unsigned char *)self) + 0xcc) *
-               (*(float *)(lVar5 + 0xbc) - *(float *)(lVar5 + 0xc4) * 0.5));
-  *(int *)(((unsigned char *)self) + 0xdc) = iVar6;
-  iVar7 = (int)(*(float *)(((unsigned char *)self) + 0xd0) *
-               ((719.0 - *(float *)(lVar5 + 0xc0)) - *(float *)(lVar5 + 200) * 0.5));
-  *(int *)(((unsigned char *)self) + 0xe0) = iVar7;
-  iVar8 = (int)(*(float *)(((unsigned char *)self) + 0xcc) * *(float *)(lVar5 + 0xc4));
-  *(int *)(((unsigned char *)self) + 0xe4) = iVar8;
-  LIFT_LANE(auVar9, 4, 4) = iVar7;
-  LIFT_LANE(auVar9, 0, 4) = iVar6;
-  LIFT_LANE(auVar9, 8, 4) = iVar8;
-  LIFT_LANE(auVar9, 12, 4) = (int)(*(float *)(((unsigned char *)self) + 0xd0) * *(float *)(lVar5 + 200));
-  auVar9 = NEON_scvtf(auVar9,4);
-  fVar10 = (float)_DAT_009de170;
-  uVar2 = *(ulong *)_DAT_009de170 >> 0x20;
-  uVar3 = *(ulong *)_UNK_009de178 >> 0x20;
-  *(int *)(((unsigned char *)self) + 0xe4) = (int)(LIFT_LANE(auVar9, 8, 4) + (float)_UNK_009de178);
-  *(int *)(((unsigned char *)self) + 0xe8) = (int)(LIFT_LANE(auVar9, 12, 4) + lift_f32lo((uint64_t)(uVar3)));
-  *(int *)(((unsigned char *)self) + 0xdc) = (int)(LIFT_LANE(auVar9, 0, 4) + fVar10);
-  *(int *)(((unsigned char *)self) + 0xe0) = (int)(LIFT_LANE(auVar9, 4, 4) + lift_f32lo((uint64_t)(uVar2)));
-  if (*(int *)((*(unsigned char **)&PTR_s_instance_00bc0fd0) + 0x1c) == 4) {
-    puVar4 = (undefined8 *)Camp_GetActionBuffer();
-    puVar1 = (decltype(puVar1))lift_load(&PTR_actionDrawLicense_00bc4db8, 0, 8);
-  }
-  else {
-    if (*(int *)((*(unsigned char **)&PTR_s_instance_00bc0fd0) + 0x1c) != 1) {
-      return;
-    }
-    puVar4 = (undefined8 *)Title_GetActionBuffer();
-    puVar1 = (decltype(puVar1))lift_load(&PTR_actionDrawLicense_00bc4db8, 0, 8);
-  }
-  *(uint64_t *)&PTR_actionDrawLicense_00bc4db8 = (uint64_t)(puVar1);
-  if (puVar4 != (undefined8 *)0x0) {
-    puVar4[2] = (undefined8)(self);
-    *puVar4 = (undefined8)(puVar1);
-  }
-  *(undefined8 **)(((unsigned char *)self) + 0x88) = puVar4;
-  return;
+static uint64_t asm_33af24(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                   double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
+  uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7};
+  u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};
+  alignas(16) unsigned char stack[0x4000];
+  uint64_t sp = (uint64_t)(stack + sizeof stack); int fn = 0, fz = 0, fc = 0, fv = 0;
+  (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;
+  { uint64_t t = (uint64_t)(x[19]); memcpy((void *)(sp + (-32)), &t, 8); }
+  sp = sp + (-32);
+  { uint64_t t = (uint64_t)(x[29]); memcpy((void *)(((sp + (16))) + 0), &t, 8); }
+  { uint64_t t = (uint64_t)(x[30]); memcpy((void *)(((sp + (16))) + 8), &t, 8); }
+  x[29] = sp + (16);
+  x[19] = x[0];
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x5e8d80UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN5Title14InitTitleFldDBEv
+  { uint64_t t = 0; memcpy(&t, (const void *)(((x[19] + (144))) + 0), 8); x[9] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((x[19] + (144))) + 8), 8); x[10] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0x8de188UL)), 8); v[0] = (u128)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (212))), 8); v[1] = (u128)t; }
+  x[8] = x[10] - x[9];
+  x[9] = 0xaaaaaaaaaaaaaaaaULL;
+  x[9] = (x[9] & ~0xffffULL) | 0xaaabULL;
+  x[8] = (uint64_t)((int64_t)x[8] >> 3);
+  v[0] = lift_vf(0, v[1], v[0], 2);
+  x[8] = x[8] * x[9];
+  v[1] = (u128)(uint64_t)(0x41c00000ULL);
+  { uint64_t t = (uint64_t)((uint64_t)(v[0] & 0xffffffffffffffffULL)); memcpy((void *)((x[19] + (204))), &t, 8); }
+  v[0] = lift_fbits((float)(x[8]));
+  { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (128))), 8); x[0] = (uint64_t)t; }
+  v[0] = lift_fbits((lift_f32(v[0]) * lift_f32(v[1])));
+  v[0] = lift_fbits((lift_f32(v[0]) + lift_f32(v[1])));
+  x[1] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x3b4604UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN12ScrollModule19setScrollAreaHeightEi
+  { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (128))), 8); x[8] = (uint64_t)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)(((x[19] + (204))) + 0), 4); v[3] = (u128)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)(((x[19] + (204))) + 4), 4); v[4] = (u128)t; }
+  v[0] = (u128)(uint64_t)(0x3f000000ULL);
+  x[10] = (uint32_t)(0xc000ULL);
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (196))), 4); v[1] = (u128)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (188))), 4); v[2] = (u128)t; }
+  x[10] = (uint32_t)(((uint32_t)x[10] & ~0xffff0000ULL) | 0x44330000ULL);
+  v[5] = (u128)(uint64_t)((uint32_t)x[10]);
+  v[1] = lift_fbits((lift_f32(v[1]) * lift_f32(v[0])));
+  v[1] = lift_fbits((lift_f32(v[2]) - lift_f32(v[1])));
+  v[1] = lift_fbits((lift_f32(v[3]) * lift_f32(v[1])));
+  x[9] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[1])));
+  { uint32_t t = (uint32_t)((uint32_t)x[9]); memcpy((void *)((x[19] + (220))), &t, 4); }
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (192))), 4); v[1] = (u128)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (200))), 4); v[2] = (u128)t; }
+  v[1] = lift_fbits((lift_f32(v[5]) - lift_f32(v[1])));
+  v[0] = lift_fbits((lift_f32(v[2]) * lift_f32(v[0])));
+  v[0] = lift_fbits((lift_f32(v[1]) - lift_f32(v[0])));
+  v[0] = lift_fbits((lift_f32(v[4]) * lift_f32(v[0])));
+  x[10] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
+  { uint32_t t = (uint32_t)((uint32_t)x[10]); memcpy((void *)((x[19] + (224))), &t, 4); }
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (196))), 4); v[0] = (u128)t; }
+  v[2] = (u128)(uint64_t)((uint32_t)x[9]);
+  v[2] = (v[2] & ~((u128)0xffffffffULL << 32)) | ((u128)(uint32_t)(uint32_t)x[10] << 32);
+  v[0] = lift_fbits((lift_f32(v[3]) * lift_f32(v[0])));
+  x[11] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
+  { uint32_t t = (uint32_t)((uint32_t)x[11]); memcpy((void *)((x[19] + (228))), &t, 4); }
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (200))), 4); v[0] = (u128)t; }
+  { u128 t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0x8de170UL)), 16); v[1] = (u128)t; }
+  v[2] = (v[2] & ~((u128)0xffffffffULL << 64)) | ((u128)(uint32_t)(uint32_t)x[11] << 64);
+  v[0] = lift_fbits((lift_f32(v[4]) * lift_f32(v[0])));
+  x[8] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
+  v[2] = (v[2] & ~((u128)0xffffffffULL << 96)) | ((u128)(uint32_t)(uint32_t)x[8] << 96);
+  v[0] = lift_vf1(0, v[2], 4);
+  v[0] = lift_vf(2, v[0], v[1], 4);
+  v[0] = lift_vf1(2, v[0], 4);
+  { u128 t = (u128)(v[0]); memcpy((void *)((x[19] + (220))), &t, 16); }
+  { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac0fd0UL)), 8); x[8] = (uint64_t)t; }
+  { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (28))), 4); x[8] = (uint64_t)t; }
+  { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x4ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  if (fz) goto L_33b040;
+  { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x1ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  if (!fz) goto L_33b05c;
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x5eb534UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN5Title15GetActionBufferEv
+  if (x[0] != 0) goto L_33b048;
+  goto L_33b058;
+L_33b040:;
+  x[0] = (uint64_t)lift_call_args<long>((unsigned long)(0x40e784UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);  // _ZN4Camp15GetActionBufferEv
+  if (x[0] == 0) goto L_33b058;
+L_33b048:;
+  { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac4db8UL)), 8); x[8] = (uint64_t)t; }
+  { uint64_t t = (uint64_t)(x[19]); memcpy((void *)((x[0] + (16))), &t, 8); }
+  { uint64_t t = (uint64_t)(x[8]); memcpy((void *)(x[0]), &t, 8); }
+L_33b058:;
+  { uint64_t t = (uint64_t)(x[0]); memcpy((void *)((x[19] + (136))), &t, 8); }
+L_33b05c:;
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (16))) + 0), 8); x[29] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(((sp + (16))) + 8), 8); x[30] = (uint64_t)t; }
+  { uint64_t t = 0; memcpy(&t, (const void *)(sp), 8); x[19] = (uint64_t)t; }
+  sp = sp + (32);
+  return x[0];
+  return x[0];
 }
 
 
-static lift_fn_register lift_reg_CMenuOptionLicense_initDrawTexts(0x33af24UL, (void *)static_cast<void (*)(CMenuOptionLicense *)>(&CMenuOptionLicense_initDrawTexts));
+
+// The generated name, kept for callers that link to it by name.
+void __thiscall CMenuOptionLicense_initDrawTexts(CMenuOptionLicense *self)
+{
+  asm_33af24((uint64_t)(uintptr_t)self, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+}
+
+static lift_fn_register lift_reg_asm_33af24(0x33af24UL, (void *)&asm_33af24);

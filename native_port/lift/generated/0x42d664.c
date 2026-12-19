@@ -49,7 +49,7 @@ void __thiscall CMenuOption_Draw(CMenuOption *self)
   }
                     /* WARNING: Could not recover jumptable at 0x0042d788. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  lift_icall((void *)(*plVar2 + 0x20));
+  lift_icall((void *)(*plVar2 + 0x20), (void *)plVar2);
   return;
 }
 

@@ -248,4 +248,4 @@ LAB_0096c2b8:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_read_interlace_86c18c(0x86c18cUL, (void *)static_cast<void (*)(uint *, long, int, uint)>(&lift_c_png_do_read_interlace));

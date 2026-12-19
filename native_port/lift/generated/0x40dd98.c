@@ -38,7 +38,7 @@ void __thiscall ss_EffectCache_releseReference(EffectCache *self)
             while( true ) {
               plVar3 = (long *)(plVar4);
               if (plVar2 != (long *)0x0) {
-                lift_icall((void *)(*plVar2 + 8));
+                lift_icall((void *)(*plVar2 + 8), (void *)plVar2);
                 plVar3 = (long *)(*(long **)(lVar10 + 0x40));
                 plVar7 = (long *)(*(long **)(lVar10 + 0x48));
               }

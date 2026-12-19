@@ -74,7 +74,7 @@ void __thiscall CMenuOption_update(CMenuOption *self)
         *(unsigned char *)((char *)((unsigned char *)self) + 0x18c) = 0x1;
       }
       if ((*(float *)(plVar8 + 10) < 1.0) || (*(int *)((long)plVar8 + 0x5c) < 3)) goto LAB_0042cfb8;
-      lift_icall((void *)(*plVar8 + 8));
+      lift_icall((void *)(*plVar8 + 8), (void *)plVar8);
       *(undefined8 *)(((unsigned char *)self) + 0x170) = 0;
       goto LAB_0042cfac;
     }
@@ -85,7 +85,7 @@ void __thiscall CMenuOption_update(CMenuOption *self)
         *(unsigned char *)((char *)((unsigned char *)self) + 0x18c) = 0x1;
       }
       if ((*(float *)(plVar8 + 10) < 1.0) || (*(int *)((long)plVar8 + 0x5c) < 3)) goto LAB_0042cfb8;
-      lift_icall((void *)(*plVar8 + 8));
+      lift_icall((void *)(*plVar8 + 8), (void *)plVar8);
       *(undefined8 *)(((unsigned char *)self) + 0x168) = 0;
       goto LAB_0042cfac;
     }
@@ -96,7 +96,7 @@ void __thiscall CMenuOption_update(CMenuOption *self)
         *(unsigned char *)((char *)((unsigned char *)self) + 0x18c) = 0x1;
       }
       if ((*(float *)(plVar8 + 10) < 1.0) || (*(int *)((long)plVar8 + 0x5c) < 3)) goto LAB_0042cfb8;
-      lift_icall((void *)(*plVar8 + 8));
+      lift_icall((void *)(*plVar8 + 8), (void *)plVar8);
       *(undefined8 *)(((unsigned char *)self) + 0x180) = 0;
       goto LAB_0042cfac;
     }
@@ -107,7 +107,7 @@ void __thiscall CMenuOption_update(CMenuOption *self)
         *(unsigned char *)((char *)((unsigned char *)self) + 0x18c) = 0x1;
       }
       if ((*(float *)(plVar8 + 10) < 1.0) || (*(int *)((long)plVar8 + 0x5c) < 3)) goto LAB_0042cfb8;
-      lift_icall((void *)(*plVar8 + 8));
+      lift_icall((void *)(*plVar8 + 8), (void *)plVar8);
       *(undefined8 *)(((unsigned char *)self) + 0x178) = 0;
       goto LAB_0042cfac;
     }
@@ -336,7 +336,7 @@ joined_r0x0042d2bc:
       *(unsigned char *)((char *)((unsigned char *)self) + 0x18c) = 0x1;
     }
     if ((*(float *)(plVar8 + 10) < 1.0) || (*(int *)((long)plVar8 + 0x5c) < 3)) goto LAB_0042cfb8;
-    lift_icall((void *)(*plVar8 + 8));
+    lift_icall((void *)(*plVar8 + 8), (void *)plVar8);
     *(undefined8 *)(((unsigned char *)self) + 0x160) = 0;
 LAB_0042cfac:
     bVar11 = true;

@@ -943,4 +943,4 @@ joined_r0x0098aa5c:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_master_decompress_88a0a0(0x88a0a0UL, (void *)static_cast<void (*)(long *)>(&lift_c_jinit_master_decompress));

@@ -29,4 +29,4 @@ LAB_008d5d8c:
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_EventListener_dtor_7d5d30(0x7d5d30UL, (void *)static_cast<void (*)(EventListener *)>(&cocos2d_EventListener_dtor));

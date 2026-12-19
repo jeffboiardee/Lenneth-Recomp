@@ -85,4 +85,4 @@ LAB_00843270:
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_EventDispatcher_dispatchEvent_743154(0x743154UL, (void *)static_cast<void (*)(EventDispatcher *, Event *)>(&cocos2d_EventDispatcher_dispatchEvent));

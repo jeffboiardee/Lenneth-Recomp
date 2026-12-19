@@ -550,4 +550,4 @@ LAB_009629d0:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_init_read_transformations_862608(0x862608UL, (void *)static_cast<void (*)(long)>(&lift_c_png_init_read_transformations));

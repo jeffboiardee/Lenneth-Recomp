@@ -112,4 +112,4 @@ void lift_c_jinit_merged_upsampler(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_merged_upsampler_88b5c8(0x88b5c8UL, (void *)static_cast<void (*)(long)>(&lift_c_jinit_merged_upsampler));

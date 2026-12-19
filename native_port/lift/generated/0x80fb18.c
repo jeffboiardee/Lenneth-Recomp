@@ -55,4 +55,4 @@ LAB_0080fbe8:
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderTexture_dtor_70fb18(0x70fb18UL, (void *)static_cast<void (*)(RenderTexture *)>(&cocos2d_RenderTexture_dtor));

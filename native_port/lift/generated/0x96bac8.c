@@ -26,4 +26,4 @@ void lift_c_png_check_chunk_name(undefined8 param_1,undefined8 param_2)
   png_chunk_error(param_1,"invalid chunk type");
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_check_chunk_name_86bac8(0x86bac8UL, (void *)static_cast<void (*)(undefined8, undefined8)>(&lift_c_png_check_chunk_name));

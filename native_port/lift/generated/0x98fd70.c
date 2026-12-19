@@ -21,7 +21,7 @@ long FUN_0098fd70(long *param_1,ulong param_2,ulong param_3)
     lVar5 = *param_1;
     *(undefined4 *)(lVar5 + 0x2c) = 1;
     *(undefined4 *)(lVar5 + 0x28) = 0x38;
-    lift_icall((void *)(*param_1));
+    lift_icall((void *)(*param_1), (void *)param_1);
   }
   if ((param_3 & 7) != 0) {
     param_3 = (param_3 + 8) - (param_3 & 7);

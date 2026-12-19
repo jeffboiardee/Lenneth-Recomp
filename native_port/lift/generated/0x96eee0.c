@@ -14,4 +14,4 @@ undefined8 lift_c_png_set_interlace_handling(long param_1)
   return 7;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_interlace_handling_86eee0(0x86eee0UL, (void *)static_cast<undefined8 (*)(long)>(&lift_c_png_set_interlace_handling));

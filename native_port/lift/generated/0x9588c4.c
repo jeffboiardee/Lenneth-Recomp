@@ -23,4 +23,4 @@ void lift_c_png_benign_error(long param_1,undefined8 param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_benign_error_8588c4(0x8588c4UL, (void *)static_cast<void (*)(long, undefined8)>(&lift_c_png_benign_error));

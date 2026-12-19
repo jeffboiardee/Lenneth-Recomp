@@ -18,4 +18,4 @@ void lift_c_png_set_tRNS_to_alpha(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_tRNS_to_alpha_86237c(0x86237cUL, (void *)static_cast<void (*)(long)>(&lift_c_png_set_tRNS_to_alpha));

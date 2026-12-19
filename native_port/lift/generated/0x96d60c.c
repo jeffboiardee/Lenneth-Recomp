@@ -55,4 +55,4 @@ void lift_c_png_set_IHDR(long param_1,uint *param_2,uint param_3,uint param_4,un
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_IHDR_86d60c(0x86d60cUL, (void *)static_cast<void (*)(long, uint *, uint, uint, undefined1, undefined1, undefined1, undefined1, undefined1)>(&lift_c_png_set_IHDR));

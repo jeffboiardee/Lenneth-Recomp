@@ -101,7 +101,7 @@ extern "C" void xpLibgpu_Init__0x4ece54(void)
   glGetError();
   plVar10 = (long *)(*(long **)(puVar4 + 0x10));
   *(undefined4 *)(puVar5 + 0x10) = local_4c;
-  pTVar9 = (Texture2D *)lift_icall((void *)(*plVar10 + 0x538));
+  pTVar9 = (Texture2D *)lift_icall((void *)(*plVar10 + 0x538), (void *)plVar10);
   uVar6 = (decltype(uVar6))cocos2d_Texture2D_getName(pTVar9);
   *(undefined4 *)(puVar5 + 0x1c) = uVar6;
   local_4c = 0;

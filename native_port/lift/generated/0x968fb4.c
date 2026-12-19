@@ -96,4 +96,4 @@ LAB_009690e8:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_PLTE_868fb4(0x868fb4UL, (void *)static_cast<void (*)(long, long, uint)>(&lift_c_png_handle_PLTE));

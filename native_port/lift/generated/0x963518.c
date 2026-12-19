@@ -2409,4 +2409,4 @@ joined_r0x0096366c:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_read_transformations_863518(0x863518UL, (void *)static_cast<void (*)(long, uint *)>(&lift_c_png_do_read_transformations));

@@ -313,4 +313,4 @@ LAB_0096bcac:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_combine_row_86bc18(0x86bc18UL, (void *)static_cast<void (*)(long, byte *, int)>(&lift_c_png_combine_row));

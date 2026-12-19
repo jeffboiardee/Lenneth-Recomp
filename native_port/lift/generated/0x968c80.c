@@ -28,4 +28,4 @@ LAB_00968d00:
   ;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_crc_error_868c80(0x868c80UL, (void *)static_cast<bool (*)(long)>(&lift_c_png_crc_error));

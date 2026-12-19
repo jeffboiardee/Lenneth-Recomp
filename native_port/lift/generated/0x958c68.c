@@ -13,4 +13,4 @@ undefined1 lift_c_png_get_bit_depth(long param_1,long param_2)
   return *(undefined1 *)(param_2 + 0x24);
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_get_bit_depth_858c68(0x858c68UL, (void *)static_cast<undefined1 (*)(long, long)>(&lift_c_png_get_bit_depth));

@@ -77,4 +77,4 @@ cocos2d_DrawNode_drawCardinalSpline(DrawNode *self,PointArray *param_1,float par
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_DrawNode_drawCardinalSpline_6eebec(0x6eebecUL, (void *)static_cast<void (*)(DrawNode *, PointArray *, float, uint, Color4F *)>(&cocos2d_DrawNode_drawCardinalSpline));

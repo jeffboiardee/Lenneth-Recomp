@@ -21,4 +21,4 @@ ulong lift_c_png_check_fp_string(long param_1,long param_2)
   return uVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_check_fp_string_852a78(0x852a78UL, (void *)static_cast<ulong (*)(long, long)>(&lift_c_png_check_fp_string));

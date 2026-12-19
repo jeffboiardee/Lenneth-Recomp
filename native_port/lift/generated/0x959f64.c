@@ -15,4 +15,4 @@ void lift_c_png_set_mem_fn(long param_1,undefined8 param_2,undefined8 param_3,un
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_mem_fn_859f64(0x859f64UL, (void *)static_cast<void (*)(long, undefined8, undefined8, undefined8)>(&lift_c_png_set_mem_fn));

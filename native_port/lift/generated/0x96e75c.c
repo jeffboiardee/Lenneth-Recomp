@@ -75,4 +75,4 @@ LAB_0096e878:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_unknown_chunks_86e75c(0x86e75cUL, (void *)static_cast<void (*)(long, long, undefined4 *, int)>(&lift_c_png_set_unknown_chunks));

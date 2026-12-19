@@ -127,4 +127,4 @@ CampDataBaseManager_getCharaInfo(CampDataBaseManager *self,int param_1)
   return self;
 }
 
-
+static lift_fn_register lift_reg_CampDataBaseManager_getCharaInfo_362160(0x362160UL, (void *)static_cast<CampDataBaseManager * (*)(CampDataBaseManager *, int)>(&CampDataBaseManager_getCharaInfo));

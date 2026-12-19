@@ -25,4 +25,4 @@ undefined8 lift_c_png_malloc_array(undefined8 param_1,int param_2,ulong param_3)
   return uVar2;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_malloc_array_859c38(0x859c38UL, (void *)static_cast<undefined8 (*)(undefined8, int, ulong)>(&lift_c_png_malloc_array));

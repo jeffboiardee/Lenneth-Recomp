@@ -36,7 +36,7 @@ void __thiscall ss_ResourceManager_removeData(ResourceManager *self,void *param_
     }
     plVar4 = (long *)(*(long **)((char *)*pp_Var3 + 0x38));
     if (plVar4 != (long *)0x0) {
-      lift_icall((void *)(*plVar4 + 8));
+      lift_icall((void *)(*plVar4 + 8), (void *)plVar4);
     }
   }
   p_Var5 = (void *)

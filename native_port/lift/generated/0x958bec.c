@@ -13,4 +13,4 @@ uint lift_c_png_get_valid(long param_1,long param_2,uint param_3)
   return param_3 & *(uint *)(param_2 + 8);
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_get_valid_858bec(0x858becUL, (void *)static_cast<uint (*)(long, long, uint)>(&lift_c_png_get_valid));

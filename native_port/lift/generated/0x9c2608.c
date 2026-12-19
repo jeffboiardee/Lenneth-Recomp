@@ -874,4 +874,4 @@ LAB_009c2788:
   goto LAB_009c2714;
 }
 
-
+static lift_fn_register lift_reg_lift_c_FUN_009c2608_8c2608(0x8c2608UL, (void *)static_cast<void (*)(long *, int)>(&lift_c_FUN_009c2608));

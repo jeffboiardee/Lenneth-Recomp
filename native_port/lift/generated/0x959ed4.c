@@ -24,4 +24,4 @@ void lift_c_png_destroy_png_struct(void *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_destroy_png_struct_859ed4(0x859ed4UL, (void *)static_cast<void (*)(void *)>(&lift_c_png_destroy_png_struct));

@@ -44,4 +44,4 @@ long lift_c_png_set_longjmp_fn(long param_1,undefined8 param_2,ulong param_3)
   return lVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_longjmp_fn_858990(0x858990UL, (void *)static_cast<long (*)(long, undefined8, ulong)>(&lift_c_png_set_longjmp_fn));

@@ -408,4 +408,4 @@ LAB_009874e8:
   return uVar9;
 }
 
-
+static lift_fn_register lift_reg_FUN_00986d58_886d58(0x886d58UL, (void *)static_cast<unsigned long (*)(long *)>(&FUN_00986d58));

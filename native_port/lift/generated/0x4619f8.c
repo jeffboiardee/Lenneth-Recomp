@@ -22,4 +22,4 @@ undefined1 __thiscall CampDataBaseManager_getNowPriod(CampDataBaseManager *self)
   return *(undefined1 *)(*(long *)(((unsigned char *)this_00) + 0x20) + 0x10);
 }
 
-
+static lift_fn_register lift_reg_CampDataBaseManager_getNowPriod_3619f8(0x3619f8UL, (void *)static_cast<undefined1 (*)(CampDataBaseManager *)>(&CampDataBaseManager_getNowPriod));

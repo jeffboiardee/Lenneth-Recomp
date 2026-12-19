@@ -85,4 +85,4 @@ void cocos2d_RenderState_StateBlock_restore(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderState_StateBlock_restore_77b2f8(0x77b2f8UL, (void *)static_cast<void (*)(long)>(&cocos2d_RenderState_StateBlock_restore));

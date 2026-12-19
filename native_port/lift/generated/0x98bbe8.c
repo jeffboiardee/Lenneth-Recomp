@@ -39,4 +39,4 @@ void lift_c_jinit_d_post_controller(long param_1,int param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_d_post_controller_88bbe8(0x88bbe8UL, (void *)static_cast<void (*)(long, int)>(&lift_c_jinit_d_post_controller));

@@ -13,4 +13,4 @@ undefined4 lift_c_png_get_image_width(long param_1,undefined4 *param_2)
   return *param_2;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_get_image_width_858c38(0x858c38UL, (void *)static_cast<undefined4 (*)(long, undefined4 *)>(&lift_c_png_get_image_width));

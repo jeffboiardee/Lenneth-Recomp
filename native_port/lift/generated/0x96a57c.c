@@ -52,4 +52,4 @@ void lift_c_png_handle_hIST(long param_1,long param_2,ulong param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_hIST_86a57c(0x86a57cUL, (void *)static_cast<void (*)(long, long, ulong)>(&lift_c_png_handle_hIST));

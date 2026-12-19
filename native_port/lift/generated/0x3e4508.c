@@ -16,4 +16,4 @@ void __thiscall CSprSSBP_CSprSSBP(CSprSSBP *self,char *param_1,int param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_CSprSSBP_CSprSSBP_2e4508(0x2e4508UL, (void *)static_cast<void (*)(CSprSSBP *, char *, int)>(&CSprSSBP_CSprSSBP));

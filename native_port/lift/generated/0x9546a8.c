@@ -179,4 +179,4 @@ LAB_009547b0:
   png_error(param_1,"internal error checking chromaticities");
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_colorspace_set_chromaticities_8546a8(0x8546a8UL, (void *)static_cast<bool (*)(undefined8, long, uint *, int)>(&lift_c_png_colorspace_set_chromaticities));

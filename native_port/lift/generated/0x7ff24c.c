@@ -13,4 +13,4 @@ void __thiscall cocos2d_Node_getPosition(Node *self,float *param_1,float *param_
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Node_getPosition_6ff24c(0x6ff24cUL, (void *)static_cast<void (*)(Node *, float *, float *)>(&cocos2d_Node_getPosition));

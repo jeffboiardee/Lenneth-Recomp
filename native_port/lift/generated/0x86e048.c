@@ -52,4 +52,4 @@ LAB_0086e0d0:
   return 1;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_GLProgramCache_init_76e048(0x76e048UL, (void *)static_cast<undefined8 (*)(GLProgramCache *)>(&cocos2d_GLProgramCache_init));

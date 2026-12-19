@@ -22,4 +22,4 @@ void lift_c_png_chunk_unknown_handling(undefined8 param_1,undefined4 param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_chunk_unknown_handling_851d10(0x851d10UL, (void *)static_cast<void (*)(undefined8, undefined4)>(&lift_c_png_chunk_unknown_handling));

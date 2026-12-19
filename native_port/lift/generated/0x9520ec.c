@@ -112,4 +112,4 @@ LAB_009522fc:
   return uVar3;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_icc_check_header_8520ec(0x8520ecUL, (void *)static_cast<undefined8 (*)(undefined8, undefined8, undefined8, uint, byte *, uint)>(&lift_c_png_icc_check_header));

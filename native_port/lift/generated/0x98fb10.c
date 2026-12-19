@@ -73,4 +73,4 @@ void lift_c_jinit_2pass_quantizer(long *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_2pass_quantizer_88fb10(0x88fb10UL, (void *)static_cast<void (*)(long *)>(&lift_c_jinit_2pass_quantizer));

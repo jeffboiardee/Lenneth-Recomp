@@ -14,4 +14,4 @@ void __thiscall cocos2d_Data_dtor(Data *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Data_dtor_73b4d0(0x73b4d0UL, (void *)static_cast<void (*)(Data *)>(&cocos2d_Data_dtor));

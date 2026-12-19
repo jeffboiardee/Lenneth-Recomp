@@ -184,4 +184,4 @@ LAB_009b5544:
   return param_1 | uVar18 << 0x10;
 }
 
-
+static lift_fn_register lift_reg_lift_c_adler32_8b50f0(0x8b50f0UL, (void *)static_cast<ulong (*)(ulong, byte *, uint)>(&lift_c_adler32));

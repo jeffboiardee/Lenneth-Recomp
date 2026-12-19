@@ -8,7 +8,7 @@
 // Hand ports of WindowManager::getInstance() (ELF 0x3af550), WindowManager::setLayer(Node*) (ELF 0x3af95c), and
 // SpriteNumberManager::setLayer(Node*) (ELF 0x3b0d60).
 // Layout: WindowManager is a vector<WINDOW_DATA> at +0x0 (begin, end, cap), the layer at +0x18, and a count at +0x20.
-// WINDOW_DATA is 0x140 bytes and is constructed in place by WINDOW_DATA::WINDOW_DATA(int, Node*) (ELF 0x3ae4a8, TEMP no-op).
+// WINDOW_DATA is 0x140 bytes and is constructed in place by WINDOW_DATA::WINDOW_DATA(int, Node*) (ELF 0x3ae4a8, lift/generated/0x4ae4a8.c).
 // Divergences:
 //   - The singleton lives on the heap instead of in .bss, and its guard is a static bool. Process-lifetime
 //     singletons are not destroyed, matching the other ports.
@@ -67,14 +67,9 @@ void sprite_number_manager_set_layer(void *self, void *layer) {
     put<std::uint64_t>(self, 0x28, 0);
 }
 
-// TEMP: no-op stub. The real ctor (ELF 0x3ae4a8, 980 bytes) builds the window's UI parts (PARTS_DATA::init, initBG,
-// ScrollModule, ButtonDataMgr). Those are not ported yet, so each WINDOW_DATA stays zeroed.
-void window_data_ctor_stub(void *, int, void *) {}
-
 }  // namespace
 
-static lift_fn_register lift_reg_window_data_ctor_stub(0x3ae4a8UL,
-                                                       reinterpret_cast<void *>(&window_data_ctor_stub));
+// WINDOW_DATA::WINDOW_DATA(int, Node*) (ELF 0x3ae4a8) is translated from the disassembly: lift/generated/0x4ae4a8.c.
 
 static lift_fn_register lift_reg_window_manager_get_instance(0x3af550UL,
                                                              reinterpret_cast<void *>(&window_manager_get_instance));

@@ -30,4 +30,4 @@ undefined1 lift_c_png_handle_as_unknown(long param_1,void *param_2)
   return 0;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_as_unknown_851c88(0x851c88UL, (void *)static_cast<undefined1 (*)(long, void *)>(&lift_c_png_handle_as_unknown));

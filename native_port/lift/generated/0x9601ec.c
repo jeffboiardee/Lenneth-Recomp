@@ -15,4 +15,4 @@ void lift_c_png_read_data(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_data_8601ec(0x8601ecUL, (void *)static_cast<void (*)(long)>(&lift_c_png_read_data));

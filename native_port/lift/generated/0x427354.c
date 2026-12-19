@@ -30,7 +30,7 @@ void __thiscall CMenuManager_Update(CMenuManager *self,int param_1)
     lift_icall((void *)(**(long **)((unsigned char *)self) + 0x18), *(long **)((unsigned char *)self));
     plVar3 = (long *)(*(long **)self);
     if ((1.0 <= *(float *)(plVar3 + 10)) && (2 < *(int *)((long)plVar3 + 0x5c))) {
-      lift_icall((void *)(*plVar3 + 8));
+      lift_icall((void *)(*plVar3 + 8), (void *)plVar3);
       *(undefined8 *)self = 0;
     }
   }
@@ -38,7 +38,7 @@ void __thiscall CMenuManager_Update(CMenuManager *self,int param_1)
     lift_icall((void *)(**(long **)(((unsigned char *)self) + 8) + 0x18), *(long **)(((unsigned char *)self) + 8));
     plVar3 = (long *)(*(long **)(((unsigned char *)self) + 8));
     if ((1.0 <= *(float *)(plVar3 + 10)) && (2 < *(int *)((long)plVar3 + 0x5c))) {
-      lift_icall((void *)(*plVar3 + 8));
+      lift_icall((void *)(*plVar3 + 8), (void *)plVar3);
       *(undefined8 *)(((unsigned char *)self) + 8) = 0;
     }
   }
@@ -46,7 +46,7 @@ void __thiscall CMenuManager_Update(CMenuManager *self,int param_1)
     lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x10) + 0x18), *(long **)(((unsigned char *)self) + 0x10));
     plVar3 = (long *)(*(long **)(((unsigned char *)self) + 0x10));
     if ((1.0 <= *(float *)(plVar3 + 10)) && (2 < *(int *)((long)plVar3 + 0x5c))) {
-      lift_icall((void *)(*plVar3 + 8));
+      lift_icall((void *)(*plVar3 + 8), (void *)plVar3);
       *(undefined8 *)(((unsigned char *)self) + 0x10) = 0;
     }
   }
@@ -54,7 +54,7 @@ void __thiscall CMenuManager_Update(CMenuManager *self,int param_1)
     lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x18), *(long **)(((unsigned char *)self) + 0x18));
     plVar3 = (long *)(*(long **)(((unsigned char *)self) + 0x18));
     if ((1.0 <= *(float *)(plVar3 + 10)) && (2 < *(int *)((long)plVar3 + 0x5c))) {
-      lift_icall((void *)(*plVar3 + 8));
+      lift_icall((void *)(*plVar3 + 8), (void *)plVar3);
       *(undefined8 *)(((unsigned char *)self) + 0x18) = 0;
     }
   }

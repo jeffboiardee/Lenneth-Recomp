@@ -5,13 +5,14 @@
 
 /* CSoundDriver_SetVolumeBalance(unsigned char, unsigned char) */
 
-void CSoundDriver_SetVolumeBalance(uchar param_1,uchar param_2)
+void CSoundDriver_SetVolumeBalance(void *self,uchar param_2,uchar param_3)
 
 {
   ulong uVar1;
   uint uVar2;
   
-  uVar1 = (ulong)param_1;
+  (void)param_3;
+  uVar1 = (ulong)self;  // x0 is the CSoundDriver (Ghidra typed it as a byte)
   if (uVar1 == 0) {
     return;
   }
@@ -23,4 +24,4 @@ void CSoundDriver_SetVolumeBalance(uchar param_1,uchar param_2)
 }
 
 
-static lift_fn_register lift_reg_CSoundDriver_SetVolumeBalance(0x4c931cUL, (void *)static_cast<void (*)(uchar, uchar)>(&CSoundDriver_SetVolumeBalance));
+static lift_fn_register lift_reg_CSoundDriver_SetVolumeBalance(0x4c931cUL, (void *)static_cast<void (*)(void *, uchar, uchar)>(&CSoundDriver_SetVolumeBalance));

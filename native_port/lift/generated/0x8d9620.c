@@ -23,4 +23,4 @@ void cocos2d_call_zopen64(zlib_filefunc64_32_def_s *param_1,void *param_2,int pa
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_call_zopen64_7d9620(0x7d9620UL, (void *)static_cast<void (*)(zlib_filefunc64_32_def_s *, void *, int)>(&cocos2d_call_zopen64));

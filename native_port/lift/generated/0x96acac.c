@@ -88,4 +88,4 @@ LAB_0096ad38:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_sCAL_86acac(0x86acacUL, (void *)static_cast<void (*)(long, long, uint)>(&lift_c_png_handle_sCAL));

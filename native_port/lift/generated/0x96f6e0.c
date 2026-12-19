@@ -502,4 +502,4 @@ LAB_0096faac:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_strip_channel_86f6e0(0x86f6e0UL, (void *)static_cast<void (*)(long, undefined8 *, int)>(&lift_c_png_do_strip_channel));

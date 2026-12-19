@@ -18,4 +18,4 @@ void lift_c_png_set_strip_16(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_strip_16_8615c4(0x8615c4UL, (void *)static_cast<void (*)(long)>(&lift_c_png_set_strip_16));

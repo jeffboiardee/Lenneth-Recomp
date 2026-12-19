@@ -227,4 +227,4 @@ LAB_0096996c:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_iCCP_8698c8(0x8698c8UL, (void *)static_cast<void (*)(long, long, uint)>(&lift_c_png_handle_iCCP));

@@ -48,4 +48,4 @@ unsigned long lift_c_png_icc_check_length(undefined8 param_1,long param_2,undefi
   return uVar3;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_icc_check_length_851f04(0x851f04UL, (void *)static_cast<unsigned long (*)(undefined8, long, undefined8, uint)>(&lift_c_png_icc_check_length));

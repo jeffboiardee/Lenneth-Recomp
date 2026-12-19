@@ -44,4 +44,4 @@ void lift_c_png_read_image(long param_1,long param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_image_85f3ac(0x85f3acUL, (void *)static_cast<void (*)(long, long)>(&lift_c_png_read_image));

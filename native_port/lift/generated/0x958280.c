@@ -41,4 +41,4 @@ ulong lift_c_png_warning(long param_1,char *param_2)
   return (ulong)uVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_warning_858280(0x858280UL, (void *)static_cast<ulong (*)(long, char *)>(&lift_c_png_warning));

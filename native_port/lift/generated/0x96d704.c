@@ -18,4 +18,4 @@ void lift_c_png_set_oFFs(long param_1,long param_2,undefined4 param_3,undefined4
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_oFFs_86d704(0x86d704UL, (void *)static_cast<void (*)(long, long, undefined4, undefined4, undefined1)>(&lift_c_png_set_oFFs));

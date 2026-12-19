@@ -24,4 +24,4 @@ void lift_c_jpeg_std_error(undefined8 *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_std_error_88c8c8(0x88c8c8UL, (void *)static_cast<void (*)(undefined8 *)>(&lift_c_jpeg_std_error));

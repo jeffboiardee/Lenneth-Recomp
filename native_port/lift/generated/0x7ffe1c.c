@@ -39,7 +39,7 @@ cocos2d_Node_doEnumerateRecursive(Node *self,Node *param_1,void *param_2,long *p
   }
   else {
                     /* try { // try from 007ffe7c to 007ffea7 has its CatchHandler @ 00800000 */
-    local_80 = (long *)lift_icall((void *)(*plVar4 + 0x10));
+    local_80 = (long *)lift_icall((void *)(*plVar4 + 0x10), (void *)plVar4);
   }
                     /* try { // try from 007ffea8 to 007ffebb has its CatchHandler @ 00800010 */
   uVar5 = (decltype(uVar5))cocos2d_Node_doEnumerate(param_1,((lift_string *)frame_e8),alStack_a0);
@@ -75,7 +75,7 @@ LAB_007ffee8:
           lift_icall((void *)(*plVar4 + 0x18), plVar4,alStack_d0);
         }
         else {
-          local_b0 = (long *)lift_icall((void *)(*plVar4 + 0x10));
+          local_b0 = (long *)lift_icall((void *)(*plVar4 + 0x10), (void *)plVar4);
         }
                     /* try { // try from 007fff64 to 007fff77 has its CatchHandler @ 00800058 */
         uVar3 = (decltype(uVar3))cocos2d_Node_doEnumerateRecursive(self,uVar7,param_2,alStack_d0);

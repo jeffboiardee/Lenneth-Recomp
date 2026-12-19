@@ -17,7 +17,7 @@ void __thiscall cocos2d_experimental_FrameBuffer_applyFBO(FrameBuffer *self)
   if ((((unsigned char *)self)[0x14] == (unsigned char)0x0) || (((unsigned char *)self)[0x48] != (unsigned char)0x0)) goto LAB_0088d524;
   plVar2 = (long *)(*(long **)(((unsigned char *)self) + 0x38));
   if (*(int *)((long)plVar2 + 0xc) == 1) {
-    this_00 = (Texture2D *)lift_icall((void *)(*plVar2 + 0x10));
+    this_00 = (Texture2D *)lift_icall((void *)(*plVar2 + 0x10), (void *)plVar2);
     uVar1 = (decltype(uVar1))Texture2D_getName(this_00);
     glFramebufferTexture2D(0x8d40,0x8ce0,0xde1,uVar1,0);
     plVar2 = (long *)(*(long **)(((unsigned char *)self) + 0x40));
@@ -26,12 +26,12 @@ LAB_0088d4dc:
     uVar1 = 0;
   }
   else {
-    uVar1 = lift_icall((void *)(*plVar2 + 0x18));
+    uVar1 = lift_icall((void *)(*plVar2 + 0x18), (void *)plVar2);
     glFramebufferRenderbuffer(0x8d40,0x8ce0,0x8d41,uVar1);
     plVar2 = (long *)(*(long **)(((unsigned char *)self) + 0x40));
     if (plVar2 == (long *)0x0) goto LAB_0088d4dc;
 LAB_0088d4a0:
-    uVar1 = lift_icall((void *)(*plVar2 + 0x18));
+    uVar1 = lift_icall((void *)(*plVar2 + 0x18), (void *)plVar2);
   }
   glFramebufferRenderbuffer(0x8d40,0x8d00,0x8d41,uVar1);
   if (*(long **)(((unsigned char *)self) + 0x40) == (long *)0x0) {

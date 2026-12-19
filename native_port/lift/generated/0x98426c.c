@@ -16,7 +16,7 @@ void lift_c_jpeg_CreateDecompress(long *param_1,int param_2,long param_3)
     *(undefined4 *)(lVar1 + 0x2c) = 0x5a;
     *(undefined4 *)(lVar1 + 0x28) = 0xd;
     *(int *)(*param_1 + 0x30) = param_2;
-    lift_icall((void *)(*param_1));
+    lift_icall((void *)(*param_1), (void *)param_1);
   }
   if (param_3 != 0x298) {
     lVar1 = *param_1;
@@ -53,4 +53,4 @@ void lift_c_jpeg_CreateDecompress(long *param_1,int param_2,long param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_CreateDecompress_88426c(0x88426cUL, (void *)static_cast<void (*)(long *, int, long)>(&lift_c_jpeg_CreateDecompress));

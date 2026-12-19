@@ -19,4 +19,4 @@ ss_FuncParticleElementTransSize_updateParticle(FuncParticleElementTransSize *sel
   return;
 }
 
-
+static lift_fn_register lift_reg_ss_FuncParticleElementTransSize_updateParticle_315f94(0x315f94UL, (void *)static_cast<void (*)(FuncParticleElementTransSize *, SsEffectElementBase *, SsEffectRenderEmitter *, SsEffectRenderParticle *)>(&ss_FuncParticleElementTransSize_updateParticle));

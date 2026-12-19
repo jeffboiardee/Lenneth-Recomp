@@ -14,4 +14,4 @@ undefined8 __thiscall cocos2d_Data_getBytes(Data *self)
   return *(undefined8 *)self;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Data_getBytes_73b5e0(0x73b5e0UL, (void *)static_cast<undefined8 (*)(Data *)>(&cocos2d_Data_getBytes));

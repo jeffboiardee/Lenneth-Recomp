@@ -168,4 +168,4 @@ cocos2d_GLProgram_initWithByteArrays(GLProgram *self,char *param_1,char *param_2
   return uVar9;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_GLProgram_initWithByteArrays_76a208(0x76a208UL, (void *)static_cast<undefined8 (*)(GLProgram *, char *, char *, void *)>(&cocos2d_GLProgram_initWithByteArrays));

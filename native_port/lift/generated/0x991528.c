@@ -10,4 +10,4 @@ undefined8 lift_c_jpeg_mem_init(void)
   return 0;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_mem_init_891528(0x891528UL, (void *)static_cast<undefined8 (*)()>(&lift_c_jpeg_mem_init));

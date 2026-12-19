@@ -40,4 +40,4 @@ float __thiscall CMenuBase_getBackButtonXPos(CMenuBase *self)
   return fVar3;
 }
 
-
+static lift_fn_register lift_reg_CMenuBase_getBackButtonXPos_326ca0(0x326ca0UL, (void *)static_cast<float (*)(CMenuBase *)>(&CMenuBase_getBackButtonXPos));

@@ -20,4 +20,4 @@ void * lift_c_png_malloc_base(long param_1,size_t param_2)
   return pvVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_malloc_base_859bf8(0x859bf8UL, (void *)static_cast<void * (*)(long, size_t)>(&lift_c_png_malloc_base));

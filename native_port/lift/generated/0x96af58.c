@@ -53,4 +53,4 @@ void lift_c_png_handle_tIME(long param_1,long param_2,int param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_tIME_86af58(0x86af58UL, (void *)static_cast<void (*)(long, long, int)>(&lift_c_png_handle_tIME));

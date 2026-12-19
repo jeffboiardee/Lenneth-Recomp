@@ -26,4 +26,4 @@ CommonDialogWindowBase_setScrollModule(CommonDialogWindowBase *self,float param_
   return;
 }
 
-
+static lift_fn_register lift_reg_CommonDialogWindowBase_setScrollModule_3b9534(0x3b9534UL, (void *)static_cast<void (*)(CommonDialogWindowBase *, float, float, float, float, float)>(&CommonDialogWindowBase_setScrollModule));

@@ -10,4 +10,4 @@ bool lift_c_png_gamma_significant(int param_1)
   return 10000 < param_1 - 95000U;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_gamma_significant_854e88(0x854e88UL, (void *)static_cast<bool (*)(int)>(&lift_c_png_gamma_significant));

@@ -49,4 +49,4 @@ void cocos2d_DrawPrimitives_init(void)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_DrawPrimitives_init_6f02e0(0x6f02e0UL, (void *)static_cast<void (*)()>(&cocos2d_DrawPrimitives_init));

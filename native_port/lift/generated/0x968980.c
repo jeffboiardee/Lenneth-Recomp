@@ -34,4 +34,4 @@ void lift_c_png_read_sig(long param_1,long param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_sig_868980(0x868980UL, (void *)static_cast<void (*)(long, long)>(&lift_c_png_read_sig));

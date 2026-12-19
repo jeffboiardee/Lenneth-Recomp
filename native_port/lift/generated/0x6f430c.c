@@ -21,4 +21,4 @@ void __thiscall cocos2d_FileUtilsAndroid_dtor(FileUtilsAndroid *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_FileUtilsAndroid_dtor_5f430c(0x5f430cUL, (void *)static_cast<void (*)(FileUtilsAndroid *)>(&cocos2d_FileUtilsAndroid_dtor));

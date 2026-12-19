@@ -10,4 +10,4 @@ undefined8 lift_c_jpeg_mem_available(undefined8 param_1,undefined8 param_2,undef
   return param_3;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_mem_available_8914fc(0x8914fcUL, (void *)static_cast<undefined8 (*)(undefined8, undefined8, undefined8)>(&lift_c_jpeg_mem_available));

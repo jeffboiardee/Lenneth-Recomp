@@ -15,7 +15,7 @@ void __thiscall WindowManager_ButtonDataMgr_addScrollBar(ButtonDataMgr *self)
      (plVar2 = (long *)ScrollModule_getClipNode(*(ScrollModule **)self), plVar2 == (long *)0x0)) {
     return;
   }
-  uVar1 = lift_icall((void *)(*plVar2 + 0x30));
+  uVar1 = lift_icall((void *)(*plVar2 + 0x30), (void *)plVar2);
   ScrollModule_addScrollBar(*(ScrollModule **)self,uVar1,0.0);
   ScrollModule_setScrollBarAlpha(*(ScrollModule **)self,0.0);
   return;

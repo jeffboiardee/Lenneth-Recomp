@@ -18,4 +18,4 @@ ss_FuncParticleElementTransSpeed_updateParticle(FuncParticleElementTransSpeed *s
   return;
 }
 
-
+static lift_fn_register lift_reg_ss_FuncParticleElementTransSpeed_updateParticle_3157c8(0x3157c8UL, (void *)static_cast<void (*)(FuncParticleElementTransSpeed *, SsEffectElementBase *, SsEffectRenderEmitter *, SsEffectRenderParticle *)>(&ss_FuncParticleElementTransSpeed_updateParticle));

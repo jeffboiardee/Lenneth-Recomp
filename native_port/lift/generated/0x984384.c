@@ -140,4 +140,4 @@ LAB_00984458:
   return 1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_consume_input_884384(0x884384UL, (void *)static_cast<int (*)(long *)>(&lift_c_jpeg_consume_input));

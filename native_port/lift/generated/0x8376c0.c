@@ -65,4 +65,4 @@ cocos2d_AutoreleasePool_AutoreleasePool(AutoreleasePool *self,void *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_AutoreleasePool_AutoreleasePool_7376c0(0x7376c0UL, (void *)static_cast<void (*)(AutoreleasePool *, void *)>(&cocos2d_AutoreleasePool_AutoreleasePool));

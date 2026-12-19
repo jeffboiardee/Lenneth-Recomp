@@ -53,4 +53,4 @@ void lift_c_jinit_marker_reader(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_marker_reader_889820(0x889820UL, (void *)static_cast<void (*)(long)>(&lift_c_jinit_marker_reader));

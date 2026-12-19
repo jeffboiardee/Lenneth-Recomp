@@ -20,4 +20,4 @@ void lift_c_png_destroy_info_struct(long param_1,undefined8 *param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_destroy_info_struct_8515f8(0x8515f8UL, (void *)static_cast<void (*)(long, undefined8 *)>(&lift_c_png_destroy_info_struct));

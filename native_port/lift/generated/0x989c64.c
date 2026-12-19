@@ -24,7 +24,7 @@ void lift_c_jpeg_calc_output_dimensions(long *param_1)
     lVar9 = *param_1;
     *(int *)(lVar9 + 0x2c) = *(int *)((long)param_1 + 0x24);
     *(undefined4 *)(lVar9 + 0x28) = 0x15;
-    lift_icall((void *)(*param_1));
+    lift_icall((void *)(*param_1), (void *)param_1);
   }
   jpeg_core_output_dimensions(param_1);
   lVar9 = param_1[0x26];
@@ -157,4 +157,4 @@ LAB_00989ec4:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_calc_output_dimensions_889c64(0x889c64UL, (void *)static_cast<void (*)(long *)>(&lift_c_jpeg_calc_output_dimensions));

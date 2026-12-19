@@ -22,4 +22,4 @@ void __thiscall cocos2d_RenderState_StateBlock_setBlendDst(StateBlock *self,int 
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderState_StateBlock_setBlendDst_77c750(0x77c750UL, (void *)static_cast<void (*)(StateBlock *, int)>(&cocos2d_RenderState_StateBlock_setBlendDst));

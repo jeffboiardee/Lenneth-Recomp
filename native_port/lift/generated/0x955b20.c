@@ -18,4 +18,4 @@ ulong lift_c_png_gamma_correct(long param_1,undefined4 param_2,undefined4 param_
   return uVar2;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_gamma_correct_855b20(0x855b20UL, (void *)static_cast<ulong (*)(long, undefined4, undefined4)>(&lift_c_png_gamma_correct));

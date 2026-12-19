@@ -13,4 +13,4 @@ undefined8 lift_c_png_get_rowbytes(long param_1,long param_2)
   return *(undefined8 *)(param_2 + 0x10);
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_get_rowbytes_858c08(0x858c08UL, (void *)static_cast<undefined8 (*)(long, long)>(&lift_c_png_get_rowbytes));

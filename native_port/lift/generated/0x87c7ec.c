@@ -22,4 +22,4 @@ void __thiscall cocos2d_RenderState_StateBlock_setDepthTest(StateBlock *self,boo
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderState_StateBlock_setDepthTest_77c7ec(0x77c7ecUL, (void *)static_cast<void (*)(StateBlock *, bool)>(&cocos2d_RenderState_StateBlock_setDepthTest));

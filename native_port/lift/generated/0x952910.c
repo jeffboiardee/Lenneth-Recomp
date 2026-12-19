@@ -102,4 +102,4 @@ LAB_0095294c:
   return (uVar2 & 8) != 0;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_check_fp_number_852910(0x852910UL, (void *)static_cast<bool (*)(long, ulong, uint *, ulong *)>(&lift_c_png_check_fp_number));

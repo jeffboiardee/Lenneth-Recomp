@@ -23,4 +23,4 @@ void __thiscall cocos2d_EventCustom_EventCustom(EventCustom *self,void *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_EventCustom_EventCustom_73ff2c(0x73ff2cUL, (void *)static_cast<void (*)(EventCustom *, void *)>(&cocos2d_EventCustom_EventCustom));

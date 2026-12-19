@@ -114,4 +114,4 @@ LAB_00960308:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_FUN_0096026c_86026c(0x86026cUL, (void *)static_cast<void (*)(uint *, long)>(&lift_c_FUN_0096026c));

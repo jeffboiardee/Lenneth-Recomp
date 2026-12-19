@@ -25,4 +25,4 @@ void cocos2d_call_zseek64(zlib_filefunc64_32_def_s *param_1,void *param_2,ulongl
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_call_zseek64_7d963c(0x7d963cUL, (void *)static_cast<void (*)(zlib_filefunc64_32_def_s *, void *, ulonglong, int)>(&cocos2d_call_zseek64));

@@ -54,4 +54,4 @@ ulong lift_c_uncompress(undefined8 param_1,ulong *param_2,undefined8 param_3,ulo
   return 0xfffffffb;
 }
 
-
+static lift_fn_register lift_reg_lift_c_uncompress_8bf6f4(0x8bf6f4UL, (void *)static_cast<ulong (*)(undefined8, ulong *, undefined8, ulong)>(&lift_c_uncompress));

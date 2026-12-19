@@ -53,4 +53,4 @@ undefined8 FUN_00986a94(long *param_1)
   return 1;
 }
 
-
+static lift_fn_register lift_reg_FUN_00986a94_886a94(0x886a94UL, (void *)static_cast<undefined8 (*)(long *)>(&FUN_00986a94));

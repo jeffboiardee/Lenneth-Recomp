@@ -15,4 +15,4 @@ ss_FuncParticleTurnToDirectionEnabled_initializeParticle(FuncParticleTurnToDirec
   return;
 }
 
-
+static lift_fn_register lift_reg_ss_FuncParticleTurnToDirectionEnabled_initializeParticle_31607c(0x31607cUL, (void *)static_cast<void (*)(FuncParticleTurnToDirectionEnabled *, SsEffectElementBase *, SsEffectRenderEmitter *, SsEffectRenderParticle *)>(&ss_FuncParticleTurnToDirectionEnabled_initializeParticle));

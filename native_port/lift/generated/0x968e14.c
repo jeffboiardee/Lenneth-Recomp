@@ -82,4 +82,4 @@ joined_r0x00968f68:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_IHDR_868e14(0x868e14UL, (void *)static_cast<void (*)(long, undefined8, int)>(&lift_c_png_handle_IHDR));

@@ -17,4 +17,4 @@ void __thiscall cocos2d_Data_Data(Data *self,Data *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Data_Data_73b3ac(0x73b3acUL, (void *)static_cast<void (*)(Data *, Data *)>(&cocos2d_Data_Data));

@@ -49,4 +49,4 @@ ScrollModule_ScrollModule(ScrollModule *self,float param_1,float param_2,int par
   return;
 }
 
-
+static lift_fn_register lift_reg_ScrollModule_ScrollModule_3b3d40(0x3b3d40UL, (void *)static_cast<void (*)(ScrollModule *, float, float, int, float, float, Node *)>(&ScrollModule_ScrollModule));

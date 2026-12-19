@@ -106,4 +106,4 @@ void lift_c_jinit_d_main_controller(long *param_1,int param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_d_main_controller_8a3730(0x8a3730UL, (void *)static_cast<void (*)(long *, int)>(&lift_c_jinit_d_main_controller));

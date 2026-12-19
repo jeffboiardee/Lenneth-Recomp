@@ -42,4 +42,4 @@ void lift_c_png_handle_gAMA(long param_1,undefined8 param_2,int param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_gAMA_869268(0x869268UL, (void *)static_cast<void (*)(long, undefined8, int)>(&lift_c_png_handle_gAMA));

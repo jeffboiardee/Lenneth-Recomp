@@ -30,4 +30,4 @@ void cocos2d_GL_invalidateStateCache(void)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_GL_invalidateStateCache_78c1c8(0x78c1c8UL, (void *)static_cast<void (*)()>(&cocos2d_GL_invalidateStateCache));

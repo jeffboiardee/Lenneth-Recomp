@@ -36,4 +36,4 @@ LAB_00950cb0:
   return iVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_sig_cmp_850c58(0x850c58UL, (void *)static_cast<unsigned long (*)(long, ulong, size_t)>(&lift_c_png_sig_cmp));

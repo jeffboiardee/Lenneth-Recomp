@@ -27,4 +27,4 @@ void __thiscall cocos2d_Node_addChild(Node *self,Node *param_1,int param_2,int p
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Node_addChild_700780(0x700780UL, (void *)static_cast<void (*)(Node *, Node *, int, int)>(&cocos2d_Node_addChild));

@@ -2912,7 +2912,9 @@ void FLabel_setNode(FLabel *self,Node *param_1);
 template <class... A> inline long GooglePlayGamesManager_GooglePlayGamesInit(A... a) { return lift_fcall(0x2f00a0UL, a...); }
 template <class... A> inline long Lib_FileManager_getSavePathStatic(A... a) { return lift_fcall(0x301be8UL, a...); }
 extern "C" long Lib_GameManager_initModeIPhoneX(...);
-template <class... A> inline long ScrollModule_addButton(A... a) { return lift_fcall(0x3b48c0UL, a...); }
+void ScrollModule_addButton(ScrollModule *self,StInfoSSAE *param_1);
+// Callers pass the receiver and button as other pointer types; forward them to the typed body.
+template <class P, class Q> inline void ScrollModule_addButton(P self, Q button) { ScrollModule_addButton((ScrollModule *)(uintptr_t)self, (StInfoSSAE *)(uintptr_t)button); }
 template <class... A> inline long ScrollModule_dtor(A... a) { return lift_fcall(0x3b40c0UL, a...); }
 undefined8 ScrollModule_getClipNode(ScrollModule *self);
 void ScrollModule_resetButtonList(ScrollModule *self);
@@ -6112,7 +6114,7 @@ void Title_FieldMove(ACTIONDATA *param_1);
 undefined8 CCD_IsRead(void);
 void Title_FieldLoad(int param_1);
 #define PTR_MapTable_00bc4bc0 LIFT_DATA_AT(0xac4bc0)
-void CSoundDriver_SetVolumeBalance(uchar param_1,uchar param_2);
+void CSoundDriver_SetVolumeBalance(void *self,uchar param_2,uchar param_3);
 void CSoundDriver_StopSE(CSoundDriver *self,uint param_1);
 template <class... A> inline long Title_GetHeroineFileNo(A... a) { return lift_fcall(0x5ed32cUL, a...); }
 extern "C" void Title_InitEnvCampMode(void);
@@ -7355,10 +7357,10 @@ extern unsigned char LAB_0043ae8c[1];
 #define _UNK_009de178 LIFT_DATA_AT(0x8de178)
 void Title_TitleMainPloDecision(Title *self,void *param_1);
 void CMenuOption_Draw(CMenuOption *self);
-void CMenuLibrary_Action(CMenuLibrary *self);
-void CMenuLibMovie_CMenuLibMovie(CMenuLibMovie *self);
-void CMenuLibSound_CMenuLibSound(CMenuLibSound *self);
-void CMenuLibVoice_CMenuLibVoice(CMenuLibVoice *self);
+template <class... A> inline long CMenuLibrary_Action(A... a) { return lift_fcall(0x331408UL, a...); }
+template <class... A> inline long CMenuLibMovie_CMenuLibMovie(A... a) { return lift_fcall(0x32fd40UL, a...); }
+template <class... A> inline long CMenuLibSound_CMenuLibSound(A... a) { return lift_fcall(0x328d60UL, a...); }
+template <class... A> inline long CMenuLibVoice_CMenuLibVoice(A... a) { return lift_fcall(0x33bbd4UL, a...); }
 extern unsigned char LAB_0043165c[1];
 void fine_lib_Lib_CRISoundManager_addFade(Lib_CRISoundManager *self,int param_1,CriAtomExFaderConfigTag *param_2,void *param_3,
           int param_4);
@@ -7377,3 +7379,4 @@ extern unsigned char LAB_0043c07c[1];
 #define PTR_vtable_00bbff38 LIFT_DATA_AT(0xabff38)
 #define PTR_vtable_00bc0068 LIFT_DATA_AT(0xac0068)
 #define PTR_vtable_00bc11a8 LIFT_DATA_AT(0xac11a8)
+void CMenuLibrary_Draw(CMenuLibrary *self);

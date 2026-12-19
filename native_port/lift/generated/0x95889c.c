@@ -23,4 +23,4 @@ void lift_c_png_chunk_report(long param_1,undefined8 param_2,int param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_chunk_report_85889c(0x85889cUL, (void *)static_cast<void (*)(long, undefined8, int)>(&lift_c_png_chunk_report));

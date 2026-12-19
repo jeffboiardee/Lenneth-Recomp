@@ -15,4 +15,4 @@ void lift_c_jpeg_destroy(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_destroy_881ba8(0x881ba8UL, (void *)static_cast<void (*)(long)>(&lift_c_jpeg_destroy));

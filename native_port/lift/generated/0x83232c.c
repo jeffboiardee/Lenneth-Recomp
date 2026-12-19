@@ -16,4 +16,4 @@ void __thiscall cocos2d_Rect_Rect(Rect *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Rect_Rect_73232c(0x73232cUL, (void *)static_cast<void (*)(Rect *)>(&cocos2d_Rect_Rect));

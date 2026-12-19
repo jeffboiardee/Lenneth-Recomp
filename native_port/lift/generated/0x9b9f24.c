@@ -1719,4 +1719,4 @@ LAB_009ba758:
   return iVar6;
 }
 
-
+static lift_fn_register lift_reg_lift_c_inflate_8b9f24(0x8b9f24UL, (void *)static_cast<int (*)(long *, int)>(&lift_c_inflate));

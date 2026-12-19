@@ -17,4 +17,4 @@ int __thiscall cocos2d_Application_run(Application *self)
   return -(uVar1 & 1);
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Application_run_5f1e9c(0x5f1e9cUL, (void *)static_cast<int (*)(Application *)>(&cocos2d_Application_run));

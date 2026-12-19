@@ -64,7 +64,7 @@ void __thiscall LiteDraw_drawFadeSlant(LiteDraw *self,uint param_1,float param_2
   lVar1 = tpidr_el0;
   local_88 = *(long *)(lVar1 + 0x28);
   plVar4 = (long *)lift_icall((void *)(**(long **)((unsigned char *)self) + 0x250), *(long **)((unsigned char *)self));
-  pSVar5 = (Size *)lift_icall((void *)(*plVar4 + 0x158));
+  pSVar5 = (Size *)lift_icall((void *)(*plVar4 + 0x158), (void *)plVar4);
   cocos2d_Size_Size((Size *)&local_108,pSVar5);
   fVar19 = local_108;
   if (local_108 < fStack_104) {

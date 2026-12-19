@@ -32,4 +32,4 @@ ss_FuncParticleElementTransColor_updateParticle(FuncParticleElementTransColor *s
   return;
 }
 
-
+static lift_fn_register lift_reg_ss_FuncParticleElementTransColor_updateParticle_315b7c(0x315b7cUL, (void *)static_cast<void (*)(FuncParticleElementTransColor *, SsEffectElementBase *, SsEffectRenderEmitter *, SsEffectRenderParticle *)>(&ss_FuncParticleElementTransColor_updateParticle));

@@ -11,4 +11,4 @@ void lift_c_jpeg_get_large(undefined8 param_1,size_t param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_get_large_8914ec(0x8914ecUL, (void *)static_cast<void (*)(undefined8, size_t)>(&lift_c_jpeg_get_large));

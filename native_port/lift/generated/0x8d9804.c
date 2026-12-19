@@ -23,4 +23,4 @@ void cocos2d_fill_fopen64_filefunc(zlib_filefunc64_def_s *param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_fill_fopen64_filefunc_7d9804(0x7d9804UL, (void *)static_cast<void (*)(zlib_filefunc64_def_s *)>(&cocos2d_fill_fopen64_filefunc));

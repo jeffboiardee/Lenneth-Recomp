@@ -121,4 +121,4 @@ WindowManager_BUTTON_DATA_BUTTON_DATA(FLabel *param_1_00,undefined8 param_2_00,f
   return;
 }
 
-
+static lift_fn_register lift_reg_WindowManager_BUTTON_DATA_BUTTON_DATA_3acd28(0x3acd28UL, (void *)static_cast<void (*)(FLabel *, undefined8, float, float, BUTTON_DATA *, ScrollModule *, undefined4, char *, long, uint, uint)>(&WindowManager_BUTTON_DATA_BUTTON_DATA));

@@ -58,4 +58,4 @@ void lift_c_png_handle_pHYs(long param_1,long param_2,int param_3)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_handle_pHYs_86a6dc(0x86a6dcUL, (void *)static_cast<void (*)(long, long, int)>(&lift_c_png_handle_pHYs));

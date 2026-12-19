@@ -18,4 +18,4 @@ int lift_c_png_get_uint_31(undefined8 param_1,byte *param_2)
   return iVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_get_uint_31_8688e4(0x8688e4UL, (void *)static_cast<int (*)(undefined8, byte *)>(&lift_c_png_get_uint_31));

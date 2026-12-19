@@ -270,4 +270,4 @@ LAB_009864ac:
   return 1;
 }
 
-
+static lift_fn_register lift_reg_FUN_00986284_886284(0x886284UL, (void *)static_cast<undefined8 (*)(long *, undefined4, undefined4, undefined4)>(&FUN_00986284));

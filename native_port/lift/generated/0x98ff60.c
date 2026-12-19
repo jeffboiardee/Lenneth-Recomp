@@ -43,7 +43,7 @@ LAB_009900bc:
     lVar1 = *param_1;
     *(uint *)(lVar1 + 0x2c) = param_2;
     *(undefined4 *)(lVar1 + 0x28) = 0xf;
-    lift_icall((void *)(*param_1));
+    lift_icall((void *)(*param_1), (void *)param_1);
   }
   lVar1 = lVar5 + (long)(int)param_2 * 8;
   plVar2 = (long *)(*(long **)(lVar1 + 0x78));

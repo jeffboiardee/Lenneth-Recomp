@@ -194,4 +194,4 @@ LAB_0096f1d4:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_invert_86f024(0x86f024UL, (void *)static_cast<void (*)(long, byte *)>(&lift_c_png_do_invert));

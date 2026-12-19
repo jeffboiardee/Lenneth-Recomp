@@ -124,4 +124,4 @@ LAB_0095d044:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_read_info_85cf9c(0x85cf9cUL, (void *)static_cast<void (*)(long, long)>(&lift_c_png_read_info));

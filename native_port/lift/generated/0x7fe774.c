@@ -13,4 +13,4 @@ void __thiscall cocos2d_Node_dtor(Node *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Node_dtor_6fe774(0x6fe774UL, (void *)static_cast<void (*)(Node *)>(&cocos2d_Node_dtor));

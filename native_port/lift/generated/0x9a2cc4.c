@@ -47,4 +47,4 @@ void lift_c_jinit_huff_decoder(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_huff_decoder_8a2cc4(0x8a2cc4UL, (void *)static_cast<void (*)(long)>(&lift_c_jinit_huff_decoder));

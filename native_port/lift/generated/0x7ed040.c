@@ -44,4 +44,4 @@ void __thiscall cocos2d_DrawNode_dtor(DrawNode *self)
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_DrawNode_dtor_6ed040(0x6ed040UL, (void *)static_cast<void (*)(DrawNode *)>(&cocos2d_DrawNode_dtor));

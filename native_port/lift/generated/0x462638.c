@@ -22,4 +22,4 @@ undefined4 __thiscall CampDataBaseManager_getMatPower(CampDataBaseManager *self)
   return *(undefined4 *)(*(long *)(((unsigned char *)this_00) + 0x28) + 8);
 }
 
-
+static lift_fn_register lift_reg_CampDataBaseManager_getMatPower_362638(0x362638UL, (void *)static_cast<undefined4 (*)(CampDataBaseManager *)>(&CampDataBaseManager_getMatPower));

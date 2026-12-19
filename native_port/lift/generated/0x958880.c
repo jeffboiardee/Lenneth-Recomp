@@ -15,4 +15,4 @@ void lift_c_png_chunk_benign_error(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_chunk_benign_error_858880(0x858880UL, (void *)static_cast<void (*)(long)>(&lift_c_png_chunk_benign_error));

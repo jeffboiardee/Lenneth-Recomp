@@ -22,4 +22,4 @@ void __thiscall cocos2d_RenderState_StateBlock_setDepthWrite(StateBlock *self,bo
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_RenderState_StateBlock_setDepthWrite_77c814(0x77c814UL, (void *)static_cast<void (*)(StateBlock *, bool)>(&cocos2d_RenderState_StateBlock_setDepthWrite));

@@ -82,4 +82,4 @@ LAB_00986c84:
   } while( true );
 }
 
-
+static lift_fn_register lift_reg_FUN_00986bac_886bac(0x886bacUL, (void *)static_cast<undefined8 (*)(long *)>(&FUN_00986bac));

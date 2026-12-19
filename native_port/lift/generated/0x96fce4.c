@@ -106,4 +106,4 @@ void lift_c_png_do_check_palette_indexes(long param_1,int *param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_do_check_palette_indexes_86fce4(0x86fce4UL, (void *)static_cast<void (*)(long, int *)>(&lift_c_png_do_check_palette_indexes));

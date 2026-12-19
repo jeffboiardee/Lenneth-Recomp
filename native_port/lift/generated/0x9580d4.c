@@ -26,4 +26,4 @@ ulong lift_c_png_safecat(long param_1,ulong param_2,ulong param_3,char *param_4)
   return uVar1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_safecat_8580d4(0x8580d4UL, (void *)static_cast<ulong (*)(long, ulong, ulong, char *)>(&lift_c_png_safecat));

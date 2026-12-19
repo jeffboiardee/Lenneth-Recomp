@@ -17,4 +17,4 @@ void lift_c_png_free(long param_1,long param_2)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_free_859ea8(0x859ea8UL, (void *)static_cast<void (*)(long, long)>(&lift_c_png_free));

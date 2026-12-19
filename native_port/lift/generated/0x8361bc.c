@@ -14,4 +14,4 @@ void __thiscall cocos2d_Vec3_Vec3(Vec3 *self,float param_1,float param_2,float p
   return;
 }
 
-
+static lift_fn_register lift_reg_cocos2d_Vec3_Vec3_7361bc(0x7361bcUL, (void *)static_cast<void (*)(Vec3 *, float, float, float)>(&cocos2d_Vec3_Vec3));

@@ -64,4 +64,4 @@ undefined8 lift_c_png_colorspace_set_sRGB(undefined8 param_1,undefined8 *param_2
   return 1;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_colorspace_set_sRGB_8553b0(0x8553b0UL, (void *)static_cast<undefined8 (*)(undefined8, undefined8 *, uint)>(&lift_c_png_colorspace_set_sRGB));

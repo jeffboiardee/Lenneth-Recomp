@@ -216,4 +216,4 @@ LAB_00985e94:
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jpeg_core_output_dimensions_885d4c(0x885d4cUL, (void *)static_cast<void (*)(long)>(&lift_c_jpeg_core_output_dimensions));

@@ -25,4 +25,4 @@ void lift_c_jinit_input_controller(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_jinit_input_controller_886210(0x886210UL, (void *)static_cast<void (*)(long)>(&lift_c_jinit_input_controller));

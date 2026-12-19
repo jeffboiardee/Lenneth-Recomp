@@ -23,7 +23,7 @@ void __thiscall ss_SsEffectRenderV2_clearEmitterList(SsEffectRenderV2 *self)
     while( true ) {
       plVar3 = (long *)(plVar1);
       if (plVar2 != (long *)0x0) {
-        lift_icall((void *)(*plVar2 + 8));
+        lift_icall((void *)(*plVar2 + 8), (void *)plVar2);
         plVar3 = (long *)(*(long **)(((unsigned char *)self) + 0x10));
         plVar4 = (long *)(*(long **)(((unsigned char *)self) + 0x18));
       }

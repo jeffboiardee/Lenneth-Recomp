@@ -14,4 +14,4 @@ void lift_c_png_reset_crc(long param_1)
   return;
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_reset_crc_850cf8(0x850cf8UL, (void *)static_cast<void (*)(long)>(&lift_c_png_reset_crc));

@@ -50,7 +50,7 @@ void __thiscall ss_SsEffectRenderV2_reload(SsEffectRenderV2 *self)
     while( true ) {
       plVar14 = (long *)(plVar10);
       if (plVar8 != (long *)0x0) {
-        lift_icall((void *)(*plVar8 + 8));
+        lift_icall((void *)(*plVar8 + 8), (void *)plVar8);
         plVar14 = (long *)(*(long **)(((unsigned char *)self) + 0x10));
         plVar15 = (long *)(*(long **)(((unsigned char *)self) + 0x18));
       }

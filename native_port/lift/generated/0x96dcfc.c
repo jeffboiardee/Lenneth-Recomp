@@ -55,4 +55,4 @@ LAB_0096dd90:
   png_error(param_1,pcVar4);
 }
 
-
+static lift_fn_register lift_reg_lift_c_png_set_PLTE_86dcfc(0x86dcfcUL, (void *)static_cast<void (*)(long, long, void *, uint)>(&lift_c_png_set_PLTE));
