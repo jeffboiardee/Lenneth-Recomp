@@ -370,13 +370,20 @@ struct DataView {
 // FileUtils::writeDataToFile(cocos2d::Data const&, std::string const&), 0x72589c. Converts the path
 // through getSuitableFOpen (identity here) and writes the Data's bytes with stdio.
 bool file_utils_write_data_to_file(const void *self, const DataView *data, const std::string &path) {
+    // Host divergence: writes to <path>.tmp and renames it over <path>, so a crash mid-write never leaves a
+    // truncated save behind.
     const std::string fopen_path = file_utils_get_suitable_fopen(self, path);
-    std::FILE *stream = std::fopen(fopen_path.c_str(), "wb");
+    const std::string tmp_path = fopen_path + ".tmp";
+    std::FILE *stream = std::fopen(tmp_path.c_str(), "wb");
     if (stream == nullptr) {
         return false;
     }
-    std::fwrite(data->bytes, static_cast<std::size_t>(data->size), 1, stream);
-    std::fclose(stream);
+    const std::size_t size = static_cast<std::size_t>(data->size);
+    const bool ok = size == 0 || std::fwrite(data->bytes, size, 1, stream) == 1;
+    if (std::fclose(stream) != 0 || !ok || std::rename(tmp_path.c_str(), fopen_path.c_str()) != 0) {
+        std::remove(tmp_path.c_str());
+        return false;
+    }
     return true;
 }
 
