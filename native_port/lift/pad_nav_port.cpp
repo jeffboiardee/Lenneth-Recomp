@@ -183,10 +183,21 @@ void move_focus(const Button *to) {
     g_nav.phase = Phase::Gap;  // one frame with no touch, so the old button resets without a release
 }
 
+// While the keyboard drives the menus, slots 1-4 are emptied: a stale touch left in one would otherwise match
+// another button, which then takes the confirm's "release for any slot" as its own.
+void clear_other_slots(unsigned char *cursor) {
+    for (int i = 1; i < 5; ++i) {
+        wr<std::int32_t>(cursor, 0x18 + 4 * i, -10000);
+        wr<std::int32_t>(cursor, 0x2c + 4 * i, -10000);
+        cursor[0x40 + i] = cursor[0x45 + i] = cursor[0x4a + i] = 0;
+    }
+}
+
 void write_slot0(unsigned char *cursor, const Button &b, bool trig, bool push, bool release) {
     const std::int32_t x = static_cast<std::int32_t>(std::lround(b.cx));
     const std::int32_t y = static_cast<std::int32_t>(std::lround(b.cy));
-    if (rd<std::int32_t>(cursor, 0x14) < 1) wr<std::int32_t>(cursor, 0x14, 1);
+    clear_other_slots(cursor);
+    wr<std::int32_t>(cursor, 0x14, 1);
     wr<std::int32_t>(cursor, 0x08, x);
     wr<std::int32_t>(cursor, 0x0c, y);
     wr<std::int32_t>(cursor, 0x18, x);
@@ -201,6 +212,7 @@ void clear_slot0(unsigned char *cursor) {
     cursor[0x40] = cursor[0x45] = cursor[0x4a] = 0;
     wr<std::int32_t>(cursor, 0x18, -10000);
     wr<std::int32_t>(cursor, 0x2c, -10000);
+    clear_other_slots(cursor);
 }
 
 }  // namespace
@@ -241,6 +253,13 @@ void pad_nav_apply_cursor() {
     if (focus == nullptr) {
         g_nav.phase = Phase::Idle;
         return;
+    }
+    static const bool trace_state = std::getenv("VALKYRIE_NAV_TRACE_STATE") != nullptr;
+    if (trace_state) {
+        const unsigned char *s = static_cast<const unsigned char *>(focus->ssae);
+        std::fprintf(stderr, "navst: phase %d cnt %d hold %d long %d d %d rel %d play %d frame %d rev %d/%d anim %d/%d\n",
+                     static_cast<int>(g_nav.phase), rd<std::int32_t>(s, 0x14), s[0x10], s[0xf], s[0xd], s[0xc], s[0xa0],
+                     rd<std::int32_t>(s, 0x98), s[0xa2], s[0xa3], rd<std::int32_t>(s, 0x20), rd<std::int32_t>(s, 0x24));
     }
 
     switch (g_nav.phase) {
