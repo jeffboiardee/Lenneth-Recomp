@@ -421,10 +421,29 @@ int pthread_setspecific(pthread_key_t key, void* value);
 // resolved through the function table. Ghidra's signatures are unknown, so the
 // callee is typed from the arguments as printed. The result is returned as a word, which
 // covers integer and pointer results printed as scalar assignments.
+// Ghidra prints float constants and float arithmetic mixed with them as double, so a float parameter often
+// arrives as a double argument. AArch64 passes both in the same register (s0 is the low half of d0), so the
+// callee would read the low bits of the double. lift_call_args passes each double as float unless the original
+// function takes a double (lift_takes_double, from the list in double_param_fns.cpp).
+bool lift_takes_double(unsigned long vaddr);
+template <class T> struct lift_demote { typedef T type; };
+template <> struct lift_demote<double> { typedef float type; };
+template <class R, typename... A>
+static inline R lift_call_args(unsigned long target, A... args) {
+    void *fn = lift_resolve(target);
+    if constexpr ((std::is_same<A, double>::value || ...)) {
+        if (!lift_takes_double(target)) {
+            return reinterpret_cast<R (*)(typename lift_demote<A>::type...)>(fn)(
+                static_cast<typename lift_demote<A>::type>(args)...);
+        }
+    }
+    return reinterpret_cast<R (*)(A...)>(fn)(args...);
+}
+
 template <typename... A>
 static inline long lift_icall(void *slot, A... args) {
     unsigned long target = *reinterpret_cast<unsigned long *>(slot);
-    return reinterpret_cast<long (*)(A...)>(lift_resolve(target))(args...);
+    return lift_call_args<long>(target, args...);
 }
 
 // lift_icall with an explicit result type, for virtuals whose result is not an integer word (a float comes back in
@@ -432,13 +451,13 @@ static inline long lift_icall(void *slot, A... args) {
 template <typename R, typename... A>
 static inline R lift_icall_r(void *slot, A... args) {
     unsigned long target = *reinterpret_cast<unsigned long *>(slot);
-    return reinterpret_cast<R (*)(A...)>(lift_resolve(target))(args...);
+    return lift_call_args<R>(target, args...);
 }
 
 // Calls the function at original vaddr `fn`, as read from a vtable or other stored value.
 template <typename... A>
 static inline long lift_fcall(unsigned long fn, A... args) {
-    return reinterpret_cast<long (*)(A...)>(lift_resolve(fn))(args...);
+    return lift_call_args<long>(fn, args...);
 }
 
 // A code address used as a value (jump-table or state-machine target). Converts to whatever

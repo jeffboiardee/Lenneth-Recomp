@@ -279,3 +279,11 @@ extern "C" void lift_trap_152(void) __asm__("__Z15Camp_MessageOutP14windowdata_t
 extern "C" void lift_trap_152(void) { lift_trap_report("__Z15Camp_MessageOutP14windowdata_taghihi"); }
 extern "C" void lift_trap_153(void) __asm__("__Z22Camp_GetMessageToAsciiiPc");
 extern "C" void lift_trap_153(void) { lift_trap_report("__Z22Camp_GetMessageToAsciiiPc"); }
+extern "C" void lift_trap_154(void) __asm__("_FUN_005ca0dc");
+extern "C" void lift_trap_154(void) { lift_trap_report("_FUN_005ca0dc"); }
+extern "C" void lift_trap_155(void) __asm__("__Z44fine_lib_Lib_CRISoundManager_changeSEGamePanP19Lib_CRISoundManagerii");
+extern "C" void lift_trap_155(void) { lift_trap_report("__Z44fine_lib_Lib_CRISoundManager_changeSEGamePanP19Lib_CRISoundManagerii"); }
+extern "C" void lift_trap_156(void) __asm__("__Z47fine_lib_Lib_CRISoundManager_changeSEGameVolumeiiiii");
+extern "C" void lift_trap_156(void) { lift_trap_report("__Z47fine_lib_Lib_CRISoundManager_changeSEGameVolumeiiiii"); }
+extern "C" void lift_trap_157(void) __asm__("__Z55fine_lib_Lib_CRISoundManager_set_reservation_sound_dataP19Lib_CRISoundManageriii");
+extern "C" void lift_trap_157(void) { lift_trap_report("__Z55fine_lib_Lib_CRISoundManager_set_reservation_sound_dataP19Lib_CRISoundManageriii"); }

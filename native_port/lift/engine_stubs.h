@@ -6055,3 +6055,34 @@ void CMenuNewGame_Draw(CMenuNewGame *self);
 template <class... A> inline long cocos2d_GLProgramState_dtor(A... a) { return lift_fcall(0x7735a8UL, a...); }
 extern unsigned char LAB_008736d4[1];
 extern unsigned char LAB_00873718[1];
+void Title_TitleNewGameDecision(Title *self,void *param_1);
+undefined8 CSoundDriver_PlaySE(CSoundDriver *self,uint param_1,undefined8 param_3,uint param_4); void CSoundDriver_PlaySE(int param_1,uchar *param_2,ushort param_3,int param_4,int *param_5,int param_6,
+               int param_7,int param_8);
+unsigned long CVPDataBase_getIsMuteSe(CVPDataBase *self);
+int CSoundDriver_PlaySE_vag(CSoundDriver *self,undefined4 param_1,undefined8 param_2,uint param_4,char param_5,
+          undefined8 param_6,undefined4 param_7,undefined4 param_8,undefined4 param_9,
+          undefined4 param_10);
+extern "C" long CSoundDriver_pspSasPlay(...);
+extern "C" long CSoundDriver_pspSasSetDefParam(...);
+void CSoundDriver_setSeVolumePan(CSoundDriver *self,int param_1,int param_2,int param_3);
+#define DAT_00a10cec LIFT_DATA_AT(0x910cec)
+extern unsigned char LAB_005c6fcc[1];
+void fine_lib_Lib_CRISoundManager_changeSEGamePan(Lib_CRISoundManager *self,int param_1,int param_2);
+undefined4 xpLibgte_rcos(int param_1);
+undefined4 xpLibgte_rsin(int param_1);
+#define DAT_00a10d60 LIFT_DATA_AT(0x910d60)
+#define DAT_00d50b80 LIFT_DATA_AT(0xc50b80)
+#define DAT_00d50b88 LIFT_DATA_AT(0xc50b88)
+#define DAT_00d50b90 LIFT_DATA_AT(0xc50b90)
+#define DAT_00d50b98 LIFT_DATA_AT(0xc50b98)
+#define DAT_00d50ba0 LIFT_DATA_AT(0xc50ba0)
+#define DAT_00d50ba8 LIFT_DATA_AT(0xc50ba8)
+#define DAT_00d50d00 LIFT_DATA_AT(0xc50d00)
+#define DAT_00d50d08 LIFT_DATA_AT(0xc50d08)
+#define DAT_00d50d10 LIFT_DATA_AT(0xc50d10)
+#define DAT_00d50d18 LIFT_DATA_AT(0xc50d18)
+undefined4 CVPDataBase_GetConfigEnvSeVal(CVPDataBase *self);
+#define DAT_009e9d5c LIFT_DATA_AT(0x8e9d5c)
+#define DAT_009edd60 LIFT_DATA_AT(0x8edd60)
+extern unsigned char LAB_005ca26c[1];
+void fine_lib_Lib_CRISoundManager_changeSEGameVolume(int param_1,int param_2,int param_3,int param_4,int param_5);
