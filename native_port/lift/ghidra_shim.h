@@ -361,6 +361,9 @@ void lift_string_lift_string(lift_string* self, const char* text);
 void lift_string_assign(lift_string* self, const char* text, unsigned long length);
 // std::string::append(const char*, size_t) on a libc++ blob (void* so array-typed locals convert too).
 void lift_string_append(void* self, const char* text, unsigned long length);
+// libc++ vector<string>::__emplace_back_slow_path<const char*&, const char*&>: grows the vector at vec
+// (begin/end/cap words) and appends string(first, last) in the NDK layout.
+void lift_vector_string_emplace_range(void* vec, const char* first, const char* last);
 // Lifted bodies address string blobs through byte pointers and raw frame arrays; those calls cast the object
 // pointer. The exact lift_string* overloads above are excluded so these cannot recurse.
 template <class P, class = std::enable_if_t<!std::is_same_v<P, lift_string*>>>

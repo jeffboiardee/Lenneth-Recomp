@@ -26,7 +26,7 @@ CDLCPropBoard_Init(CDLCPropBoard *self,void *param_1,int param_2,int param_3,int
   undefined *puVar12;
   
   *(int *)(((unsigned char *)self) + 0x60) = param_4;
-  pNVar5 = (Node *)ScrollModule_getClipNode(param_1);
+  pNVar5 = (Node *)ScrollModule_getClipNode((ScrollModule *)param_1);
   puVar4 = (decltype(puVar4))lift_load(&PTR_CMenuDLCPropPosTbl_00bc1a18, 0, 8);
   lVar9 = 0;
   iVar2 = *(int *)((*(unsigned char **)&PTR_CMenuDLCPropPosTbl_00bc1a18) + 0x5d8);

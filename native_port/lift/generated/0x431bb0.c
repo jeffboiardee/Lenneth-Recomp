@@ -33,7 +33,7 @@ void FUN_00431bb0(undefined8 param_1,undefined8 param_2,undefined8 param_3,undef
   uStack_80 = param_7;
   local_78 = param_8;
   local_70 = (undefined1 *)register0x00000008;
-  __vsprintf_chk(param_1,0,0x10,"%d",&local_70);
+  snprintf((char *)param_1,0x10,"%d",(int)param_4);
   if (*(long *)(lVar1 + 0x28) != lVar2) {
                     /* WARNING: Subroutine does not return */
     __stack_chk_fail();

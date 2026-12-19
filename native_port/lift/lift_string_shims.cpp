@@ -81,3 +81,19 @@ void lift_string_append(void* self, const char* text, unsigned long length) {
     current.append(text, length);
     lift_string_assign(dst, current.data(), current.size());
 }
+
+void lift_vector_string_emplace_range(void* vec, const char* first, const char* last) {
+    unsigned char** v = static_cast<unsigned char**>(vec);
+    unsigned long size = (unsigned long)(v[1] - v[0]) / 24, cap = (unsigned long)(v[2] - v[0]) / 24;
+    if (size == cap) {
+        unsigned long ncap = cap ? cap * 2 : 1;
+        unsigned char* nb = static_cast<unsigned char*>(::operator new(ncap * 24));
+        if (size) std::memcpy(nb, v[0], size * 24);  // libc++ strings relocate bitwise
+        if (v[0]) ::operator delete(v[0]);
+        v[0] = nb; v[1] = nb + size * 24; v[2] = nb + ncap * 24;
+    }
+    lift_string* slot = reinterpret_cast<lift_string*>(v[1]);
+    std::memset(slot->lift_bytes, 0, sizeof slot->lift_bytes);
+    lift_string_assign(slot, first, (unsigned long)(last - first));
+    v[1] += 24;
+}

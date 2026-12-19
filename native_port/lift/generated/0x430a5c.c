@@ -120,7 +120,7 @@ void __thiscall CMenuLibrary_CMenuLibrary(CMenuLibrary *self)
     *(CVPDataBase **)puVar7 = pCVar14;
   }
                     /* try { // try from 00430c9c to 00430ce7 has its CatchHandler @ 004311a8 */
-  uVar12 = (decltype(uVar12))CVPDataBase_IsCheatEnable(pCVar14,0x80);
+  uVar12 = (decltype(uVar12))CVPDataBase_IsCheatEnable((undefined8)(uintptr_t)pCVar14,0x80);
   puVar9 = (decltype(puVar9))lift_load(&PTR_singleton_00bc59b8, 0, 8);
   puVar8 = (decltype(puVar8))lift_load(&PTR_singleton_00bc3b70, 0, 8);
   if ((uVar12 & 1) != 0) {
@@ -140,7 +140,7 @@ void __thiscall CMenuLibrary_CMenuLibrary(CMenuLibrary *self)
     *(CVPDataBase **)puVar7 = pCVar14;
   }
                     /* try { // try from 00430cf4 to 00430d1f has its CatchHandler @ 004311a8 */
-  uVar12 = (decltype(uVar12))CVPDataBase_IsCheatEnable(pCVar14,0x40);
+  uVar12 = (decltype(uVar12))CVPDataBase_IsCheatEnable((undefined8)(uintptr_t)pCVar14,0x40);
   if ((uVar12 & 1) != 0) {
     if (((*puVar8 & 1) == 0) && (iVar11 = __cxa_guard_acquire(lift_load(&PTR_singleton_00bc3b70, 0, 8)), iVar11 != 0))
     {
@@ -163,7 +163,7 @@ void __thiscall CMenuLibrary_CMenuLibrary(CMenuLibrary *self)
       *(CVPDataBase **)puVar7 = pCVar14;
     }
                     /* try { // try from 00430d80 to 00430d9f has its CatchHandler @ 004311ec */
-    uVar12 = (decltype(uVar12))CVPDataBase_IsCheatEnable(pCVar14,0x80);
+    uVar12 = (decltype(uVar12))CVPDataBase_IsCheatEnable((undefined8)(uintptr_t)pCVar14,0x80);
     pSVar15 = (StSaveData *)(*(StSaveData **)puVar8);
     if ((uVar12 & 1) == 0) {
       if (pSVar15 == (StSaveData *)0x0) {
@@ -196,7 +196,7 @@ void __thiscall CMenuLibrary_CMenuLibrary(CMenuLibrary *self)
   *(undefined2 *)(*(long *)(((unsigned char *)self) + 0x80) + 5) = 0x101;
   uVar16 = *(undefined8 *)(((unsigned char *)self) + 0x80);
                     /* try { // try from 00430e18 to 00430e2f has its CatchHandler @ 004311a4 */
-  FUN_00431bb0(acStack_88);
+  lift_fcall(0x331bb0UL,(void *)acStack_88,0,0,(int)((float)uVar19 / 12.0f * 100.0f));
   lift_string_lift_string(((lift_string *)frame_a0),acStack_88);
   pvVar4 = (void *)((ulong)((lift_string *)frame_a0) | 1);
   if (((byte)((unsigned char *)frame_a0)[0] & 1) != 0) {
@@ -255,6 +255,7 @@ void __thiscall CMenuLibrary_CMenuLibrary(CMenuLibrary *self)
     *(undefined8 *)(((unsigned char *)pSVar15) + 0x40) = 0xffffffffffffffff;
     *(undefined8 *)(((unsigned char *)pSVar15) + 0x38) = 0xffffffffffffffff;
   }
+  int lift_voice_have = 0, lift_voice_total = 0;
   if (*(short *)lift_load(&PTR_usVoiceSerialNumber_00bc1170, 0, 8) != 0) {
     lVar18 = 0;
     do {
@@ -271,15 +272,22 @@ void __thiscall CMenuLibrary_CMenuLibrary(CMenuLibrary *self)
         CVPSystemData_StSaveData_StSaveData(pSVar15);
         *(StSaveData **)puVar8 = pSVar15;
       }
+      lift_voice_have += (((unsigned char *)pSVar15)[0x38 + (iVar11 >> 3)] >> (iVar11 & 7)) & 1;
       iVar11 = iVar11 + 1;
     } while ((int)lVar18 != iVar11);
+    lift_voice_total = (int)lVar18;
   }
                     /* try { // try from 00430f9c to 00430fa7 has its CatchHandler @ 004311ac */
   CSprSSBP_StInfoSSAE_SetAutoButtonAnime(*(StInfoSSAE **)(((unsigned char *)self) + 0x88),1,false);
   *(undefined2 *)(*(long *)(((unsigned char *)self) + 0x88) + 5) = 0x101;
   uVar16 = *(undefined8 *)(((unsigned char *)self) + 0x88);
                     /* try { // try from 00430fe4 to 00430ffb has its CatchHandler @ 004311a0 */
-  FUN_00431bb0(acStack_88);
+  {
+    // disasm 0x330fa8-0x330fe0: percent = have/total*100, with (0, 1%] shown as 1
+    float r = (float)lift_voice_have / (float)lift_voice_total;
+    int pct = (r > 0.0f && !(r > 0.01f)) ? 1 : (int)(r * 100.0f);
+    lift_fcall(0x331bb0UL,(void *)acStack_88,0,0,pct);
+  }
   lift_string_lift_string(((lift_string *)frame_a0),acStack_88);
   pvVar4 = (void *)((ulong)((lift_string *)frame_a0) | 1);
   if (((byte)((unsigned char *)frame_a0)[0] & 1) != 0) {
