@@ -25,8 +25,8 @@
 | 8 | Other placeholders | Not started | The menu manager update, virtual pad update, number-sprite drawing, movie update, sound manager, window manager and the game database setup are still placeholders. Each one silently turns off part of the game. |
 | 9 | Global setup the game does at launch | Not started | Global objects are set up by hand as each one comes up. The game's own launch-time setup is not run as a whole yet. |
 | 10 | The game itself | Sized only | The game's first scene sets up correctly. The PlayStation emulation layer is about 440 small functions, partly done. The game logic itself is about 6,600 functions, ported in the usual "find the missing function, convert it" loop. |
-| 11 | Audio | Not started | Only placeholder sound code exists. The game's audio library (CRIWARE) is proprietary and won't be converted, so the host needs its own decoder or a replacement. |
-| 12 | Movies | Not started | Movie playback is a placeholder. Like audio, it needs a replacement on the host side. |
+| 11 | Audio | **In progress (audio worker)** | Only placeholder sound code exists. The game's audio library (CRIWARE) is proprietary and won't be converted, so the host needs its own decoder or a replacement. |
+| 12 | Movies | **In progress (movie worker)** | Movie playback is a placeholder. Like audio, it needs a replacement on the host side. |
 | 13 | Saves | Partial | The save location and save-data setup are ported. Writing and reading saves, and the GameCenter load (a placeholder), are not. |
 | 14 | Controller and keyboard menu navigation | Not started | Gamepad buttons are currently sent as keyboard keys. Menus built for touch still need a way to move between items with a controller; this depends on steps 5 and 10. |
 | 15 | Windows and Linux builds | Not started | Only macOS (Apple Silicon) has been built and run. The Windows (x64/ARM64) and Linux (x64/ARM64) setups haven't been tried. |
@@ -34,9 +34,20 @@
 
 **Order of work:** 5 → 6 → 7/8 → 10. Steps 11–13 can run alongside once the game gets past the title screen.
 
+## Workers
+
+Each worker has its own git worktree and branch, and the main worker merges the branches into `main`.
+
+| Worker | Steps | Notes |
+|---|---|---|
+| Main | 5 → 6 → 7/8 → 10 | Only this worker runs the conversion loop (`go.sh` and Ghidra). |
+| Audio | 11 | Writing its own sound decoder plus SDL audio output to replace the sound-manager placeholder. CRIWARE code is not converted. |
+| Movies | 12 | Reading the game's movie files and decoding the video on the host so the game's movie playback works. The movie audio is handed to the audio worker's output. |
+
 ## Change log
 
 - **2026-12-19:**
+  - The project is now in git (branch `main`). The audio and movie workers started on their own branches.
   - Step 4 is done: input reaches the game's own code.
   - The back-button banner is ported.
   - `play.sh` was added.
