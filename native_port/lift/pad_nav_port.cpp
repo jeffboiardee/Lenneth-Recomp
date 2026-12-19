@@ -57,8 +57,8 @@ enum class Phase { Idle, Gap, Press, Hold, Release };
 // button's release animation plays first and quick moves across a row do not ripple.
 constexpr int kFocusDelay = 16;
 // The press animation is held at this share of its length while the button is focused: the shrink is (nearly) done
-// and the highlight is at its brightest. Blurring lets the game play the rest.
-constexpr float kHoldShare = 0.45f;
+// and the highlight has just passed its peak (light background, darker text). Blurring lets the game play the rest.
+constexpr float kHoldShare = 0.56f;
 
 struct Nav {
     bool active = false;
