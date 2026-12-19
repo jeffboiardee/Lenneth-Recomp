@@ -13,7 +13,7 @@ void __thiscall cocos2d_FileUtilsAndroid_dtor(FileUtilsAndroid *self)
   *(undefined **)self = (*(unsigned char **)&PTR_vtable_00bc1698) + 0x10;
   puVar1 = (decltype(puVar1))lift_load(&PTR_obbfile_00bc53a8, 0, 8);
   if (*(long **)lift_load(&PTR_obbfile_00bc53a8, 0, 8) != (long *)0x0) {
-    lift_icall((void *)(**(long **)lift_load(&PTR_obbfile_00bc53a8, 0, 8) + 8));
+    { long *obb = *(long **)puVar1; lift_icall((void *)*(long *)(*obb + 8), (void *)obb); }  // virtual dtor (slot 1) on the obb file
     *(undefined8 *)puVar1 = 0;
   }
   cocos2d_FileUtils_dtor((FileUtils *)self);

@@ -21,7 +21,7 @@ void __thiscall ScrollModule_addButton(ScrollModule *self,StInfoSSAE *param_1)
   puVar1 = (undefined8 *)(*(undefined8 **)(((unsigned char *)self) + 0x50));
   local_30 = (StInfoSSAE *)(param_1);
   if (puVar1 == *(undefined8 **)(((unsigned char *)self) + 0x58)) {
-    lift_vector_push_back<CSprSSBP::StInfoSSAE*>((void *)
+    lift_vector_push_back<void *>((void *)
                (((unsigned char *)self) + 0x48),&local_30);
   }
   else {

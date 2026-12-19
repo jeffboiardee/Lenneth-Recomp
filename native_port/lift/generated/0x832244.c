@@ -13,3 +13,4 @@ void __thiscall cocos2d_Size_Size(Size *self)
 }
 
 
+static lift_fn_register lift_reg_cocos2d_Size_Size_v(0x732244UL, (void *)static_cast<void (*)(Size *)>(&cocos2d_Size_Size));

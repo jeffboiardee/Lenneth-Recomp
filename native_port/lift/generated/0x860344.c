@@ -17,3 +17,4 @@ cocos2d_Color4F_Color4F(Color4F *self,float param_1,float param_2,float param_3,
 }
 
 
+static lift_fn_register lift_reg_cocos2d_Color4F_Color4F_ffff(0x760344UL, (void *)static_cast<void (*)(Color4F *, float, float, float, float)>(&cocos2d_Color4F_Color4F));

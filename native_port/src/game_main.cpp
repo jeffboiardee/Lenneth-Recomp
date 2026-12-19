@@ -28,6 +28,7 @@ extern "C" jint JNI_OnLoad(JavaVM* vm, void* reserved);
 // Lifted FileUtilsAndroid::setassetmanager; native_port/lift/file_utils_path_port.cpp.
 void lift_file_utils_set_asset_manager(void* manager);
 void lift_register_initvars();
+void lift_run_static_inits();
 
 // EGL and GLES come from the prebuilt ANGLE libraries that the build links directly.
 extern "C" {
@@ -461,6 +462,8 @@ int main(int argc, char** argv) {
     }
 
     // Stands in for the loader running .init_array's InitVarsMgr registrations (lift/initvars_registry_port.cpp).
+    // The loader's .init_array: the static initialisers (strings, maps, engine constants), then the InitVars modules.
+    lift_run_static_inits();
     lift_register_initvars();
 
     JavaVM vm{};

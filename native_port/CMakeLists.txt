@@ -218,7 +218,7 @@ set(LIFT_GAME_EXCLUDED
     # the camp/result dialogs createExpLvUpWin/createCharaInfo. Generated bodies hit incomplete nested types,
     # pointer-to-int truncation, and float-to-pointer casts; they resolve through vaddr bridges that trap if reached.
     0x4acd28 0x4ad370 0x4ad4f0 0x4ad6e4 0x4ad7f4 0x4ae884 0x4af178 0x4af678 0x4afa38 0x4b03a0
-    0x4b46b0 0x4b48c0 0x4b5b4c 0x4b6104 0x4bb064 0x4bb240 0x4c6124 0x4c905c
+    0x4b46b0 0x4b5b4c 0x4b6104 0x4bb064 0x4bb240 0x4c6124 0x4c905c
     # Result/item/convert dialog builders (createAtomWin/createMpConvertWin/createItemCreateWin) call an unlifted
     # helper FUN_004ca4f4, and CommonDialogTextDisp::changeLineText calls the FLabel_setString overload; all off the
     # loading-dialog path and left as trapping bridges.
