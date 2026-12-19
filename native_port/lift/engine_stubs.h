@@ -4983,7 +4983,7 @@ extern "C" void Title_DemoCheck(void);
 template <class... A> inline long fine_lib_GooglePlayGamesManager_GooglePlayGamesGetAchievementList(A... a) { return lift_fcall(0x2f0408UL, a...); }
 template <class... A> inline long fine_lib_GooglePlayGamesManager_GooglePlayGamesShowAchievementUnlock(A... a) { return lift_fcall(0x2f035cUL, a...); }
 template <class... A> inline long fine_lib_GooglePlayGamesManager_isSignInConnect(A... a) { return lift_fcall(0x2f0230UL, a...); }
-void fine_lib_Lib_GameCenterManager_SetAchievementID(Lib_GameCenterManager *self,char *param_1);
+template <class... A> inline long fine_lib_Lib_GameCenterManager_SetAchievementID(A... a) { return lift_fcall(0x30152cUL, a...); }
 extern unsigned char LAB_00401e00[1];
 extern unsigned char LAB_00401e04[1];
 extern unsigned char LAB_00401e20[1];
@@ -6052,6 +6052,6 @@ extern unsigned char LAB_00428b08[1];
 #define PTR_NewGameDialog2_00bc0db0 LIFT_DATA_AT(0xac0db0)
 #define PTR_NewGameDialog3_00bc1998 LIFT_DATA_AT(0xac1998)
 void CMenuNewGame_Draw(CMenuNewGame *self);
-void cocos2d_GLProgramState_dtor(GLProgramState *self);
+template <class... A> inline long cocos2d_GLProgramState_dtor(A... a) { return lift_fcall(0x7735a8UL, a...); }
 extern unsigned char LAB_008736d4[1];
 extern unsigned char LAB_00873718[1];

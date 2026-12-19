@@ -130,7 +130,7 @@ void __thiscall CMenuTitle_reCheckMode(CMenuTitle *self)
       pSVar8 = (StSSAETbl *)&DAT_00b83028;
     }
     else {
-      pSVar8 = (StSSAETbl *)&UNK_00b81b58;
+      pSVar8 = (StSSAETbl *)&LIFT_DATA_AT(0xa81b58); /* NOTE: hand-fixed: undeclared UNK_ symbol */
     }
     pCVar7 = (CSSBPManager *)(*(CSSBPManager **)puVar2);
     local_50 = (decltype(local_50))lift_load(&DAT_009e2ba8, 0, 8);
