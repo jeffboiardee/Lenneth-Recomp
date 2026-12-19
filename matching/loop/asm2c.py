@@ -32,7 +32,7 @@ LIBC = {
     'strncmp': 'strncmp((const char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcpy': 'strcpy((char *)x[0], (const char *)x[1])',
     'strncpy': 'strncpy((char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcat': 'strcat((char *)x[0], (const char *)x[1])',
     'strchr': 'strchr((const char *)x[0], (int)x[1])', 'strstr': 'strstr((const char *)x[0], (const char *)x[1])',
-    'atoi': 'atoi((const char *)x[0])', '__android_log_print': '0 /* logcat output dropped */', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])', 'rand': 'rand()', 'srand': '(srand((unsigned)x[0]), 0)',
+    'atoi': 'atoi((const char *)x[0])', '__android_log_print': '0 /* logcat output dropped */', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])', 'rand': 'rand()', 'srand': '(srand((unsigned)x[0]), 0)', 'sincos': '(*(double *)x[0] = sin(lift_f64(v[0])), *(double *)x[1] = cos(lift_f64(v[0])), 0)', 'sincosf': '(*(float *)x[0] = sinf(lift_f32(v[0])), *(float *)x[1] = cosf(lift_f32(v[0])), 0)',
 }
 
 FLIBC = {n: (k, n) for n, k in (('sinf', 1), ('cosf', 1), ('tanf', 1), ('sqrtf', 1), ('atanf', 1), ('asinf', 1), ('acosf', 1),
