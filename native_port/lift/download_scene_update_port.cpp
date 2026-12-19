@@ -390,6 +390,15 @@ bool state_launch_game(void *self) {
 
 // DownloadScene::update(float). The float argument is unused by this path, as in the binary.
 void download_scene_update(void *self, float) {
+    // VALKYRIE_TRACE_BOOT=1 prints each state change with the update count.
+    static const bool trace = std::getenv("VALKYRIE_TRACE_BOOT") != nullptr;
+    static unsigned updates = 0;
+    static unsigned last_state = ~0u;
+    ++updates;
+    if (trace && field<unsigned>(self, 0x70) != last_state) {
+        last_state = field<unsigned>(self, 0x70);
+        std::fprintf(stderr, "boot: DownloadScene state 0x%x at update %u\n", last_state, updates);
+    }
     lift_fcall(0x3aa100UL, 0xffffffffu);
     bool fades = true;
     switch (field<unsigned>(self, 0x70)) {

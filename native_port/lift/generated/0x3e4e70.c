@@ -77,8 +77,10 @@ void __thiscall CSprSSBP_drawSprites(CSprSSBP *self,StInfoSSAE *param_1)
                    );
   local_60 = fVar18;
   fStack_5c = fVar17;
+  /* NOTE: hand-fixed: local_60/fStack_5c are one Vec2 on the original stack; pass a contiguous pair. */
+  float pos_vec2[2] = {local_60, fStack_5c};
                     /* try { // try from 003e4f58 to 003e4f5f has its CatchHandler @ 003e51a4 */
-  lift_icall((void *)(**(long **)(pfVar14 + 0x12) + 0x98), *(long **)(pfVar14 + 0x12),&local_60);
+  lift_icall((void *)(**(long **)(pfVar14 + 0x12) + 0x98), *(long **)(pfVar14 + 0x12),pos_vec2);
   pfVar9 = (float *)lift_icall((void *)(**(long **)(pfVar14 + 0x12) + 0x158), *(long **)(pfVar14 + 0x12));
   pfVar14[6] = *pfVar9;
   lVar10 = lift_icall((void *)(**(long **)(pfVar14 + 0x12) + 0x158), *(long **)(pfVar14 + 0x12));

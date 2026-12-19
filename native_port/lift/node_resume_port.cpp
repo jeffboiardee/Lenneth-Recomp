@@ -48,3 +48,12 @@ static lift_fn_register lift_reg_action_manager_resume_target(
     0x7b817cUL, reinterpret_cast<void *>(&resume_action_manager_target));
 
 }  // namespace
+
+// Node::getGlobalZOrder() (ELF 0x2e12a8): returns the float _globalZOrder at +0x15c in s0. The generated body
+// (0x3e12a8) returned it as undefined4, i.e. in w0, so float callers (the event dispatcher's scene-graph sort, the
+// scene dump) read garbage.
+namespace {
+float node_get_global_z_order(const unsigned char *self) { return *reinterpret_cast<const float *>(self + 0x15c); }
+}  // namespace
+static lift_fn_register lift_reg_node_get_global_z_order(0x2e12a8UL,
+                                                         reinterpret_cast<void *>(&node_get_global_z_order));

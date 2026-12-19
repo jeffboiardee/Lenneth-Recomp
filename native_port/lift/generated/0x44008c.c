@@ -76,22 +76,22 @@ void __thiscall CMenuTitle_Action(CMenuTitle *self)
     uVar7 = 0;
     local_d0[1] = (long *)*(undefined8 *)(((unsigned char *)self) + 0x70);
     local_d0[2] = (long *)*(undefined8 *)(((unsigned char *)self) + 0x88);
-    auVar13 = NEON_ext(*(undefined1 (*) [16])(((unsigned char *)self) + 0x90),*(undefined1 (*) [16])(((unsigned char *)self) + 0x90),8,1);
-    local_d0[4] = (long *)LIFT_LANE(auVar13, 8, 8);
-    local_d0[3] = (long *)LIFT_LANE(auVar13, 0, 8);
+    // NOTE: hand-fixed: the NEON ext #8 swaps the halves of the 16 bytes at +0x90 (entries 3/4 = +0x98/+0x90).
+    local_d0[4] = (long *)*(undefined8 *)(((unsigned char *)self) + 0x90);
+    local_d0[3] = (long *)*(undefined8 *)(((unsigned char *)self) + 0x98);
     local_d0[6] = (long *)*(undefined8 *)(((unsigned char *)self) + 0xa8);
     local_d0[5] = (long *)*(undefined8 *)(((unsigned char *)self) + 0xa0);
     local_d0[7] = (long *)*(undefined8 *)(((unsigned char *)self) + 0xb0);
-    auVar13 = NEON_ext(*(undefined1 (*) [16])(((unsigned char *)self) + 0x78),*(undefined1 (*) [16])(((unsigned char *)self) + 0x78),8,1);
-    local_d0[9] = (long *)LIFT_LANE(auVar13, 8, 8);
-    local_d0[8] = (long *)LIFT_LANE(auVar13, 0, 8);
+    // NOTE: hand-fixed, as above (entries 8/9 = +0x80/+0x78).
+    local_d0[9] = (long *)*(undefined8 *)(((unsigned char *)self) + 0x78);
+    local_d0[8] = (long *)*(undefined8 *)(((unsigned char *)self) + 0x80);
     local_d0[0] = plVar9;
     do {
       if (plVar9 != (long *)0x0) {
         lift_icall((void *)(*plVar9 + 0x18), plVar9);
         if (*(char *)((long)plVar9 + 0x4c) == '\0') {
           if (((unsigned char *)self)[0x160] != (unsigned char)0x0) {
-            CMenuTitle_reCheckMode(self);
+            lift_fcall(0x33fc40UL, self);  // NOTE: hand-fixed: CMenuTitle::reCheckMode by vaddr (its body is excluded)
             *(unsigned char *)((char *)((unsigned char *)self) + 0x162) = 0x0;
             *(undefined2 *)(((unsigned char *)self) + 0x160) = 0x100;
             if (*(char *)((long)plVar9 + 0x4c) != '\0') goto LAB_0044046c;
@@ -171,17 +171,19 @@ LAB_0044041c:
   if (((unsigned char *)self)[0x168] == (unsigned char)0x0) {
     Lib_GameManager_setGameViewMode(0);
     *(unsigned char *)((char *)((unsigned char *)self) + 0x168) = 0x1;
-    iVar6 = Lib_CPKManager_loadFileID(1,0,((unsigned char *)self) + 0x178);
+    // NOTE: hand-fixed: the opening-movie calls go to the C wrappers the binary calls (Lib_CPKManager_loadFileID
+    // 0x2f775c, Lib_CRIMovieManager_* 0x2f7b54/0x2f7c98/0x2f7e48/0x2f7c2c/0x2f7eb4/0x2f7d04) with typed signatures.
+    iVar6 = (int)lift_fcall(0x2f775cUL, 1, 0, (void **)(((unsigned char *)self) + 0x178));
     *(int *)(((unsigned char *)self) + 0x170) = iVar6;
-    Lib_CRIMovieManager_init
+    ((void (*)(const void *, int, float, float, float, float, void *, int))lift_resolve(0x2f7b54UL))
               (*(void **)(((unsigned char *)self) + 0x178),iVar6,*(float *)lift_load(&PTR_s_gameViewOffsetX_00bc2450, 0, 8),
-               *(float *)(*(unsigned char **)&PTR_s_gameViewOffsetYForRev_00bc0da8) + -1.0,1280.0,720.0,
-               *(void **)((*(unsigned char **)&PTR_s_game_layer_00bc4868) + 8),0x20011);
-    Lib_CRIMovieManager_prepareMovie();
+               *(float *)lift_load(&PTR_s_gameViewOffsetYForRev_00bc0da8, 0, 8) + -1.0f,1280.0f,720.0f,
+               *(void **)((unsigned char *)lift_load(&PTR_s_game_layer_00bc4868, 0, 8) + 8),0x20011);
+    lift_fcall(0x2f7c98UL);
     *(undefined4 *)(((unsigned char *)self) + 0x16c) = 1;
   }
   else if (*(int *)(((unsigned char *)self) + 0x16c) == 2) {
-    iVar6 = Lib_CRIMovieManager_isplayMovie();
+    iVar6 = (int)lift_fcall(0x2f7e48UL);
     puVar5 = (decltype(puVar5))lift_load(&PTR_s_pInstance_00bc1f68, 0, 8);
     if (iVar6 != 0) {
       if (*(long *)lift_load(&PTR_s_pInstance_00bc1f68, 0, 8) == 0) {
@@ -212,7 +214,7 @@ LAB_0044041c:
       free(*(void **)(((unsigned char *)self) + 0x178));
       *(undefined8 *)(((unsigned char *)self) + 0x178) = 0;
       *(undefined4 *)(((unsigned char *)self) + 0x170) = 0;
-      Lib_CRIMovieManager_release();
+      lift_fcall(0x2f7c2cUL);
       *(undefined4 *)(((unsigned char *)self) + 0x16c) = 0;
       pCVar10 = (CVPDataBase *)(*(CVPDataBase **)puVar4);
       if (pCVar10 == (CVPDataBase *)0x0) {
@@ -242,8 +244,8 @@ LAB_0044041c:
     }
   }
   else if ((*(int *)(((unsigned char *)self) + 0x16c) == 1) &&
-          (iVar6 = Lib_CRIMovieManager_isPreparingMovie(), iVar6 == 0)) {
-    Lib_CRIMovieManager_playMovie();
+          (iVar6 = (int)lift_fcall(0x2f7eb4UL), iVar6 == 0)) {
+    lift_fcall(0x2f7d04UL);
     *(undefined4 *)(((unsigned char *)self) + 0x16c) = 2;
     pCVar10 = (CVPDataBase *)(*(CVPDataBase **)puVar4);
     if (pCVar10 == (CVPDataBase *)0x0) {

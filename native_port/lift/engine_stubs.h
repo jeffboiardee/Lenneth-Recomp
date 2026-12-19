@@ -6037,4 +6037,9 @@ extern unsigned char LAB_0082e340[1];
 #define PTR_typeinfo_name_00bc1678 LIFT_DATA_AT(0xac1678)
 #define PTR_vtable_00bc33e8 LIFT_DATA_AT(0xac33e8)
 #define PTR_vtable_00bc3970 LIFT_DATA_AT(0xac3970)
-void BackKeyAnimManager_BackKeyAnimManager(BackKeyAnimManager *self);
+template <class... A> inline long BackKeyAnimManager_BackKeyAnimManager(A... a) { return lift_fcall(0x2e1128UL, a...); }
+template <class... A> inline long CMenuManager_Update(A... a) { return lift_fcall(0x327354UL, a...); }
+void fine_lib_Lib_CRISoundManager_set_reservation_sound_data(Lib_CRISoundManager *self,int param_1,int param_2,int param_3); void fine_lib_Lib_CRISoundManager_set_reservation_sound_data(Lib_CRISoundManager *self,undefined4 param_1,byte *param_3,undefined4 param_4,
+          undefined4 param_5);
+template <class... A> inline long fine_lib_Lib_CRISoundManager_getInstance(A... a) { return lift_fcall(0x2e09e4UL, a...); }
+extern unsigned char LAB_00427500[1];

@@ -20,6 +20,9 @@
 #include "fn_table.h"
 #include "host_window.h"
 
+// lift/virtual_pad_update_port.cpp: feeds a cocos2d::Controller::Key press/release into the PS1 pad.
+void valkyrie_virtual_pad_controller_key(int key, bool pressed);
+
 // Hand port in native_port/lift/jni_onload.cpp.
 extern "C" jint JNI_OnLoad(JavaVM* vm, void* reserved);
 // Lifted FileUtilsAndroid::setassetmanager; native_port/lift/file_utils_path_port.cpp.
@@ -244,9 +247,35 @@ void dispatch_touch(int phase, int id, float x, float y) {
     reinterpret_cast<TouchFn>(lift_resolve(*reinterpret_cast<unsigned long*>(slot)))(glview, 1, ids, xs, ys);
 }
 
+// Desktop key (cocos2d::EventKeyboard::KeyCode) -> cocos2d::Controller::Key for the PS1 pad, or 0. The Android build
+// drives the pad only from touch buttons and game controllers (getKeyboardMask, ELF 0x3d4f24, has no callers), so the
+// keyboard goes through the controller path, laid out like getKeyboardMask: arrows / digits 2 4 6 8 = D-pad,
+// x z a s = controller A B X Y (A = cross, the default confirm), Return = A, Shift / right Shift = L1 / R1,
+// Ctrl / right Ctrl = L2 / R2. The host maps gamepad buttons to these keys (host_window.cpp).
+int controller_key_for(int key) {
+    switch (key) {
+        case 28: case 84: return 1010;   // Up, 8: DPAD_UP
+        case 29: case 78: return 1011;   // Down, 2: DPAD_DOWN
+        case 26: case 80: return 1012;   // Left, 4: DPAD_LEFT
+        case 27: case 82: return 1013;   // Right, 6: DPAD_RIGHT
+        case 147: case 10: return 1004;  // x, Return: BUTTON_A
+        case 149: return 1005;           // z: BUTTON_B
+        case 124: return 1007;           // a: BUTTON_X
+        case 142: return 1008;           // s: BUTTON_Y
+        case 12: return 1015;            // Shift: LEFT_SHOULDER
+        case 13: return 1016;            // right Shift: RIGHT_SHOULDER
+        case 14: return 1017;            // Ctrl: LEFT_TRIGGER
+        case 15: return 1018;            // right Ctrl: RIGHT_TRIGGER
+        default: return 0;
+    }
+}
+
 // Keys are dispatched as cocos2d::EventKeyboard through the Director's EventDispatcher, as GLViewImpl does on
-// desktop cocos2d-x. The game's keyboard listener (fine_lib::Lib_Input) maps them to pad bits.
+// desktop cocos2d-x (Lib_MultiInput's listener handles BACK), and pad keys also go to VirtualPad's controller path.
 void dispatch_key(int key, bool pressed) {
+    if (const int controller_key = controller_key_for(key)) {
+        valkyrie_virtual_pad_controller_key(controller_key, pressed);
+    }
     unsigned char* dir = director();
     void* dispatcher = dir != nullptr ? *reinterpret_cast<void**>(dir + 0xb0) : nullptr;
     if (dispatcher == nullptr) {
@@ -292,6 +321,35 @@ std::vector<ScriptedInput> scripted_input_from_env() {
         pos = end + 1;
     }
     return out;
+}
+
+// Debug: VALKYRIE_DUMP_SCENE=<frame> prints the running scene's node tree at that frame: depth, vtable vaddr (resolve
+// with analysis/elf_symbols.txt; it is the address point, vtable symbol + 0x10), local / global z-order, isVisible,
+// getPosition, opacity / displayed opacity (+0x1f1 / +0x1f0), and child count. Node virtuals: getLocalZOrder +0x30, getGlobalZOrder +0x48, getPosition +0xa8,
+// isVisible +0x168, getChildren +0x230.
+void dump_node(unsigned char* node, int depth) {
+    if (node == nullptr || depth > 12) {
+        return;
+    }
+    const unsigned long vptr = *reinterpret_cast<unsigned long*>(node);
+    auto slot = [&](unsigned long off) { return lift_resolve(*reinterpret_cast<unsigned long*>(vptr + off)); };
+    const int z = reinterpret_cast<int (*)(void*)>(slot(0x30))(node);
+    const float gz = reinterpret_cast<float (*)(void*)>(slot(0x48))(node);
+    const float* pos = reinterpret_cast<const float* (*)(void*)>(slot(0xa8))(node);
+    const bool visible = (reinterpret_cast<long (*)(void*)>(slot(0x168))(node) & 1) != 0;
+    auto* children = reinterpret_cast<unsigned char***>(reinterpret_cast<void* (*)(void*)>(slot(0x230))(node));
+    const long count = (children[1] - children[0]);
+    const unsigned long vtable = vptr - reinterpret_cast<unsigned long>(lift_data_base) + 0x2d8820UL;
+    std::fprintf(stderr, "scene: %*s%p vt=0x%lx z=%d gz=%.1f vis=%d pos=(%.1f,%.1f) opacity=%d/%d children=%ld\n",
+                 depth * 2, "", static_cast<void*>(node), vtable, z, gz, visible, pos[0], pos[1], node[0x1f1], node[0x1f0],
+                 count);
+    if (vtable == 0xa7ac58UL) {  // ss::CustomSprite: shader flag +0x4e0, u_alpha +0x4e4
+        std::fprintf(stderr, "scene: %*s  ss shader=%d u_alpha=%.3f\n", depth * 2, "", node[0x4e0],
+                     *reinterpret_cast<float*>(node + 0x4e4));
+    }
+    for (long i = 0; i < count; ++i) {
+        dump_node(children[0][i], depth + 1);
+    }
 }
 
 void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
@@ -436,6 +494,10 @@ int main(int argc, char** argv) {
             break;
         }
         run_scripted_input(script, frame);
+        if (const char* dump = std::getenv("VALKYRIE_DUMP_SCENE"); dump != nullptr && std::atoi(dump) == frame + 1) {
+            unsigned char* dir = director();
+            dump_node(dir != nullptr ? *reinterpret_cast<unsigned char**>(dir + 0x140) : nullptr, 0);
+        }
         native_render();
         if (windowed) {
             eglSwapBuffers(g_display, g_surface);

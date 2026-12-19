@@ -79,6 +79,13 @@ set(LIFT_GAME_EXCLUDED
     0x84bac4 0x84cbfc 0x84d310 0x84b970 0x84ccdc
     # EventDispatcher::resumeEventListenersForTarget: hand-ported in lift/event_dispatcher_core_port.cpp
     0x8415c0
+    # CMenuManager::Update: hand-ported in lift/cmenu_manager_port.cpp (generated body does not compile)
+    0x427354
+    # Node::getGlobalZOrder: float result, hand-ported in lift/node_resume_port.cpp
+    0x3e12a8
+    # Float field getters typed undefined4 by Ghidra: hand-ported in lift/float_getters_port.cpp
+    0x4140fc 0x4b61cc 0x4b4c18 0x405d2c 0x7fe808 0x7fe838 0x7fe934 0x7feb60 0x7feff8 0x7ff124 0x7ff170 0x7ff1d4
+    0x7ff204 0x7ff324
     # BackKeyAnimManager ctor: hand-ported in lift/back_key_anim_manager_port.cpp (lost sret Size::operator-)
     0x3e1128
     0x83c354 0x82d708 0x840338 0x843310 0x8439e4 0x843e00 0x844048 0x847858

@@ -279,3 +279,19 @@ extern "C" void lift_trap_152(void) __asm__("__Z15Camp_MessageOutP14windowdata_t
 extern "C" void lift_trap_152(void) { lift_trap_report("__Z15Camp_MessageOutP14windowdata_taghihi"); }
 extern "C" void lift_trap_153(void) __asm__("__Z22Camp_GetMessageToAsciiiPc");
 extern "C" void lift_trap_153(void) { lift_trap_report("__Z22Camp_GetMessageToAsciiiPc"); }
+extern "C" void lift_trap_154(void) __asm__("__Z19CMenuCera_CMenuCeraP9CMenuCera");
+extern "C" void lift_trap_154(void) { lift_trap_report("__Z19CMenuCera_CMenuCeraP9CMenuCera"); }
+extern "C" void lift_trap_155(void) __asm__("__Z19CMenuSave_CMenuSaveP9CMenuSaveb");
+extern "C" void lift_trap_155(void) { lift_trap_report("__Z19CMenuSave_CMenuSaveP9CMenuSaveb"); }
+extern "C" void lift_trap_156(void) __asm__("__Z22CUISpecialScreen_StartP16CUISpecialScreen");
+extern "C" void lift_trap_156(void) { lift_trap_report("__Z22CUISpecialScreen_StartP16CUISpecialScreen"); }
+extern "C" void lift_trap_157(void) __asm__("__Z23CUISpecialScreen_FinishP16CUISpecialScreen");
+extern "C" void lift_trap_157(void) { lift_trap_report("__Z23CUISpecialScreen_FinishP16CUISpecialScreen"); }
+extern "C" void lift_trap_158(void) __asm__("__Z27CMenuContinue_CMenuContinueP13CMenuContinue");
+extern "C" void lift_trap_158(void) { lift_trap_report("__Z27CMenuContinue_CMenuContinueP13CMenuContinue"); }
+extern "C" void lift_trap_159(void) __asm__("__Z27ExplanationBoxOutSmartPhoneiiii");
+extern "C" void lift_trap_159(void) { lift_trap_report("__Z27ExplanationBoxOutSmartPhoneiiii"); }
+extern "C" void lift_trap_160(void) __asm__("__Z31CMenuBattleMain_CMenuBattleMainP15CMenuBattleMain");
+extern "C" void lift_trap_160(void) { lift_trap_report("__Z31CMenuBattleMain_CMenuBattleMainP15CMenuBattleMain"); }
+extern "C" void lift_trap_161(void) __asm__("__Z37CMenuBattleWinMain_CMenuBattleWinMainP18CMenuBattleWinMain");
+extern "C" void lift_trap_161(void) { lift_trap_report("__Z37CMenuBattleWinMain_CMenuBattleWinMainP18CMenuBattleWinMain"); }
