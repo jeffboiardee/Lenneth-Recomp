@@ -22,6 +22,8 @@
 
 // lift/virtual_pad_update_port.cpp: feeds a cocos2d::Controller::Key press/release into the PS1 pad.
 void valkyrie_virtual_pad_controller_key(int key, bool pressed);
+bool valkyrie_pad_nav_action(int action);
+void valkyrie_pad_nav_touch();
 
 // Hand port in native_port/lift/jni_onload.cpp.
 extern "C" jint JNI_OnLoad(JavaVM* vm, void* reserved);
@@ -235,6 +237,7 @@ unsigned char* director() {
 // Touches go to GLView::handleTouchesBegin/Move/End/Cancel (vtable +0xe0/+0xe8/+0xf8/+0x100), as the
 // Cocos2dxRenderer.nativeTouches* JNI entry points do. Coordinates are surface pixels, origin top-left.
 void dispatch_touch(int phase, int id, float x, float y) {
+    if (phase == 0) valkyrie_pad_nav_touch();  // a real touch hands the menus back to touch input
     // VALKYRIE_TRACE_INPUT=1 logs touch begin/end positions (surface pixels, origin top-left).
     static const bool trace_input = std::getenv("VALKYRIE_TRACE_INPUT") != nullptr;
     if (trace_input && phase != 1) {
@@ -279,7 +282,38 @@ int controller_key_for(int key) {
 
 // Keys are dispatched as cocos2d::EventKeyboard through the Director's EventDispatcher, as GLViewImpl does on
 // desktop cocos2d-x (Lib_MultiInput's listener handles BACK), and pad keys also go to VirtualPad's controller path.
+// Keyboard/controller navigation of the touch menus (lift/pad_nav_port.cpp): arrows and the left stick move the focus,
+// Return / x / controller A confirm, Tab and Shift+Tab step through the buttons in screen order. Returns the
+// navigation action for a key, or 0.
+int nav_action_for(int key) {
+    switch (key) {
+        case 28: return 1;            // Up
+        case 29: return 2;            // Down
+        case 26: return 3;            // Left
+        case 27: return 4;            // Right
+        case 10: case 147: return 5;  // Return, x (controller A)
+        case 8: return 6;             // Tab (Shift+Tab: see dispatch_key)
+        case 9: return 7;             // Back tab
+        default: return 0;
+    }
+}
+
 void dispatch_key(int key, bool pressed) {
+    static bool shift_down = false;
+    if (key == 12 || key == 13) shift_down = pressed;
+    if (const int nav = nav_action_for(key)) {
+        // While the screen has touchable buttons, navigation keys move the focus instead of reaching the pad.
+        const int action = (key == 8 && shift_down) ? 7 : nav;
+        static bool consumed[256] = {};
+        if (pressed && valkyrie_pad_nav_action(action)) {
+            consumed[key & 0xff] = true;
+            return;
+        }
+        if (!pressed && consumed[key & 0xff]) {
+            consumed[key & 0xff] = false;
+            return;
+        }
+    }
     if (const int controller_key = controller_key_for(key)) {
         valkyrie_virtual_pad_controller_key(controller_key, pressed);
     }
