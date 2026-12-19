@@ -4839,7 +4839,7 @@ template <class... A> inline long CMenuManager_CMenuManager(A... a) { return lif
 void CMenuManager_OpenLogo(CMenuManager *self);
 bool Title_LogoMainInit(void);
 void CMenuMakerLogo_CMenuMakerLogo(CMenuMakerLogo *self);
-template <class... A> inline long Camp_FadeInit(A... a) { return lift_fcall(0x412eccUL, a...); }
+undefined8 * Camp_FadeInit(char param_1,uint param_2);
 long * Title_GetActionBuffer(void);
 extern "C" void Title_LogoInit(void);
 int xpLibgpu_SetDispMask(int param_1);
@@ -4849,7 +4849,7 @@ int xpLibgpu_SetDispMask(int param_1);
 void xpLibgpu_PutDispDrawEnv(DISPENV *param_1,DRAWENV *param_2); void xpLibgpu_PutDispDrawEnv(VPSP_DISP_DRAW_ENV *param_1);
 long CCommonMemory_actionData(CCommonMemory *self,ulong param_1);
 void CMenuBase_setNameMenu(CMenuBase *self,char *param_1);
-template <class... A> inline long Camp_GetActionBuffer(A... a) { return lift_fcall(0x40e784UL, a...); }
+long * Camp_GetActionBuffer(void);
 undefined8 * Camp_SearchActionBuffer(_func_void_ACTIONDATA_ptr *param_1);
 extern "C" void Title_ActionBufferInit(void);
 template <class... A> inline long Title_vpPspTitleTransPosGet(A... a) { return lift_fcall(0x5ece6cUL, a...); }
