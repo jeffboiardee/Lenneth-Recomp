@@ -23,7 +23,7 @@ void __thiscall Title_TitleNewGameDecision(Title *self,void *param_1)
   *(undefined4 *)(puVar3 + 2) = 0;
   *puVar3 = (undefined8)(puVar2);
   Camp_FadeInit(1,0x3c);
-  PlaySE(2,0,0x7f40);
+  lift_fcall(0x3fe820UL, 2U, (short)0, (unsigned short)0x7f40);  // PlaySE(unsigned, short, unsigned short)
   return;
 }
 
