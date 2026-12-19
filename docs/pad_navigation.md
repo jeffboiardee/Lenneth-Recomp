@@ -1,6 +1,13 @@
 # Keyboard and controller navigation for touch-only menus
 
-Status: design, work started 2026-12-19 on branch `padnav`.
+Status (2026-12-19, branch `padnav`): first version working. Arrows, Tab / Shift+Tab and Return move between and
+press the title and Options buttons (title -> Options -> Settings tested headless); the focused button plays its press
+animation; touch input is unchanged (all title-menu tap paths give identical frames). Set `VALKYRIE_NAV_TRACE=1` to log
+the buttons and the focus on each navigation key.
+
+Still to do: check the particle effect on confirm against the recording; sliders and toggles in Settings (left/right
+should adjust them); scroll lists; long-tap suppression while focused; key repeat for held arrows and the stick;
+limiting navigation to menu screens (field and battle use the pad).
 
 ## Goal
 
@@ -48,7 +55,7 @@ Every frame, `StInfoSSAE::Action` (0x2e4924) does the following:
 Navigation uses a reserved **navigation touch index**, so the game's own button logic plays the animations
 and runs the actions. This matches a real tap, but the press and release can be separated in time.
 
-1. **Registry.** A host hook on `StInfoSSAE::Action` records each button that has a touch bound, is active and is
+1. **Registry.** The hand-ported `StInfoSSAE::isHit` (lift/pad_nav_port.cpp), which every button's `Action` calls each frame, records each button that has a touch bound, is active and is
    visible this frame, with its touch rectangle in screen space. The registry is rebuilt every frame, so it
    always matches the screen. Buttons in inactive windows or groups drop out on their own.
 2. **Focus.** The navigator keeps one focused button (by pointer, checked against the registry each frame).

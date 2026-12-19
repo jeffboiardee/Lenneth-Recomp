@@ -294,6 +294,9 @@ set(LIFT_GAME_EXCLUDED
     # (written because the generated body was wrong) win deterministically. fn_table.h now reports duplicates.
     0x832a0c 0x832b5c 0x833b7c 0x83645c 0x8365b8 0x83d740 0x842834 0x850c28 0x85122c 0x8517c0
     0x86c41c 0x873a44 0x87e25c 0x87e8c8 0x8829a8 0x885264 0x885480 0x8d5da0 0x8d6da4 0x8d6e10 0x834574
+    # StInfoSSAE::isHit: hand-ported in lift/pad_nav_port.cpp, which also records the buttons for keyboard/controller
+    # navigation.
+    0x3e7dcc
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c

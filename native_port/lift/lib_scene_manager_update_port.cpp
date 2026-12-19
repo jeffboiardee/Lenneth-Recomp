@@ -39,6 +39,8 @@
 #define DAT_00c1d698 LIFT_DATA_AT(0xb1d698)
 #define PTR_singleton_00bc1d30 LIFT_DATA_AT(0xac1d30)
 
+void pad_nav_apply_cursor();
+
 namespace {
 
 constexpr unsigned long kStdStringBytes = 24;
@@ -168,6 +170,7 @@ void lib_scene_manager_update(void *self, float dt) {
 
         lift_fcall(0x3edbb0UL);
         lift_fcall(0x2ecf7cUL);
+        pad_nav_apply_cursor();  // keyboard/controller navigation drives touch slot 0 (lift/pad_nav_port.cpp)
 
         void *menu = lazy_singleton(reinterpret_cast<void **>(lift_load(&PTR_s_pInstance_00bc3e28, 0, 8)), 0x58,
                                     0x327218UL);
