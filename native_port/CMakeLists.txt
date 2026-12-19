@@ -230,9 +230,11 @@ set(LIFT_GAME_EXCLUDED
     # first parameter, truncating the pointer; hand-ported in lift/common_dialog_text_disp_open_port.cpp.
     0x4bb46c
     # CommonDialogWindowBase::update() fuses two adjacent float-passing virtual calls (setPosition +
-    # setOpacity) into one scrambled lift_icall; hand-ported (simplified, animation skipped) in
+    # setOpacity) into one scrambled lift_icall; hand-ported from the disassembly in
     # lift/common_dialog_window_base_update_port.cpp.
     0x4b9c98
+    # CommonDialogWindowBase::windowUpdateCorner/4Line/Inner: hand-ported in lift/common_dialog_window_base_update_port.cpp
+    0x4ba104 0x4ba418 0x4ba978
     # Debugs::saveBinary calls Lib_FileManager::getSavePathStatic/getOSConvertPath and FileUtils::
     # fullPathForFilename as plain pointer-argument functions, dropping their hidden sret register;
     # hand-ported in lift/debugs_save_binary_port.cpp.

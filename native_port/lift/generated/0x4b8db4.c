@@ -95,7 +95,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   puVar2 = (decltype(puVar2))lift_load(&PTR_cornerNameTable_00bc4ee8, 0, 8);
   puVar5 = (undefined8 *)**(undefined8 **)(((unsigned char *)self) + 8);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)((*(unsigned char **)&PTR_cornerNameTable_00bc4ee8) + (long)*(int *)(((unsigned char *)self) + 0x198) * 0x20)
+            (((lift_string *)frame_80),*(char **)(((unsigned char *)puVar2) + (long)*(int *)(((unsigned char *)self) + 0x198) * 0x20)
             );
                     /* try { // try from 004b8f38 to 004b8f3f has its CatchHandler @ 004b94e8 */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
@@ -105,7 +105,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   }
   lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),*puVar5,3);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)(puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 8)));
+            (((lift_string *)frame_80),*(char **)((unsigned char *)puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 8)));
                     /* try { // try from 004b8f84 to 004b8f8f has its CatchHandler @ 004b94e4 */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
   puVar5[4] = (undefined8)(uVar8);
@@ -115,7 +115,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   }
   lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),uVar8,3);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)(puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x10)));
+            (((lift_string *)frame_80),*(char **)((unsigned char *)puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x10)));
                     /* try { // try from 004b8fd4 to 004b8fdf has its CatchHandler @ 004b94e0 */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
   puVar5[8] = (undefined8)(uVar8);
@@ -125,7 +125,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   }
   lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),uVar8,3);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)(puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x18)));
+            (((lift_string *)frame_80),*(char **)((unsigned char *)puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x18)));
                     /* try { // try from 004b9024 to 004b902f has its CatchHandler @ 004b94dc */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
   puVar5[0xc] = (undefined8)(uVar8);
@@ -136,7 +136,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),uVar8,3);
   puVar2 = (decltype(puVar2))lift_load(&PTR_lineNameTable_00bc57d0, 0, 8);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)((*(unsigned char **)&PTR_lineNameTable_00bc57d0) + (long)*(int *)(((unsigned char *)self) + 0x198) * 0x20));
+            (((lift_string *)frame_80),*(char **)(((unsigned char *)puVar2) + (long)*(int *)(((unsigned char *)self) + 0x198) * 0x20));
                     /* try { // try from 004b9078 to 004b9083 has its CatchHandler @ 004b94d8 */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
   puVar5[0x10] = (undefined8)(uVar8);
@@ -146,7 +146,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   }
   lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),uVar8,3);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)(puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 8)));
+            (((lift_string *)frame_80),*(char **)((unsigned char *)puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 8)));
                     /* try { // try from 004b90c8 to 004b90d3 has its CatchHandler @ 004b94d4 */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
   puVar5[0x14] = (undefined8)(uVar8);
@@ -156,7 +156,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   }
   lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),uVar8,3);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)(puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x18)));
+            (((lift_string *)frame_80),*(char **)((unsigned char *)puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x18)));
                     /* try { // try from 004b9118 to 004b9123 has its CatchHandler @ 004b94d0 */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
   puVar5[0x18] = (undefined8)(uVar8);
@@ -166,7 +166,7 @@ CommonDialogWindowBase_CommonDialogWindowBase(CommonDialogWindowBase *self,Node 
   }
   lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x18) + 0x200), *(long **)(((unsigned char *)self) + 0x18),uVar8,3);
   lift_string_lift_string
-            (((lift_string *)frame_80),*(char **)(puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x10)));
+            (((lift_string *)frame_80),*(char **)((unsigned char *)puVar2 + ((long)*(int *)(((unsigned char *)self) + 0x198) << 5 | 0x10)));
                     /* try { // try from 004b9168 to 004b9173 has its CatchHandler @ 004b94cc */
   uVar8 = (decltype(uVar8))cocos2d_Sprite_create((void *)((lift_string *)frame_80));
   puVar5[0x1c] = (undefined8)(uVar8);
