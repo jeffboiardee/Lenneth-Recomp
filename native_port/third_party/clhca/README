@@ -1,0 +1,10 @@
+clHCA: decoder for CRI HCA audio (the format of this game's soundData.cpk sound files).
+
+Source: vgmstream, src/coding/libs/clhca.c, clhca.h, clhca_data.h
+        https://github.com/vgmstream/vgmstream (last upstream commit touching clhca.c:
+        b4cf5c3a26334eb731d6c848431f0f1afb7f8d95), fetched 2026-12-19.
+Licence: ISC-style permissive licence, see COPYING (vgmstream's licence file).
+Local change: clhca.c includes <string.h> instead of the non-standard <memory.h>.
+
+This is an independent, clean-room decoder of the public HCA format (credits in the clhca.c header).
+No CRI code is used.
