@@ -8,7 +8,7 @@
 extern "C" void res2_initvars_init(void)
 
 {
-  DAT_00d537c0 = 0;
+  *(uint16_t *)&DAT_00d537c0 = (uint16_t)(0);
   return;
 }
 

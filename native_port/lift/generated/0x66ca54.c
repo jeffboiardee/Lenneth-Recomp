@@ -8,8 +8,8 @@
 extern "C" void jail_initvars_init(void)
 
 {
-  DAT_00d52ae8 = 0;
-  DAT_00d52aec = 0;
+  *(uint32_t *)&DAT_00d52ae8 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52aec = (uint32_t)(0);
   return;
 }
 

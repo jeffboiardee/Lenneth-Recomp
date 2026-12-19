@@ -8,8 +8,8 @@
 extern "C" void drag_zb_initvars_init(void)
 
 {
-  DAT_00d531d8 = 0;
-  DAT_00d531e0 = 0;
+  *(uint64_t *)&DAT_00d531d8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d531e0 = (uint64_t)(0);
   return;
 }
 

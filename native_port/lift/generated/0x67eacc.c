@@ -8,7 +8,7 @@
 extern "C" void val_a_initvars_init(void)
 
 {
-  DAT_00d52c88 = 0;
+  *(uint32_t *)&DAT_00d52c88 = (uint32_t)(0);
   return;
 }
 

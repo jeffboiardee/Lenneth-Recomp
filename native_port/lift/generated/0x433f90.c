@@ -29,7 +29,7 @@ undefined8 __thiscall CMenuDLCProp_recoveryMode(CMenuDLCProp *self)
     if (iVar5 < 0x50) {
       if (iVar5 < 0x32) {
         if (iVar5 == 0) {
-          DAT_00c23fe8 = 0;
+          *(uint32_t *)&DAT_00c23fe8 = (uint32_t)(0);
           *(undefined4 *)(((unsigned char *)self) + 500) = 0;
           *(undefined4 *)(((unsigned char *)self) + 0x1dc) = 0x14;
           return 0;
@@ -118,12 +118,12 @@ LAB_00434630:
       CommonDialog_update(*(CommonDialog **)(((unsigned char *)self) + 0xd0));
       iVar5 = lift_load(&DAT_00c23fe8, 0, 8) + 1;
       if (iVar5 == 0x3c) {
-        DAT_00c23fe8 = iVar5;
+        *(uint32_t *)&DAT_00c23fe8 = (uint32_t)(iVar5);
         *(undefined4 *)(((unsigned char *)self) + 500) = 0;
         return 0;
       }
       bVar1 = 0x77 < DAT_00c23fe8;
-      DAT_00c23fe8 = iVar5;
+      *(uint32_t *)&DAT_00c23fe8 = (uint32_t)(iVar5);
       if (bVar1) {
         iVar5 = RecoveryDLCItem();
         if (iVar5 == 1) {

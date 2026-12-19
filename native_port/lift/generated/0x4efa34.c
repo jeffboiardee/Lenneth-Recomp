@@ -5,7 +5,7 @@
 
 extern "C" void xpInitSPAD(undefined8 param_1)
 {
-  DAT_00c26120 = param_1;
+  *(uint64_t *)&DAT_00c26120 = (uint64_t)(param_1);
   return;
 }
 

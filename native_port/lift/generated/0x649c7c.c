@@ -8,10 +8,10 @@
 extern "C" void BtlInit_initvars_init(void)
 
 {
-  DAT_00d52888 = 0;
+  *(uint64_t *)&DAT_00d52888 = (uint64_t)(0);
   DAT_00d52884 = 0;
-  DAT_00d52880 = 0;
-  DAT_00c0fef8 = 0xffffffff;
+  *(uint32_t *)&DAT_00d52880 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00c0fef8 = (uint32_t)(0xffffffff);
   return;
 }
 

@@ -18,7 +18,7 @@ undefined8 RecoveryDLCItem(void)
   CVPDataBase *pCVar5;
   
   if ((CDLCItemRecover *)lift_load(&DAT_00c23fc8, 0, 8) == (CDLCItemRecover *)0x0) {
-    DAT_00c23fc8 = (decltype(DAT_00c23fc8))lift_new(0x38);
+    *(uint64_t *)&DAT_00c23fc8 = (uint64_t)(lift_new(0x38));
     *(undefined8 *)(lift_load(&DAT_00c23fc8, 0, 8) + 0x18) = 0;
     *(undefined8 *)(lift_load(&DAT_00c23fc8, 0, 8) + 0x20) = 0;
     *(undefined8 *)(lift_load(&DAT_00c23fc8, 0, 8) + 0x10) = 0;

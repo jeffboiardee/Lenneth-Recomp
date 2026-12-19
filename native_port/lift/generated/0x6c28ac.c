@@ -14,10 +14,10 @@ extern "C" void gabrie_initvars_init(void)
   DAT_00d53571 = 0;
   DAT_00d53559 = 0;
   DAT_00d53574 = 0;
-  _DAT_00d5355c = 0;
-  _DAT_00d53560 = 0;
-  DAT_00d53578 = 0;
-  DAT_00d5357c = 0;
+  *(uint32_t *)&_DAT_00d5355c = (uint32_t)(0);
+  *(uint16_t *)&_DAT_00d53560 = (uint16_t)(0);
+  *(uint16_t *)&DAT_00d53578 = (uint16_t)(0);
+  *(uint16_t *)&DAT_00d5357c = (uint16_t)(0);
   return;
 }
 

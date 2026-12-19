@@ -59,10 +59,10 @@ void FUN_004e3c78(long param_1,void *param_2)
       uVar14 = 0xff;
     }
     *(uint *)(puVar6 + 0x2c) = uVar13;
-    DAT_00bf600c = (uVar11 | uVar12 << 8 | uVar14 << 0x10) & 0xffffff | DAT_00bf600c & 0xff000000;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)((uVar11 | uVar12 << 8 | uVar14 << 0x10) & 0xffffff | DAT_00bf600c & 0xff000000);
   }
   else {
-    DAT_00bf600c = DAT_00bf600c | 0xffffff;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(DAT_00bf600c | 0xffffff);
   }
   FUN_004e6258((undefined8)(*(undefined2 *)(puVar6 + 0x24)), (uint)(0xff));
   pvVar10 = (void *)(ulong)*(uint *)puVar6;
@@ -77,12 +77,12 @@ void FUN_004e3c78(long param_1,void *param_2)
     lift_icall((void *)(**(long **)puVar7 + 0x28), *(long **)puVar7,puVar6,uVar5,pvVar10,1,0,0,0x100,0x100)
     ;
     uVar11 = (decltype(uVar11))lift_load(&DAT_00bf600c, 0, 8);
-    DAT_00bf600c = DAT_00bf600c | 0xff000000;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(DAT_00bf600c | 0xff000000);
     subGuDrawArray(6,0x800102,2,pvVar10,param_2);
-    DAT_00bf600c = CONCAT13((char)(uVar11 >> 0x18),(undefined3)DAT_00bf600c);
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(CONCAT13((char)(uVar11 >> 0x18),(undefined3)DAT_00bf600c));
   }
   if ((*(uint *)(puVar6 + 0x2c) != 0) && (*(short *)(puVar6 + 0x24) != 2)) {
-    DAT_00bf600c = *(uint *)(puVar6 + 0x2c) | 0xff000000;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(*(uint *)(puVar6 + 0x2c) | 0xff000000);
     glBlendEquation(0x8006);
     glGetError();
     glBlendFunc(0x302,1);

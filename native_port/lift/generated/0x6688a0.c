@@ -9,7 +9,7 @@ extern "C" void gano_initvars_init(void)
 
 {
   DAT_00d52a80 = 0;
-  DAT_00d52a88 = 0;
+  *(uint64_t *)&DAT_00d52a88 = (uint64_t)(0);
   DAT_00d52a90 = 0;
   DAT_00d52a94 = 0;
   return;

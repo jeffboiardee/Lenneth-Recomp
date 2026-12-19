@@ -9,7 +9,7 @@
 void Lib_SceneManasger_RestartGameTime(void)
 
 {
-  DAT_00c1e2e0 = ElapsedTimeManager_nowRawTime();
+  *(uint64_t *)&DAT_00c1e2e0 = (uint64_t)(ElapsedTimeManager_nowRawTime());
   return;
 }
 

@@ -11,7 +11,7 @@ extern "C" void Field_FldPause_initvars_init(void)
   free(lift_load_arg(&DAT_00d4e650));
   *(uint64_t *)&DAT_00d4e650 = (uint64_t)((void *)0x0);
   DAT_00d4e658 = 0;
-  DAT_00d4e65c = 0;
+  *(uint16_t *)&DAT_00d4e65c = (uint16_t)(0);
   return;
 }
 

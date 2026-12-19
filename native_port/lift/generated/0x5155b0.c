@@ -9,9 +9,9 @@
 extern "C" void Camp_CmpSave_initvars_init(void)
 
 {
-  DAT_00d48bb0 = 0;
-  DAT_00d48bb8 = 0;
-  _DAT_00d48bc0 = 0;
+  *(uint64_t *)&DAT_00d48bb0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d48bb8 = (uint64_t)(0);
+  *(uint64_t *)&_DAT_00d48bc0 = (uint64_t)(0);
   return;
 }
 

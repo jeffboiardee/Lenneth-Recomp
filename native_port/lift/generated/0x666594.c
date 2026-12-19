@@ -9,18 +9,18 @@ extern "C" void fray_initvars_init(void)
 
 {
   DAT_00d52a34 = 0;
-  DAT_00d52a40 = 0;
-  DAT_00d52a48 = 0;
-  DAT_00d52a50 = 0;
-  DAT_00d52a54 = 0;
-  DAT_00d52a58 = 0;
-  DAT_00d52a5c = 0;
-  DAT_00d52a60 = 0;
-  DAT_00d52a64 = 0;
-  DAT_00d52a68 = 0;
-  DAT_00d52a6c = 0;
-  DAT_00d52a70 = 0;
-  DAT_00d52a74 = 0;
+  *(uint64_t *)&DAT_00d52a40 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d52a48 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d52a50 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a54 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a58 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a5c = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a60 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a64 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a68 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a6c = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a70 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52a74 = (uint32_t)(0);
   return;
 }
 

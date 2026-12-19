@@ -8,12 +8,12 @@
 extern "C" void harpy_initvars_init(void)
 
 {
-  DAT_00d535e8 = 0;
-  DAT_00d535f0 = 0;
-  DAT_00d535f8 = 0;
-  DAT_00d53600 = 0;
-  DAT_00d53608 = 0;
-  DAT_00d53610 = 0;
+  *(uint64_t *)&DAT_00d535e8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d535f0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d535f8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53600 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53608 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53610 = (uint64_t)(0);
   return;
 }
 

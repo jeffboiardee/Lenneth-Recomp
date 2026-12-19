@@ -110,9 +110,9 @@ cocos2d_GLView_handleTouchesOfEndOrCancel(GLView *self,undefined4 param_2,uint p
                 } while (*(void **)p_Var5 != (void *)0x0);
               }
               if (DAT_00d872d0 == p_Var6) {
-                DAT_00d872d0 = p_Var5;
+                *(uint64_t *)&DAT_00d872d0 = (uint64_t)(p_Var5);
               }
-              DAT_00d872e0 = lift_load(&DAT_00d872e0, 0, 8) + -1;
+              *(uint64_t *)&DAT_00d872e0 = (uint64_t)(lift_load(&DAT_00d872e0, 0, 8) + -1);
               lift_tree_remove(DAT_00d872d8,p_Var6)
               ;
               lift_delete(p_Var6);

@@ -8,8 +8,8 @@
 extern "C" void Field_Scenario_initvars_init(void)
 
 {
-  DAT_00d48d58 = 0;
-  DAT_00d48d60 = 0;
+  *(uint64_t *)&DAT_00d48d58 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d48d60 = (uint32_t)(0);
   return;
 }
 

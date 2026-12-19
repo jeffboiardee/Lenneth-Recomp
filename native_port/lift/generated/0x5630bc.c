@@ -9,10 +9,10 @@ extern "C" void Field_FldEct_initvars_init(void)
 
 {
   DAT_00d49091 = 0;
-  DAT_00d490a0 = 0;
+  *(uint32_t *)&DAT_00d490a0 = (uint32_t)(0);
   DAT_00d490a4 = 0;
-  DAT_00d490a8 = 0;
-  DAT_00d490ac = 0;
+  *(uint32_t *)&DAT_00d490a8 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d490ac = (uint32_t)(0);
   return;
 }
 

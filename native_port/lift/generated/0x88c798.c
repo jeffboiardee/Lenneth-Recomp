@@ -15,7 +15,7 @@ void cocos2d_GL_enableVertexAttribs__0x88c798(uint param_1)
   cocos2d_Configuration_getInstance();
   uVar2 = (decltype(uVar2))cocos2d_Configuration_supportsShareableVAO();
   if ((DAT_00d8a188 != 0) && ((uVar2 & 1) != 0)) {
-    DAT_00d8a188 = 0;
+    *(uint32_t *)&DAT_00d8a188 = (uint32_t)(0);
     lift_icall((void *)(PTR_glBindVertexArrayOESEXT_00bc30f0), 0);
   }
   uVar3 = 0;
@@ -31,7 +31,7 @@ void cocos2d_GL_enableVertexAttribs__0x88c798(uint param_1)
     }
     uVar3 = uVar3 + 1;
   } while (uVar3 != 0x10);
-  DAT_00d8a184 = param_1;
+  *(uint32_t *)&DAT_00d8a184 = (uint32_t)(param_1);
   return;
 }
 

@@ -8,15 +8,15 @@
 extern "C" void wolf_initvars_init(void)
 
 {
-  DAT_00d53980 = 0;
-  DAT_00d53988 = 0;
-  DAT_00d53990 = 0;
-  DAT_00d53998 = 0;
-  DAT_00d539a0 = 0;
-  DAT_00d539a8 = 0;
-  DAT_00d539b0 = 0;
-  DAT_00d539b8 = 0;
-  DAT_00d539c0 = 0;
+  *(uint64_t *)&DAT_00d53980 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53988 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53990 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53998 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d539a0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d539a8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d539b0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d539b8 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d539c0 = (uint32_t)(0);
   return;
 }
 

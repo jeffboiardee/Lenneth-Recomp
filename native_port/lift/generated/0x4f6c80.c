@@ -117,7 +117,7 @@ extern "C" void XpPs1VRam_createClutTable(void)
                      CONCAT24((short)(uVar9 >> 0x20) + 4,
                               CONCAT22((short)(uVar9 >> 0x10) + 4,(short)uVar9 + 4)));
   } while (lVar3 != 0x20000);
-  DAT_00d26550 = 0;
+  *(uint32_t *)&DAT_00d26550 = (uint32_t)(0);
   return;
 }
 

@@ -8,12 +8,12 @@
 extern "C" void kimera_initvars_init(void)
 
 {
-  DAT_00d53688 = 0;
-  DAT_00d53690 = 0;
-  DAT_00d53698 = 0;
-  DAT_00d536a0 = 0;
-  DAT_00d536a8 = 0;
-  DAT_00d536b0 = 0;
+  *(uint64_t *)&DAT_00d53688 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53690 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53698 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d536a0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d536a8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d536b0 = (uint64_t)(0);
   return;
 }
 

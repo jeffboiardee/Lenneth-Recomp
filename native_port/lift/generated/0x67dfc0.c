@@ -9,7 +9,7 @@ extern "C" void suhou_initvars_init(void)
 
 {
   DAT_00d52c70 = 0;
-  DAT_00d52c74 = 0;
+  *(uint32_t *)&DAT_00d52c74 = (uint32_t)(0);
   return;
 }
 

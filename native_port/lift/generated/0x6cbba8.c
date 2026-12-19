@@ -8,8 +8,8 @@
 extern "C" void ika_initvars_init(void)
 
 {
-  DAT_00d53620 = 0;
-  DAT_00d53628 = 0;
+  *(uint64_t *)&DAT_00d53620 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53628 = (uint64_t)(0);
   return;
 }
 

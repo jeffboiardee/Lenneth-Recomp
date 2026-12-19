@@ -8,10 +8,10 @@
 extern "C" void spect_initvars_init(void)
 
 {
-  DAT_00d537f8 = 0;
-  DAT_00d53800 = 0;
-  DAT_00d53808 = 0;
-  DAT_00d53810 = 0;
+  *(uint64_t *)&DAT_00d537f8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53800 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53808 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53810 = (uint64_t)(0);
   return;
 }
 

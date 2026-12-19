@@ -88,7 +88,7 @@ LAB_0082db20:
           if ((DAT_00d87360 >> 0xe & 1) != 0) goto LAB_0082dac0;
           lVar5 = 0xe;
         }
-        DAT_00d87360 = 1 << lVar5 | DAT_00d87360;
+        *(uint32_t *)&DAT_00d87360 = (uint32_t)(1 << lVar5 | DAT_00d87360);
         this_00 = (Ref *)(lift_new(0x38));
         if (this_00 != (Ref *)0x0) {
                     /* try { // try from 0082dc08 to 0082dc0f has its CatchHandler @ 0082ddec */
@@ -158,7 +158,7 @@ LAB_0082dce4:
           }
           std::__tree_balance_after_insert<std::__tree_node_base<void*>*>
                     (DAT_00d872d8,p_Var4);
-          DAT_00d872e0 = lift_load(&DAT_00d872e0, 0, 8) + 1;
+          *(uint64_t *)&DAT_00d872e0 = (uint64_t)(lift_load(&DAT_00d872e0, 0, 8) + 1);
         }
 LAB_0082dd40:
         if (local_78 == puStack_70) {

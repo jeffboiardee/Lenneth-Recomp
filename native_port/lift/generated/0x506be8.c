@@ -8,7 +8,7 @@
 extern "C" void Camp_CmpGod_initvars_init(void)
 
 {
-  DAT_00d47d28 = 0;
+  *(uint32_t *)&DAT_00d47d28 = (uint32_t)(0);
   DAT_00d47d2c = 0;
   return;
 }

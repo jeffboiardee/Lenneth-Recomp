@@ -8,7 +8,7 @@
 extern "C" void Gmist_initvars_init(void)
 
 {
-  DAT_00d535b8 = 0;
+  *(uint32_t *)&DAT_00d535b8 = (uint32_t)(0);
   return;
 }
 

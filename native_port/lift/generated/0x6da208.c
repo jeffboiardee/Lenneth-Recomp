@@ -8,7 +8,7 @@
 extern "C" void necro_initvars_init(void)
 
 {
-  DAT_00d537b0 = 0;
+  *(uint64_t *)&DAT_00d537b0 = (uint64_t)(0);
   return;
 }
 

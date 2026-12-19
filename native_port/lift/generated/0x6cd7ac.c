@@ -8,7 +8,7 @@
 extern "C" void lvy_initvars_init(void)
 
 {
-  DAT_00d53678 = 0;
+  *(uint32_t *)&DAT_00d53678 = (uint32_t)(0);
   return;
 }
 

@@ -8,15 +8,15 @@
 extern "C" void fry2b_initvars_init(void)
 
 {
-  DAT_00d534ac = 0;
-  DAT_00d534b0 = 0;
-  DAT_00d534b4 = 0;
-  DAT_00d534b8 = 0;
-  DAT_00d534bc = 0;
-  DAT_00d534c0 = 0;
-  DAT_00d534c4 = 0;
-  DAT_00d534a4 = 0;
-  DAT_00d534a8 = 0;
+  *(uint32_t *)&DAT_00d534ac = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534b0 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534b4 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534b8 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534bc = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534c0 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534c4 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534a4 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d534a8 = (uint32_t)(0);
   return;
 }
 

@@ -11,7 +11,7 @@ extern "C" void gno2_initvars_init(void)
   DAT_00d535c8 = 0;
   DAT_00d535cc = 0;
   DAT_00d535d0 = 0;
-  DAT_00d535d8 = 0;
+  *(uint64_t *)&DAT_00d535d8 = (uint64_t)(0);
   return;
 }
 

@@ -8,7 +8,7 @@
 undefined8 fine_lib_Lib_DeviceSystem_loadCloudData(char *param_1)
 
 {
-  DAT_00c1e3bc = 0xffffffff;
+  *(uint32_t *)&DAT_00c1e3bc = (uint32_t)(0xffffffff);
   fine_lib_GooglePlayGamesManager_SavedGamesReadCallBack();
   return 0;
 }

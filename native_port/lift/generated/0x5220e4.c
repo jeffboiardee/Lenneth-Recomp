@@ -9,8 +9,8 @@
 extern "C" void Camp_CmpParty_initvars_init(void)
 
 {
-  _DAT_00d48bf4 = 0;
-  DAT_00d48bf8 = 0;
+  *(uint32_t *)&_DAT_00d48bf4 = (uint32_t)(0);
+  *(uint16_t *)&DAT_00d48bf8 = (uint16_t)(0);
   return;
 }
 

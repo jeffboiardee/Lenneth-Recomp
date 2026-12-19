@@ -10,11 +10,11 @@ extern "C" void BtlAway_initvars_init(void)
 {
   DAT_00d521b9 = 0;
   DAT_00d521b8 = 0;
-  DAT_00d521c0 = 0;
+  *(uint32_t *)&DAT_00d521c0 = (uint32_t)(0);
   DAT_00d521b4 = 0;
-  DAT_00d521b0 = 0;
-  DAT_00d521a8 = 0;
-  DAT_00d521bc = 0;
+  *(uint32_t *)&DAT_00d521b0 = (uint32_t)(0);
+  *(uint64_t *)&DAT_00d521a8 = (uint64_t)(0);
+  *(uint16_t *)&DAT_00d521bc = (uint16_t)(0);
   return;
 }
 

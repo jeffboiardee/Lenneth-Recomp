@@ -163,7 +163,7 @@ XpTexClutMgr_Impl_setTexClut(XpTexClutMgr_Impl *self,long param_1,uint param_2,u
     *(XpTexClutMgr_Impl **)pXVar38 = pXVar38;
     *(XpTexClutMgr_Impl **)(((unsigned char *)pXVar38) + 8) = pXVar38;
     *(uint *)(((unsigned char *)pXVar38) + 0x28) = uVar5;
-    DAT_00c25ee8 = lift_load(&DAT_00c25ee8, 0, 8) + 1;
+    *(uint64_t *)&DAT_00c25ee8 = (uint64_t)(lift_load(&DAT_00c25ee8, 0, 8) + 1);
     *(ulong *)(((unsigned char *)pXVar38) + 0x20) = *(ulong *)(((unsigned char *)pXVar38) + 0x20) & 0x3ff | DAT_00c25ee8 * 0x400;
     if (uVar8 != 0x200) {
       uVar5 = uVar8 >> 8;

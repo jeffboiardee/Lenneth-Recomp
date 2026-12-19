@@ -32,7 +32,7 @@ void __thiscall cocos2d_Director_showStats(Director *self)
   *(float *)(((unsigned char *)self) + 0x10c) = fVar7;
   if ((((((unsigned char *)self)[0x109] != (unsigned char)0x0) && (*(long *)(((unsigned char *)self) + 0x118) != 0)) &&
       (*(long *)(((unsigned char *)self) + 0x120) != 0)) && (*(long *)(((unsigned char *)self) + 0x128) != 0)) {
-    _DAT_00c14c80 = *(float *)(((unsigned char *)self) + 0xe8) * 0.1 + _DAT_00c14c80 * 0.9;
+    *(uint32_t *)&_DAT_00c14c80 = (uint32_t)(*(float *)(((unsigned char *)self) + 0xe8) * 0.1 + _DAT_00c14c80 * 0.9);
     fVar6 = 1.0 / _DAT_00c14c80;
     *(float *)(((unsigned char *)self) + 0x110) = fVar6;
     if (0.1 < fVar7) {
@@ -57,7 +57,7 @@ void __thiscall cocos2d_Director_showStats(Director *self)
       if (((byte)((unsigned char *)frame_80)[0] & 1) != 0) {
         lift_delete((*((void **)((char *)frame_80 + 0x10))));
       }
-      DAT_00d875e0 = lVar1;
+      *(uint64_t *)&DAT_00d875e0 = (uint64_t)(lVar1);
     }
     if (lVar2 != (decltype(lVar2))lift_load(&DAT_00d875e8, 0, 8)) {
       FUN_0083ebe0(acStack_68);
@@ -68,7 +68,7 @@ void __thiscall cocos2d_Director_showStats(Director *self)
       if (((byte)((unsigned char *)frame_80)[0] & 1) != 0) {
         lift_delete((*((void **)((char *)frame_80 + 0x10))));
       }
-      DAT_00d875e8 = lVar2;
+      *(uint64_t *)&DAT_00d875e8 = (uint64_t)(lVar2);
     }
     puVar4 = (decltype(puVar4))lift_load(&PTR_IDENTITY_00bc2df0, 0, 8);
     lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x128) + 0x348), *(long **)(((unsigned char *)self) + 0x128),*(undefined8 *)(((unsigned char *)self) + 0x198),lift_load(&PTR_IDENTITY_00bc2df0, 0, 8),0);

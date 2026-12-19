@@ -8,7 +8,7 @@
 extern "C" void nanami_initvars_init(void)
 
 {
-  DAT_00d52c30 = 0;
+  *(uint16_t *)&DAT_00d52c30 = (uint16_t)(0);
   return;
 }
 

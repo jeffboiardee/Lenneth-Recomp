@@ -8,8 +8,8 @@
 extern "C" void lich_initvars_init(void)
 
 {
-  DAT_00d536c0 = 0;
-  DAT_00d536c4 = 0;
+  *(uint32_t *)&DAT_00d536c0 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d536c4 = (uint32_t)(0);
   return;
 }
 

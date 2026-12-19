@@ -8,9 +8,9 @@
 extern "C" void deadboss_initvars_init(void)
 
 {
-  DAT_00d528d0 = 0;
-  DAT_00d528d4 = 0;
-  DAT_00d528d8 = 0;
+  *(uint32_t *)&DAT_00d528d0 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d528d4 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d528d8 = (uint32_t)(0);
   return;
 }
 

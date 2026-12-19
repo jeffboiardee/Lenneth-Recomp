@@ -8,7 +8,7 @@
 extern "C" void melty_initvars_init(void)
 
 {
-  DAT_00d52c10 = 0;
+  *(uint64_t *)&DAT_00d52c10 = (uint64_t)(0);
   DAT_00d52c18 = 0;
   DAT_00d52c1c = 0;
   DAT_00d52c20 = 0;

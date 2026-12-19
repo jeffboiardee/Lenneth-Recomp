@@ -8,10 +8,10 @@
 extern "C" void sea_fish_initvars_init(void)
 
 {
-  DAT_00d537d0 = 0;
-  DAT_00d537d8 = 0;
-  DAT_00d537e0 = 0;
-  DAT_00d537e8 = 0;
+  *(uint64_t *)&DAT_00d537d0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d537d8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d537e0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d537e8 = (uint64_t)(0);
   return;
 }
 

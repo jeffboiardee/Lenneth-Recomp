@@ -8,7 +8,7 @@
 extern "C" void xpLibgte_InitMatrixStack(void)
 
 {
-  DAT_00c262c4 = 0;
+  *(uint32_t *)&DAT_00c262c4 = (uint32_t)(0);
   return;
 }
 

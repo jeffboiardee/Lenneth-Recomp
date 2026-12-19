@@ -9,7 +9,7 @@ extern "C" void loki_initvars_init(void)
 
 {
   DAT_00d53730 = 0;
-  DAT_00d53738 = 0;
+  *(uint64_t *)&DAT_00d53738 = (uint64_t)(0);
   return;
 }
 

@@ -41,10 +41,10 @@ uint pspSasPlay(undefined8 param_1)
       *(undefined8 *)(*(long *)(pbVar4 + 8) + 0x10) = *(undefined8 *)(pbVar4 + 0x10);
     }
     if (pbVar6 == pbVar4) {
-      DAT_00d50d00 = *(byte **)(pbVar4 + 8);
+      *(uint64_t *)&DAT_00d50d00 = (uint64_t)(*(byte **)(pbVar4 + 8));
     }
     if (DAT_00d50d08 == pbVar4) {
-      DAT_00d50d08 = *(byte **)(pbVar4 + 0x10);
+      *(uint64_t *)&DAT_00d50d08 = (uint64_t)(*(byte **)(pbVar4 + 0x10));
     }
   }
   else {
@@ -55,10 +55,10 @@ uint pspSasPlay(undefined8 param_1)
       *(undefined8 *)(*(long *)(pbVar4 + 8) + 0x10) = *(undefined8 *)(pbVar4 + 0x10);
     }
     if (DAT_00d50d10 == pbVar4) {
-      DAT_00d50d10 = *(byte **)(pbVar4 + 8);
+      *(uint64_t *)&DAT_00d50d10 = (uint64_t)(*(byte **)(pbVar4 + 8));
     }
     if (DAT_00d50d18 == pbVar4) {
-      DAT_00d50d18 = *(byte **)(pbVar4 + 0x10);
+      *(uint64_t *)&DAT_00d50d18 = (uint64_t)(*(byte **)(pbVar4 + 0x10));
     }
   }
   lVar3 = (long)*(int *)pbVar4;
@@ -71,14 +71,14 @@ uint pspSasPlay(undefined8 param_1)
   *puVar7 = uVar1;
   if (pbVar4 == (byte *)0x0) {
     *(uint64_t *)&DAT_00d50d00 = (uint64_t)pbVar6;
-    DAT_00d50d08 = pbVar6;
+    *(uint64_t *)&DAT_00d50d08 = (uint64_t)(pbVar6);
     *(undefined8 *)(&DAT_00d50b90 + lVar3 * 0x30) = 0;
   }
   else {
     *(byte **)(lift_load(&DAT_00d50d08, 0, 8) + 8) = pbVar6;
     pbVar4 = (byte *)(pbVar6);
     *(byte **)(&DAT_00d50b90 + lVar3 * 0x30) = (byte *)lift_load(&DAT_00d50d08, 0, 8);
-    DAT_00d50d08 = pbVar4;
+    *(uint64_t *)&DAT_00d50d08 = (uint64_t)(pbVar4);
     uVar1 = *puVar7;
   }
   *(undefined8 *)(&DAT_00d50b88 + lVar3 * 0x30) = 0;

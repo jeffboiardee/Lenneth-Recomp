@@ -8,10 +8,10 @@
 extern "C" void WldMap_WMDebug_initvars_init(void)
 
 {
-  DAT_00c09630 = 0x1a8;
+  *(uint16_t *)&DAT_00c09630 = (uint16_t)(0x1a8);
   DAT_00d51f48 = 0;
-  DAT_00c09634 = 0x10;
-  DAT_00d51f4c = 0;
+  *(uint16_t *)&DAT_00c09634 = (uint16_t)(0x10);
+  *(uint16_t *)&DAT_00d51f4c = (uint16_t)(0);
   return;
 }
 

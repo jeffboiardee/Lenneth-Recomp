@@ -16,7 +16,7 @@ cocos2d_Device_getTextureDataForText(Data *param_1_00,Device *self,long param_1,
   
   cocos2d_Data_Data(param_1_00);
   if (((DAT_00d53c40 & 1) == 0) && (iVar1 = __cxa_guard_acquire(&DAT_00d53c40), iVar1 != 0)) {
-    DAT_00d53c30 = 0;
+    *(uint64_t *)&DAT_00d53c30 = (uint64_t)(0);
     *(uint64_t *)&DAT_00d53c38 = (uint64_t)((uchar *)0x0);
     __cxa_guard_release(&DAT_00d53c40);
   }

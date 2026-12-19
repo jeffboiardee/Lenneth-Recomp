@@ -9,8 +9,8 @@ extern "C" void burams_initvars_init(void)
 
 {
   DAT_00d52928 = 0;
-  DAT_00d5292c = 0;
-  DAT_00d52930 = 0;
+  *(uint32_t *)&DAT_00d5292c = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52930 = (uint32_t)(0);
   return;
 }
 

@@ -9,8 +9,8 @@ extern "C" void bms2_initvars_init(void)
 
 {
   DAT_00d53080 = 0;
-  DAT_00d53084 = 0;
-  DAT_00d53088 = 0;
+  *(uint32_t *)&DAT_00d53084 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d53088 = (uint32_t)(0);
   return;
 }
 

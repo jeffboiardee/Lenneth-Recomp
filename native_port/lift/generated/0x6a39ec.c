@@ -8,8 +8,8 @@
 extern "C" void banshee_initvars_init(void)
 
 {
-  DAT_00d53020 = 0;
-  DAT_00d53028 = 0;
+  *(uint64_t *)&DAT_00d53020 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53028 = (uint64_t)(0);
   return;
 }
 

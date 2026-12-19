@@ -8,7 +8,7 @@
 extern "C" void reselia_initvars_init(void)
 
 {
-  DAT_00d52c40 = 0;
+  *(uint16_t *)&DAT_00d52c40 = (uint16_t)(0);
   return;
 }
 

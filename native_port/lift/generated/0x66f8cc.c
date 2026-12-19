@@ -9,7 +9,7 @@ extern "C" void jelard_initvars_init(void)
 
 {
   DAT_00d52b18 = 0;
-  DAT_00d52b20 = 0;
+  *(uint64_t *)&DAT_00d52b20 = (uint64_t)(0);
   DAT_00d52b28 = 0;
   DAT_00d52b2c = 0;
   return;

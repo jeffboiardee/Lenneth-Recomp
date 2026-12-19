@@ -8,8 +8,8 @@
 extern "C" void Succub_initvars_init(void)
 
 {
-  DAT_00d53820 = 0;
-  DAT_00d53828 = 0;
+  *(uint64_t *)&DAT_00d53820 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53828 = (uint64_t)(0);
   return;
 }
 

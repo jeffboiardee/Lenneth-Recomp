@@ -8,8 +8,8 @@
 extern "C" void nec_sent_initvars_init(void)
 
 {
-  DAT_00d53798 = 0;
-  DAT_00d537a0 = 0;
+  *(uint64_t *)&DAT_00d53798 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d537a0 = (uint64_t)(0);
   return;
 }
 

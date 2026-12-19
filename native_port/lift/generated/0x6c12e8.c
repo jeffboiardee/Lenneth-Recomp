@@ -8,22 +8,22 @@
 extern "C" void g_demon_initvars_init(void)
 
 {
-  DAT_00d534d8 = 0;
-  DAT_00d534e0 = 0;
-  DAT_00d534e8 = 0;
-  DAT_00d534f0 = 0;
-  DAT_00d534f8 = 0;
-  DAT_00d53500 = 0;
-  DAT_00d53508 = 0;
-  DAT_00d53510 = 0;
-  DAT_00d53518 = 0;
-  DAT_00d53520 = 0;
-  DAT_00d53528 = 0;
-  DAT_00d53530 = 0;
-  DAT_00d53538 = 0;
-  DAT_00d53540 = 0;
-  DAT_00d53548 = 0;
-  DAT_00d53550 = 0;
+  *(uint64_t *)&DAT_00d534d8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d534e0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d534e8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d534f0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d534f8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53500 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53508 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53510 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53518 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53520 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53528 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53530 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53538 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53540 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53548 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53550 = (uint64_t)(0);
   return;
 }
 

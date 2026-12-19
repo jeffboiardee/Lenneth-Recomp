@@ -8,7 +8,7 @@
 extern "C" void yumeru_initvars_init(void)
 
 {
-  DAT_00d52fa0 = 0;
+  *(uint16_t *)&DAT_00d52fa0 = (uint16_t)(0);
   return;
 }
 

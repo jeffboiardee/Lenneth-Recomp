@@ -8,11 +8,11 @@
 extern "C" void evamp_initvars_init(void)
 
 {
-  DAT_00d53398 = 0;
-  DAT_00d5339c = 0;
-  DAT_00d533a4 = 0;
-  DAT_00d533ac = 0;
-  DAT_00d533b4 = 0;
+  *(uint32_t *)&DAT_00d53398 = (uint32_t)(0);
+  *(uint64_t *)&DAT_00d5339c = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d533a4 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d533ac = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d533b4 = (uint64_t)(0);
   return;
 }
 

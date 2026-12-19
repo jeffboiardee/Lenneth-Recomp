@@ -28,17 +28,17 @@ int CCD_OpenReadMalloc(void **param_1,int param_2)
       lVar2 = 0;
       do {
         if (*(int *)((long)&DAT_009f6bf0 + lVar2) == param_2) {
-          DAT_00d47bbc = *(int *)((long)&DAT_009f6bf0 + lVar2 + 4);
+          *(uint32_t *)&DAT_00d47bbc = (uint32_t)(*(int *)((long)&DAT_009f6bf0 + lVar2 + 4));
           goto LAB_004fa554;
         }
         lVar2 = lVar2 + 8;
       } while (lVar2 != 0x280);
-      DAT_00d47bbc = -1;
+      *(uint32_t *)&DAT_00d47bbc = (uint32_t)(-1);
     }
   }
   else {
     DAT_00d47bb8 = '\x01';
-    DAT_00d47bbc = param_2;
+    *(uint32_t *)&DAT_00d47bbc = (uint32_t)(param_2);
   }
 LAB_004fa554:
   if (((*(unsigned char *)lift_load(&PTR_singleton_00bc3448, 0, 8) & 1) == 0) &&

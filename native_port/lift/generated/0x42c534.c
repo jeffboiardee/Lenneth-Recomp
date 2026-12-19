@@ -13,7 +13,7 @@ undefined4 UpdatePriceList(void)
   undefined4 uVar2;
   
   if ((CDLCPriceGetter *)lift_load(&DAT_00c23fd8, 0, 8) == (CDLCPriceGetter *)0x0) {
-    DAT_00c23fd8 = (decltype(DAT_00c23fd8))lift_new(0x18);
+    *(uint64_t *)&DAT_00c23fd8 = (uint64_t)(lift_new(0x18));
     *(undefined8 *)(lift_load(&DAT_00c23fd8, 0, 8) + 0x10) = 0;
     *(undefined8 *)lift_load(&DAT_00c23fd8, 0, 8) = 0;
     *(undefined4 *)(lift_load(&DAT_00c23fd8, 0, 8) + 7) = 0;

@@ -14,19 +14,19 @@ void cocos2d_GL_invalidateStateCache(void)
 {
   cocos2d_Director_getInstance();
   cocos2d_Director_resetMatrixStack();
-  DAT_00c1bc84 = 0xffffffff;
-  DAT_00c1bcc8 = 0xffffffff;
-  DAT_00c1bccc = 0xffffffff;
-  DAT_00d8a184 = 0;
-  _DAT_00c1bc90 = 0xffffffffffffffff;
-  _DAT_00c1bc88 = 0xffffffffffffffff;
-  _DAT_00c1bca0 = 0xffffffffffffffff;
-  _DAT_00c1bc98 = 0xffffffffffffffff;
-  _DAT_00c1bcb0 = 0xffffffffffffffff;
-  _DAT_00c1bca8 = 0xffffffffffffffff;
-  _DAT_00c1bcc0 = 0xffffffffffffffff;
-  _DAT_00c1bcb8 = 0xffffffffffffffff;
-  DAT_00d8a188 = 0;
+  *(uint32_t *)&DAT_00c1bc84 = (uint32_t)(0xffffffff);
+  *(uint32_t *)&DAT_00c1bcc8 = (uint32_t)(0xffffffff);
+  *(uint32_t *)&DAT_00c1bccc = (uint32_t)(0xffffffff);
+  *(uint32_t *)&DAT_00d8a184 = (uint32_t)(0);
+  *(uint64_t *)&_DAT_00c1bc90 = (uint64_t)(0xffffffffffffffff);
+  *(uint64_t *)&_DAT_00c1bc88 = (uint64_t)(0xffffffffffffffff);
+  *(uint64_t *)&_DAT_00c1bca0 = (uint64_t)(0xffffffffffffffff);
+  *(uint64_t *)&_DAT_00c1bc98 = (uint64_t)(0xffffffffffffffff);
+  *(uint64_t *)&_DAT_00c1bcb0 = (uint64_t)(0xffffffffffffffff);
+  *(uint64_t *)&_DAT_00c1bca8 = (uint64_t)(0xffffffffffffffff);
+  *(uint64_t *)&_DAT_00c1bcc0 = (uint64_t)(0xffffffffffffffff);
+  *(uint64_t *)&_DAT_00c1bcb8 = (uint64_t)(0xffffffffffffffff);
+  *(uint32_t *)&DAT_00d8a188 = (uint32_t)(0);
   return;
 }
 

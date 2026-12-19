@@ -8,7 +8,7 @@
 void xpLibgpu_setGuColor(uint param_1)
 
 {
-  DAT_00bf600c = param_1;
+  *(uint32_t *)&DAT_00bf600c = (uint32_t)(param_1);
   return;
 }
 

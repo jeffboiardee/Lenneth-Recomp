@@ -269,10 +269,10 @@ LAB_004e5a10:
       uVar23 = 0xff;
     }
     *(uint *)(puVar13 + 0x2c) = uVar22;
-    DAT_00bf600c = (uVar19 | uVar21 << 8 | uVar23 << 0x10) & 0xffffff | DAT_00bf600c & 0xff000000;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)((uVar19 | uVar21 << 8 | uVar23 << 0x10) & 0xffffff | DAT_00bf600c & 0xff000000);
   }
   else {
-    DAT_00bf600c = DAT_00bf600c | 0xffffff;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(DAT_00bf600c | 0xffffff);
   }
   FUN_004e6258((undefined8)(*(undefined2 *)(puVar13 + 0x24)), (uint)(0xff));
   uVar19 = (decltype(uVar19))lift_load(&DAT_00bf600c, 0, 8);

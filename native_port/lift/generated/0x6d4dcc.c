@@ -8,8 +8,8 @@
 extern "C" void mando_initvars_init(void)
 
 {
-  DAT_00d53748 = 0;
-  DAT_00d53750 = 0;
+  *(uint64_t *)&DAT_00d53748 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53750 = (uint64_t)(0);
   return;
 }
 

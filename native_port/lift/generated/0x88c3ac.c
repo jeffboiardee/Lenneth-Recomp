@@ -16,7 +16,7 @@ void cocos2d_GL_bindTexture2DN__0x88c3ac(uint param_1,uint param_2)
   bVar1 = DAT_00c1bcd0 != param_1 + 0x84c0;
   (&DAT_00c1bc88)[param_1] = param_2;
   if (bVar1) {
-    DAT_00c1bcd0 = param_1 + 0x84c0;
+    *(uint32_t *)&DAT_00c1bcd0 = (uint32_t)(param_1 + 0x84c0);
     glActiveTexture();
   }
   glBindTexture(0xde1,param_2);

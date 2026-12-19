@@ -8,7 +8,7 @@
 extern "C" void Field_FldTrea_initvars_init(void)
 
 {
-  DAT_00d491c0 = 0;
+  *(uint32_t *)&DAT_00d491c0 = (uint32_t)(0);
   return;
 }
 

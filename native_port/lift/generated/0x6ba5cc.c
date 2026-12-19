@@ -8,7 +8,7 @@
 extern "C" void fry2_2_initvars_init(void)
 
 {
-  DAT_00c11564 = 0x80;
+  *(uint32_t *)&DAT_00c11564 = (uint32_t)(0x80);
   DAT_00d53460 = 0;
   DAT_00d53464 = 0;
   DAT_00d53468 = 0;

@@ -8,12 +8,12 @@
 extern "C" void dark_ld_initvars_init(void)
 
 {
-  DAT_00d53160 = 0;
-  DAT_00d53168 = 0;
-  DAT_00d53170 = 0;
-  DAT_00d53178 = 0;
-  DAT_00d53180 = 0;
-  DAT_00d53188 = 0;
+  *(uint64_t *)&DAT_00d53160 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53168 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53170 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53178 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53180 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53188 = (uint64_t)(0);
   return;
 }
 

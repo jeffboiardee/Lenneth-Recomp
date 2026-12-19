@@ -8,16 +8,16 @@
 extern "C" void Camp_CmplUse_initvars_init(void)
 
 {
-  DAT_00d48bd0 = 0;
-  DAT_00d48bd4 = 0;
+  *(uint16_t *)&DAT_00d48bd0 = (uint16_t)(0);
+  *(uint16_t *)&DAT_00d48bd4 = (uint16_t)(0);
   DAT_00d48bd6 = 0;
   DAT_00d48bd8 = 0;
-  DAT_00d48bdc = 0;
+  *(uint16_t *)&DAT_00d48bdc = (uint16_t)(0);
   DAT_00d48be0 = 0;
   DAT_00d48be4 = 0;
-  DAT_00d48be8 = 0;
+  *(uint16_t *)&DAT_00d48be8 = (uint16_t)(0);
   DAT_00d48bec = 0;
-  DAT_00d48bf0 = 0;
+  *(uint32_t *)&DAT_00d48bf0 = (uint32_t)(0);
   return;
 }
 

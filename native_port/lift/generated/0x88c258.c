@@ -12,8 +12,8 @@ void cocos2d_GL_blendFunc__0x88c258(uint param_1,uint param_2)
   if ((DAT_00c1bcc8 == param_1) && (DAT_00c1bccc == param_2)) {
     return;
   }
-  DAT_00c1bcc8 = param_1;
-  DAT_00c1bccc = param_2;
+  *(uint32_t *)&DAT_00c1bcc8 = (uint32_t)(param_1);
+  *(uint32_t *)&DAT_00c1bccc = (uint32_t)(param_2);
   FUN_0088c288();
   return;
 }

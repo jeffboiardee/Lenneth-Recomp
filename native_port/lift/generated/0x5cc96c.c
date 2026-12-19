@@ -8,9 +8,9 @@
 extern "C" void Staff_StfMain_initvars_init(void)
 
 {
-  DAT_00d51e48 = 0;
+  *(uint16_t *)&DAT_00d51e48 = (uint16_t)(0);
   DAT_00d51e38 = 0;
-  DAT_00d51e50 = 0;
+  *(uint64_t *)&DAT_00d51e50 = (uint64_t)(0);
   return;
 }
 

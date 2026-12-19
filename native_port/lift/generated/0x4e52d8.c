@@ -128,10 +128,10 @@ void FUN_004e52d8(undefined8 *param_1)
       uVar26 = 0xff;
     }
     *(uint *)(puVar11 + 0x2c) = uVar19;
-    DAT_00bf600c = (uVar20 | uVar25 << 8 | uVar26 << 0x10) & 0xffffff | DAT_00bf600c & 0xff000000;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)((uVar20 | uVar25 << 8 | uVar26 << 0x10) & 0xffffff | DAT_00bf600c & 0xff000000);
   }
   else {
-    DAT_00bf600c = DAT_00bf600c | 0xffffff;
+    *(uint32_t *)&DAT_00bf600c = (uint32_t)(DAT_00bf600c | 0xffffff);
   }
   if ((*(char *)((long)puVar14 + 0x86) == -1) || (puVar11[0x20] == '\0')) {
     FUN_004e6258((undefined8)(*(undefined2 *)(puVar11 + 0x24)), (uint)(*(undefined1 *)((long)puVar14 + 0x5c)));

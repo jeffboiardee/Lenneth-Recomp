@@ -8,9 +8,9 @@
 void xpLibpad_SetPadRepeatTime(uchar param_1)
 
 {
-  DAT_00bf6030 = (uint)param_1;
+  *(uint32_t *)&DAT_00bf6030 = (uint32_t)((uint)param_1);
   if (param_1 < 5) {
-    DAT_00bf6030 = 4;
+    *(uint32_t *)&DAT_00bf6030 = (uint32_t)(4);
   }
   return;
 }

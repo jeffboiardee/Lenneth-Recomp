@@ -28,14 +28,14 @@ void FUN_007f02e4(void)
     pGVar2 = (decltype(pGVar2))lift_load(&DAT_00d87280, 0, 8);
     lift_string_lift_string(((lift_string *)frame_50),"u_color");
                     /* try { // try from 007f036c to 007f0377 has its CatchHandler @ 007f03fc */
-    DAT_00c14ae8 = cocos2d_GLProgram_getUniformLocation(pGVar2,(void *)((lift_string *)frame_50));
+    *(uint32_t *)&DAT_00c14ae8 = (uint32_t)(cocos2d_GLProgram_getUniformLocation(pGVar2,(void *)((lift_string *)frame_50)));
     if (((byte)((unsigned char *)frame_50)[0] & 1) != 0) {
       lift_delete((*((void **)((char *)frame_50 + 0x10))));
     }
     pGVar2 = (decltype(pGVar2))lift_load(&DAT_00d87280, 0, 8);
     lift_string_lift_string(((lift_string *)frame_50),"u_pointSize");
                     /* try { // try from 007f03a4 to 007f03af has its CatchHandler @ 007f03f8 */
-    DAT_00c14aec = cocos2d_GLProgram_getUniformLocation(pGVar2,(void *)((lift_string *)frame_50));
+    *(uint32_t *)&DAT_00c14aec = (uint32_t)(cocos2d_GLProgram_getUniformLocation(pGVar2,(void *)((lift_string *)frame_50)));
     if (((byte)((unsigned char *)frame_50)[0] & 1) != 0) {
       lift_delete((*((void **)((char *)frame_50 + 0x10))));
     }

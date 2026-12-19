@@ -8,12 +8,12 @@
 extern "C" void demon_initvars_init(void)
 
 {
-  DAT_00d53198 = 0;
-  DAT_00d531a0 = 0;
-  DAT_00d531a8 = 0;
-  DAT_00d531b0 = 0;
-  DAT_00d531b8 = 0;
-  DAT_00d531c0 = 0;
+  *(uint64_t *)&DAT_00d53198 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d531a0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d531a8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d531b0 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d531b8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d531c0 = (uint64_t)(0);
   return;
 }
 

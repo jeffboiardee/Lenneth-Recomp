@@ -8,13 +8,13 @@
 extern "C" void gabrie2_initvars_init(void)
 
 {
-  DAT_00d535a4 = 0;
+  *(uint32_t *)&DAT_00d535a4 = (uint32_t)(0);
   DAT_00d5358c = 0;
-  DAT_00d53590 = 0;
-  DAT_00d53594 = 0;
-  DAT_00d53598 = 0;
-  DAT_00d5359c = 0;
-  DAT_00d535a0 = 0;
+  *(uint32_t *)&DAT_00d53590 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d53594 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d53598 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d5359c = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d535a0 = (uint32_t)(0);
   return;
 }
 

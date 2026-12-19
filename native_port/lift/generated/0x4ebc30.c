@@ -11,7 +11,7 @@ long xpLibgpu_GetGuMemory(uint param_1)
   long lVar1;
   
   lVar1 = (decltype(lVar1))lift_load(&DAT_00c26110, 0, 8);
-  DAT_00c26110 = lift_load(&DAT_00c26110, 0, 8) + ((ulong)param_1 + 0xf & 0x1fffffff0);
+  *(uint64_t *)&DAT_00c26110 = (uint64_t)(lift_load(&DAT_00c26110, 0, 8) + ((ulong)param_1 + 0xf & 0x1fffffff0));
   return lVar1;
 }
 

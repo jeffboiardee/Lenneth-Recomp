@@ -9,17 +9,17 @@
 extern "C" void Field_FldMap_initvars_init(void)
 
 {
-  DAT_00d4a5e8 = 0;
-  DAT_00d4a5ec = 0;
-  DAT_00d4a5f0 = 0;
-  DAT_00d4a5f4 = 0;
-  DAT_00d4a5f8 = 0;
-  DAT_00d4a600 = 0;
-  DAT_00d4a608 = 0;
-  _DAT_00d4a610 = 0;
-  _DAT_00d4a618 = 0;
+  *(uint32_t *)&DAT_00d4a5e8 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d4a5ec = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d4a5f0 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d4a5f4 = (uint32_t)(0);
+  *(uint64_t *)&DAT_00d4a5f8 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d4a600 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d4a608 = (uint64_t)(0);
+  *(uint64_t *)&_DAT_00d4a610 = (uint64_t)(0);
+  *(uint64_t *)&_DAT_00d4a618 = (uint64_t)(0);
   DAT_00d4a628 = 0;
-  DAT_00d4a62c = 0;
+  *(uint32_t *)&DAT_00d4a62c = (uint32_t)(0);
   return;
 }
 

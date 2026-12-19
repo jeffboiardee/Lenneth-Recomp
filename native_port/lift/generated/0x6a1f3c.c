@@ -8,8 +8,8 @@
 extern "C" void b_bane_initvars_init(void)
 
 {
-  DAT_00d53008 = 0;
-  DAT_00d53010 = 0;
+  *(uint64_t *)&DAT_00d53008 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53010 = (uint64_t)(0);
   return;
 }
 

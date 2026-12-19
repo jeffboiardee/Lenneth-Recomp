@@ -15,7 +15,7 @@ void cocos2d_GL_bindVAO(uint param_1)
   if ((DAT_00d8a188 == param_1) || ((uVar1 & 1) == 0)) {
     return;
   }
-  DAT_00d8a188 = param_1;
+  *(uint32_t *)&DAT_00d8a188 = (uint32_t)(param_1);
                     /* WARNING: Could not recover jumptable at 0x0088c788. Too many branches */
                     /* WARNING: Treating indirect jump as call */
   lift_icall((void *)(PTR_glBindVertexArrayOESEXT_00bc30f0), param_1);

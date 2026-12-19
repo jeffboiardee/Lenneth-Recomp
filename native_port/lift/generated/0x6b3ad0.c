@@ -8,17 +8,17 @@
 extern "C" void early2_initvars_init(void)
 
 {
-  DAT_00d531f0 = 0;
-  DAT_00d531f8 = 0;
-  DAT_00d53200 = 0;
-  DAT_00d53208 = 0;
-  DAT_00d53210 = 0;
-  DAT_00d53218 = 0;
-  DAT_00d53220 = 0;
-  DAT_00d53228 = 0;
-  DAT_00d53230 = 0;
-  DAT_00d53238 = 0;
-  DAT_00d5323c = 0;
+  *(uint64_t *)&DAT_00d531f0 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d531f8 = (uint32_t)(0);
+  *(uint64_t *)&DAT_00d53200 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d53208 = (uint32_t)(0);
+  *(uint64_t *)&DAT_00d53210 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d53218 = (uint32_t)(0);
+  *(uint64_t *)&DAT_00d53220 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d53228 = (uint32_t)(0);
+  *(uint64_t *)&DAT_00d53230 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d53238 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d5323c = (uint32_t)(0);
   return;
 }
 

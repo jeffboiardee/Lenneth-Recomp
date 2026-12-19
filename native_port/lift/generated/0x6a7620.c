@@ -8,8 +8,8 @@
 extern "C" void bloods_initvars_init(void)
 
 {
-  DAT_00d53068 = 0;
-  DAT_00d53070 = 0;
+  *(uint64_t *)&DAT_00d53068 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53070 = (uint64_t)(0);
   return;
 }
 

@@ -8,9 +8,9 @@
 extern "C" void Field_FldClearSave_initvars_init(void)
 
 {
-  DAT_00d49158 = 0;
-  DAT_00d4915c = 0;
-  DAT_00d49160 = 0;
+  *(uint32_t *)&DAT_00d49158 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d4915c = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d49160 = (uint32_t)(0);
   return;
 }
 

@@ -8,7 +8,7 @@
 void Lib_SceneManasger_SetTargetGameTime(uint param_1)
 
 {
-  DAT_00c1c014 = param_1;
+  *(uint32_t *)&DAT_00c1c014 = (uint32_t)(param_1);
   return;
 }
 

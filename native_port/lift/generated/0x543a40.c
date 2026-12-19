@@ -8,7 +8,7 @@
 extern "C" void Field_FMapSet_initvars_init(void)
 
 {
-  DAT_00c02134 = 0xffffffff;
+  *(uint32_t *)&DAT_00c02134 = (uint32_t)(0xffffffff);
   return;
 }
 

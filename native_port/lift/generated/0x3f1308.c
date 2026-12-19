@@ -8,7 +8,7 @@
 extern "C" void fine_lib_Lib_DeviceSystem_initCloudState(void)
 
 {
-  DAT_00c1e3bc = 0xffffffff;
+  *(uint32_t *)&DAT_00c1e3bc = (uint32_t)(0xffffffff);
   return;
 }
 

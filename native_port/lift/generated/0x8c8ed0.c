@@ -38,7 +38,7 @@ void cocos2d_FontFreeType_shutdownFreeType(void)
           lVar4 = lVar4 + 1;
         } while (lVar1 != lVar4);
       }
-      DAT_00d8a228 = 0;
+      *(uint64_t *)&DAT_00d8a228 = (uint64_t)(0);
     }
     *puVar3 = 0;
   }

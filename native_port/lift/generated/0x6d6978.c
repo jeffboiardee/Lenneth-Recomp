@@ -8,12 +8,12 @@
 extern "C" void mummy_initvars_init(void)
 
 {
-  DAT_00d53760 = 0;
-  DAT_00d53768 = 0;
-  DAT_00d53770 = 0;
-  DAT_00d53778 = 0;
-  DAT_00d53780 = 0;
-  DAT_00d53788 = 0;
+  *(uint64_t *)&DAT_00d53760 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53768 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53770 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53778 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53780 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53788 = (uint64_t)(0);
   return;
 }
 

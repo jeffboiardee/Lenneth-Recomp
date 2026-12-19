@@ -8,7 +8,7 @@
 extern "C" void WldMap_WMNavi_initvars_init(void)
 
 {
-  DAT_00c095d8 = 0x610030;
+  *(uint32_t *)&DAT_00c095d8 = (uint32_t)(0x610030);
   return;
 }
 

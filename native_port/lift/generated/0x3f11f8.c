@@ -33,7 +33,7 @@ unsigned long fine_lib_Lib_DeviceSystem_isCloudAble(void)
     }
     bVar2 = iVar3 == 2;
     *(uint64_t *)&DAT_00c1e3b0 = (uint64_t)((void *)0x0);
-    DAT_00c1e3b8 = 0;
+    *(uint32_t *)&DAT_00c1e3b8 = (uint32_t)(0);
   }
   if (*(long *)(lVar1 + 0x28) != local_38) {
                     /* WARNING: Subroutine does not return */

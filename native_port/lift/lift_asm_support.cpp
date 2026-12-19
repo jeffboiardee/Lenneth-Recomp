@@ -16,3 +16,4 @@ namespace {
 long cocos2d_log_noop() { return 0; }
 }  // namespace
 static lift_fn_register lift_reg_cocos2d_log(0x7396c4UL, reinterpret_cast<void *>(&cocos2d_log_noop));
+extern "C" volatile unsigned long long lift_dbg_label = 0;

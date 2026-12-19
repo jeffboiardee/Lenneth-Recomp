@@ -8,7 +8,7 @@
 extern "C" void Title_TitFirst_initvars_init(void)
 
 {
-  DAT_00d539f0 = 0;
+  *(uint32_t *)&DAT_00d539f0 = (uint32_t)(0);
   return;
 }
 

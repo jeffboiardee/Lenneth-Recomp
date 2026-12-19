@@ -26,7 +26,7 @@ void __thiscall CDLCItemRecover_ActionBuy(CDLCItemRecover *self)
   iVar4 = *(int *)(((unsigned char *)self) + 8);
   if (999 < iVar4) {
     if ((CommonDialog *)lift_load(&DAT_00c23fb8, 0, 8) != (CommonDialog *)0x0) {
-      DAT_00bcd0ec = CommonDialog_update(lift_load_arg(&DAT_00c23fb8));
+      *(uint32_t *)&DAT_00bcd0ec = (uint32_t)(CommonDialog_update(lift_load_arg(&DAT_00c23fb8)));
       iVar4 = *(int *)(((unsigned char *)self) + 8);
     }
     if (iVar4 < 0x5dc) {
@@ -58,7 +58,7 @@ void __thiscall CDLCItemRecover_ActionBuy(CDLCItemRecover *self)
             lift_delete(pCVar5);
           }
           *(uint64_t *)&DAT_00c23fb8 = (uint64_t)((CommonDialog *)0x0);
-          DAT_00bcd0ec = 0xffffffff;
+          *(uint32_t *)&DAT_00bcd0ec = (uint32_t)(0xffffffff);
           if ((DAT_00c23fc0 & 1) == 0) {
             *(uint *)(((unsigned char *)self) + 8) = -(~*(uint *)DAT_00c23fb0 & 1);
           }
@@ -96,7 +96,7 @@ void __thiscall CDLCItemRecover_ActionBuy(CDLCItemRecover *self)
           lift_delete(pCVar5);
         }
         *(uint64_t *)&DAT_00c23fb8 = (uint64_t)((CommonDialog *)0x0);
-        DAT_00bcd0ec = 0xffffffff;
+        *(uint32_t *)&DAT_00bcd0ec = (uint32_t)(0xffffffff);
         *(undefined4 *)(((unsigned char *)self) + 8) = 2000;
       }
       goto switchD_0042b5e4_default;

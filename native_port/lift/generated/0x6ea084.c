@@ -8,9 +8,9 @@
 extern "C" void Title_TitLoad_initvars_init(void)
 
 {
-  DAT_00d53a00 = 0;
-  DAT_00d53a08 = 0;
-  DAT_00d53a10 = 0;
+  *(uint64_t *)&DAT_00d53a00 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53a08 = (uint64_t)(0);
+  *(uint64_t *)&DAT_00d53a10 = (uint64_t)(0);
   return;
 }
 

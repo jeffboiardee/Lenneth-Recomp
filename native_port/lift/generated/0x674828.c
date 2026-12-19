@@ -9,23 +9,23 @@
 extern "C" void lawfa_initvars_init(void)
 
 {
-  DAT_00d52b78 = 0;
-  DAT_00d52b7c = 0;
-  DAT_00d52b80 = 0;
-  DAT_00d52b84 = 0;
-  DAT_00d52b88 = 0;
-  DAT_00d52b8c = 0;
-  DAT_00d52b90 = 0;
-  DAT_00d52b94 = 0;
-  _DAT_00d52b98 = 0;
-  DAT_00d52ba0 = 0;
-  _DAT_00d52ba4 = 0;
-  DAT_00d52bac = 0;
-  _DAT_00d52bb0 = 0;
-  DAT_00d52bb8 = 0;
-  DAT_00d52bbc = 0;
-  DAT_00d52bc0 = 0;
-  DAT_00d52bc4 = 0;
+  *(uint32_t *)&DAT_00d52b78 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52b7c = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52b80 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52b84 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52b88 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52b8c = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52b90 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52b94 = (uint32_t)(0);
+  *(uint64_t *)&_DAT_00d52b98 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d52ba0 = (uint32_t)(0);
+  *(uint64_t *)&_DAT_00d52ba4 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d52bac = (uint32_t)(0);
+  *(uint64_t *)&_DAT_00d52bb0 = (uint64_t)(0);
+  *(uint32_t *)&DAT_00d52bb8 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52bbc = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52bc0 = (uint32_t)(0);
+  *(uint32_t *)&DAT_00d52bc4 = (uint32_t)(0);
   return;
 }
 

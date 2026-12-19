@@ -8,7 +8,7 @@
 extern "C" void fray2_initvars_init(void)
 
 {
-  DAT_00c0ffa8 = 0x80;
+  *(uint32_t *)&DAT_00c0ffa8 = (uint32_t)(0x80);
   DAT_00d52a18 = 0;
   DAT_00d52a1c = 0;
   DAT_00d52a20 = 0;

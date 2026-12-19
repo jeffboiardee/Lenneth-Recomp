@@ -8,7 +8,7 @@
 extern "C" void Field_FldSpA_initvars_init(void)
 
 {
-  DAT_00d4a638 = 0;
+  *(uint32_t *)&DAT_00d4a638 = (uint32_t)(0);
   return;
 }
 

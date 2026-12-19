@@ -11,7 +11,7 @@ void cocos2d_GL_useProgram__0x88c23c(uint param_1)
   if (DAT_00c1bc84 == param_1) {
     return;
   }
-  DAT_00c1bc84 = param_1;
+  *(uint32_t *)&DAT_00c1bc84 = (uint32_t)(param_1);
   glUseProgram();
   return;
 }

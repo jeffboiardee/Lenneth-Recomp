@@ -8,7 +8,7 @@
 extern "C" void Field_FldInit_initvars_init(void)
 
 {
-  DAT_00d48d48 = 0;
+  *(uint32_t *)&DAT_00d48d48 = (uint32_t)(0);
   return;
 }
 

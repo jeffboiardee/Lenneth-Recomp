@@ -9,10 +9,10 @@ void xpLibpad_SetCalibration(int param_1,int param_2,int param_3,int param_4,int
 
 {
   if (param_1 == 0) {
-    DAT_00c25f54 = param_2;
-    DAT_00c25f58 = param_3;
-    DAT_00c25f5c = param_4;
-    DAT_00c25f60 = param_5;
+    *(uint32_t *)&DAT_00c25f54 = (uint32_t)(param_2);
+    *(uint32_t *)&DAT_00c25f58 = (uint32_t)(param_3);
+    *(uint32_t *)&DAT_00c25f5c = (uint32_t)(param_4);
+    *(uint32_t *)&DAT_00c25f60 = (uint32_t)(param_5);
     DAT_00c25f50 = (char)param_6;
     return;
   }
