@@ -321,6 +321,8 @@ set(LIFT_GAME_EXCLUDED
     0x42fd40 0x430190
     # ScrollModule::update and dtor: compiled inside lift/scroll_nav_port.cpp (focus reveal, mouse wheel).
     0x4b5280 0x4b40c0
+    # CMenuOptionEnv::update: compiled inside lift/settings_update_port.cpp (no click on the volume bars).
+    0x4381d8
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c

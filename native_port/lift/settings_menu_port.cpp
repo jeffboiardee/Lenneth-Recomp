@@ -44,7 +44,8 @@ constexpr float kBarScale = 1.2f;
 constexpr int kVolumeStep = 1;
 // Cursor updates (two per frame) a bar stays touched after Left/Right.
 constexpr int kAdjustTouch = 6;
-// CMenuOptionEnv +0x2e0: counts the frames a bar is touched; SoundPlay(2) when it reaches a multiple of 8.
+// CMenuOptionEnv +0x2e0: counts the frames a bar is touched; SoundPlay(2) when it reaches a multiple of 8 (kept from
+// it by lift/settings_update_port.cpp). Traced only.
 constexpr unsigned long kTickCounter = 0x2e0;
 // The list's visible band (ScrollModule centre y 346, height 468), less a margin so a revealed row clears the edge.
 constexpr float kListTop = 346.0f - 234.0f;
@@ -121,10 +122,9 @@ bool settings_nav_adjust(const void *ssae, int dir) {
     if (g_target[bar] < 0) g_target[bar] = bar_value(bar);
     int v = g_target[bar] + (dir == 4 ? kVolumeStep : -kVolumeStep);
     v = v < 0 ? 0 : v > 100 ? 100 : v;
-    if (v == g_target[bar]) return true;  // already at the end: no touch, no tick
-    // A fresh press ticks on its first touched frame; held-key repeats keep the game's 8-frame cadence.
+    if (v == g_target[bar]) return true;  // already at the end: no touch
+    // No click: lift/settings_update_port.cpp keeps the game's bar tick counter from reaching its sound.
     const bool fresh = g_touch_left <= 0;
-    if (fresh) wr<std::int32_t>(g_menu, kTickCounter, 7);
     g_target[bar] = v;
     g_touch_left = fresh ? kAdjustTouch : kAdjustTouch - 1;  // a repeat keeps the touch going
     return true;
