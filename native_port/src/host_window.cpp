@@ -204,6 +204,9 @@ void pin_drawable_size() {
     if (g_metal_view == nullptr) return;
     void *layer = SDL_Metal_GetLayer(g_metal_view);
     if (layer == nullptr) return;
+    int dw = 0, dh = 0;
+    SDL_Metal_GetDrawableSize(g_window, &dw, &dh);
+    if (dw == g_surface_w && dh == g_surface_h) return;
     using SetSize = void (*)(void *, SEL, CGSize);
     reinterpret_cast<SetSize>(objc_msgSend)(layer, sel_registerName("setDrawableSize:"),
                                             CGSizeMake(g_surface_w, g_surface_h));
@@ -267,6 +270,7 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
 bool host_window_pump(const HostInputSink &sink) {
     SDL_Event e;
     bool open = true;
+    pin_drawable_size();  // SDL's Metal view resizes the drawable during its own layout, after the resize event
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
             case SDL_QUIT:
@@ -363,6 +367,7 @@ bool host_window_pump(const HostInputSink &sink) {
         }
     }
     pump_axes(sink);
+    pin_drawable_size();
     return open;
 }
 

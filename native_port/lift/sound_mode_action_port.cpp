@@ -4,7 +4,8 @@
 // menus run Action twice per frame here, so a plain click (5-6 frames) stepped two tracks. Now a touch steps once on
 // release, and holding an arrow (finger, mouse, or Left/Right through lift/pad_nav_port.cpp) repeats after kDelay calls,
 // every kRepeat calls.
-// CMenuLibSound fields used: +0x118 next arrow, +0x120 previous arrow (StInfoSSAE*, +0xe touched), +0x144 track.
+// CMenuLibSound fields used: +0x118 next arrow, +0x120 previous arrow (StInfoSSAE*, +0xe touched), +0x144 track,
+// +0x150 play state (0 stopped, 1 paused, 2 playing).
 #include "native_port/lift/fn_table.h"
 
 #include <cstdio>
@@ -48,8 +49,26 @@ lift_x01 sound_mode_action(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
     std::memcpy(&after, m + 0x144, 4);
     static const bool trace = std::getenv("VALKYRIE_NAV_TRACE") != nullptr;
     if (trace && after != before) std::fprintf(stderr, "sound mode: track %d -> %d\n", before, after);
+    // A track change while a song plays (+0x150 play state 2 = playing) switches to the new track from its start:
+    // changePlayState(PLAY, track) stops the old one and queues the new one, as the Play button does.
+    std::int32_t state;
+    std::memcpy(&state, m + 0x150, 4);
+    if (after != before && state == 2) {
+        if (trace) std::fprintf(stderr, "sound mode: playing track %d\n", after);
+        lift_fcall(0x3294e4UL, a0, 2, static_cast<std::uint64_t>(static_cast<std::uint32_t>(after)));
+    }
     return r;
 }
 }  // namespace
 
 static lift_fn_register lift_reg_sound_mode_action(0x329848UL, reinterpret_cast<void *>(&sound_mode_action));
+
+// Local helper at ELF 0x32a0f4 (inside CMenuLibSound::Draw's range, called by Action): formats its 4th argument
+// with "%d" into the 16-byte buffer x0 (__vsprintf_chk(x0, 0, 16, "%d", ...) with the variadic part from x3).
+// Hand-ported: asm2c does not translate variadic __vsprintf_chk calls.
+namespace {
+void sound_mode_format_int(char *dst, uint64_t, uint64_t, uint64_t value) {
+    std::snprintf(dst, 16, "%d", static_cast<int>(value));
+}
+}  // namespace
+static lift_fn_register lift_reg_sound_mode_format_int(0x32a0f4UL, reinterpret_cast<void *>(&sound_mode_format_int));
