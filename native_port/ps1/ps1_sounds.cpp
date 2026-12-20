@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "native_port/audio/sound_mixer.h"
 #include "native_port/lift/cpk_archive.h"
@@ -299,6 +300,7 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
     std::vector<unsigned char> blob;
     std::vector<std::pair<std::uint64_t, Cached>> index;
     std::unordered_map<std::int32_t, bool> seen_ids;
+    std::unordered_set<std::uint64_t> stored_keys;
     // One sound: PS1 file `file_no` against soundData.cpk `id`. The ADPCM is where the file's header says (at = -1), or
     // `at` bytes in, `size` bytes long (kExtraSounds).
     auto import_one = [&](std::int32_t id, std::int32_t file_no, long at, std::size_t size) {
@@ -318,6 +320,13 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
         const valkyrie::cpk::Entry *entry = cpk.find_by_id(static_cast<std::uint32_t>(id));
         if (entry == nullptr) return;
         const std::vector<unsigned char> hca = cpk.read(*entry);
+        // Several IDs can hold the same HCA file (a voice line used twice): the copy already imported covers them.
+        const std::uint64_t key = fnv1a(hca.data(), hca.size());
+        if (stored_keys.count(key) != 0) {
+            seen_ids[id] = true;
+            ++st.replaced;
+            return;
+        }
         std::vector<float> ref;
         int rate = 0;
         std::vector<unsigned char> file;
@@ -346,7 +355,8 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
             return;
         }
         seen_ids[id] = true;
-        index.push_back({fnv1a(hca.data(), hca.size()),
+        stored_keys.insert(key);
+        index.push_back({key,
                          Cached{static_cast<std::uint32_t>(blob.size()), static_cast<std::uint32_t>(len)}});
         blob.insert(blob.end(), file.begin() + static_cast<long>(off), file.begin() + static_cast<long>(off + len));
         ++st.replaced;
