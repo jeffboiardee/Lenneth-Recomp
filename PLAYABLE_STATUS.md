@@ -46,12 +46,20 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 
 ## Change log
 
+- **2026-12-19 (crash fixes, menus):**
+  - Crashes fixed: Sound Mode play (`changePlayMode`, a hand-ported `%d` formatter), Movie Gallery movies 5, 7, 9, 12 (`FldMovieSubTitle::drawBody`), the Prologue run a second time (`pspAt3*`, `pspAt3SetDecodeBuf` hand-ported), opening a Voice Collection card (`CMenuLibVoicePlay`), and "Close the app?" -> Yes (`AndroidManager::appTerminate` now closes the window).
+  - Sound Mode: a track arrow while a song plays switches to the new track from its start.
+  - Movie subtitles advance once per presented frame (they ran at double speed in the gallery).
+  - Settings: no click while changing BGM / SE / Voice volume. The New Game jingle follows the BGM setting (the original plays it at SE volume).
+  - Navigation: held Up/Down moves through a list (after 0.4 s, every 0.12 s, stopping at the end); the controller's right stick scrolls lists like the mouse wheel.
+  - Open: Back during a gallery movie (reported as acting like confirm; not reproduced headless).
+
 - **2026-12-19 (aspect ratios):**
   - The picture can take other shapes than 16:9, as in the original: Auto (the screen's shape, the default), 4:3, 16:10, 16:9, 21:9, 32:9. F10 or Cmd+Ctrl+A asks for one (saved in `display.cfg`, used from the next start); `./play.sh --aspect 21:9` sets it for one run. Headless runs stay 16:9 unless told otherwise.
   - The 16:9 game area keeps its size and place; the game fills the rest with a wider menu background or its ornate panels (`FrameWallNode`, whose conversion bugs crashed every other shape at the title). The phone clock/battery strip it adds on tall screens is left out.
   - Checked at all shapes: title, Options, Settings (scrolling, clipping, wheel), New Game, Prologue, Sound Mode, Movie Gallery with a movie playing. Not checked: field and battle pictures (the field is still black).
   - macOS: the picture has its own fixed-size layer, scaled and centred in the window (ANGLE reset the pinned drawable size at every frame).
-  - Known, older than this: opening a Voice Collection card stops the game (0x32d7b0 is not converted).
+  - Known, older than this: opening a Voice Collection card stops the game (0x32d7b0 is not converted). Fixed since.
 
 - **2026-12-19 (late night):**
   - Dialog text (New Game confirm, Skip, ...) no longer piles up: asm2c took `atof`'s double result as a float.
