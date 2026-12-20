@@ -55,6 +55,33 @@ zones); 9 IDs are not HCA files. `spuadpcm.py` is the decoder.
   table; 48 SPU samples at 0x22550-0x37000 of that area). The sound driver builds each effect from these samples
   (pitch, envelopes, layering), so no single sample matches; the Android copies are cut off at ~5.6 kHz.
 
+## System sound effects from the sound driver (disc only)
+
+The system SE are rendered by running the game's own sound driver (from the player's boot executable) in a MIPS
+interpreter and feeding its SPU register writes to an SPU model (psx-spx: ADPCM, pitch counter, Gaussian
+interpolation, ADSR, reverb). Everything comes from the disc; no save state is needed.
+
+- `VALKYRIE.BIN` 0x24000: resident tone table. Header `u32 total, u16 header size (0x550), u16 0x14, u32 1`, then 48
+  entries of 28 bytes (ADSR, sample offset, loop offset, tuning). The game copies them to the driver's bank slot 6
+  (`ctx+0x1d40`, SPU base 0x1010; offsets + 0x1010), terminated by `ffffffff`.
+- `VALKYRIE.BIN` 0x24550: the 48-sample ADPCM bank, uploaded to SPU RAM 0x1010 (byte-identical to a save state's SPU RAM).
+- `VALKYRIE.BIN` 0x39000: SLZ type 1 block (0x33c8 bytes unpacked): the effect programs. Its first u32 is the offset of
+  the 212-entry int16 offset table; registered with `0x80014620(ctx, block)` (ctx+0x38 = block+4, ctx+0x3c = table).
+- SLZ (tri-Ace): 16-byte header `"SLZ", type, u32 packed, u32 unpacked, u32 next`. Decoder at 0x800122c0 in the boot
+  executable. Type 1: flag byte (LSB first, 1 = literal), else 2 bytes: distance `b0 | (b1 & 15) << 8`, length
+  `(b1 >> 4) + 3`, distance 0 ends. Type 2: same, but length field 15 is a fill: distance < 0x100 → `count = distance
+  + 0x13`, value = next byte; else `count = (distance >> 8) + 3`, value = distance & 0xff.
+- Driver (boot executable, same bytes on both discs): init `0x80014a6c(ctx)` (ctx 0x800964b4 in the game), play
+  `0x80019b70(ctx, se, pan, vol)` (the game's wrapper passes vol 0x7e40 at full SE volume), tick `0x80015398(ctx)`,
+  tick rate `0x80015294` from the music tempo at ctx+0x53 (root counter 2 target at ctx+0x58, clock 4233600 Hz;
+  effect timing is scaled to it). The init needs `malloc` (0x80013104).
+- Reverb: libspu Studio Large preset at 0x8002bdb8 in the boot executable, depth 0x6400, work area 0xf204 (x8).
+  The driver enables reverb per effect (e.g. select yes, highlight and cancel no).
+- Android ID = 172 + effect number (checked by duration and spectrum). Of the 212 effects: 34 play nothing with only the
+  resident bank (they need a bank the game loads elsewhere, e.g. battle), 28 loop until stopped, 118 match the Android
+  sound's band spectrum at >= 0.9. The other ~59 play the same notes as in a save state but differ from the Android
+  recordings (some by about an octave), so they stay Android for now.
+
 ## What stays the Android HCA
 
 soundData.cpk: IDs 0-167 are the music (75 Sound Mode tracks, `soundTable` at 0xaccd68; stereo 44.1 kHz, ~235 kbps),
