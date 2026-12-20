@@ -49,6 +49,7 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 - **2026-12-20 (Tips, 1080p):**
   - Options > Tips: opening a topic stopped the game because the page class (`CMenuOptionInnerHelp`) was never built in, nor the helper that names its pictures (0x33a244). All 8 topics and 34 pages now open, scroll and go Back.
   - Tips pages scroll with Up / Down: arrow keys, D-pad and left stick (hold to keep going, a tap moves one wheel notch).
+  - Voice page: L1 / R1 (PageUp / PageDown) turn exactly one page per press (a normal press turned two: the game repeats while its arrow is touched).
   - Scrolling a picture page threw it off the screen: `FSprite`'s size getters and `Node::getPositionX/Y` left their result in x0, not s0.
   - The game renders at 1080p by default (1920x1080; 1920x1200 for 16:10, 1920x1440 for 4:3, 2520x1080 for 21:9) and still lays itself out as 1280x720. `./play.sh --resolution 1440` (720-2160) sets another height for one run, `resolution=` in `display.cfg` for every run. Headless runs stay at 720. The layout fit of `applicationDidFinishLaunching` (`Lib_Display::calcFitDesignResolutionSize`), left out until now, is ported.
   - On screens taller than 16:9 the picture is vertically centred. The original puts 3/4 of the spare height on top, for the phone's clock and battery strip.

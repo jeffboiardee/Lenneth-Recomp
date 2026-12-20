@@ -318,6 +318,23 @@ int nav_action_for(int key) {
     }
 }
 
+// A tap on a page arrow, released after kArrowTapFrames whatever the button does: the game turns another page every 5
+// updates (about 80 ms) while the arrow is touched (CMenuLibVoicePlay::Action, +0xc0 / +0xc8), so touching it for as
+// long as L1 / R1 was held turned two pages per press.
+constexpr int kArrowTapFrames = 3;
+struct ArrowTap { int frames; float x, y; } g_arrow_tap = {};
+
+void begin_arrow_tap(float x, float y) {
+    if (g_arrow_tap.frames > 0) return;  // the last tap is still down
+    g_arrow_tap = {kArrowTapFrames, x, y};
+    dispatch_touch(0, 0, x, y);
+}
+
+// Once per frame, before input.
+void update_arrow_tap() {
+    if (g_arrow_tap.frames > 0 && --g_arrow_tap.frames == 0) dispatch_touch(2, 0, g_arrow_tap.x, g_arrow_tap.y);
+}
+
 void dispatch_key(int key, bool pressed) {
     // Return / controller Start while a movie plays: a tap in the middle of the screen, as on the phone (it skips
     // movies that can be skipped). The release goes to the same place.
@@ -350,24 +367,22 @@ void dispatch_key(int key, bool pressed) {
         }
     }
     // PageUp / PageDown (controller L1 / R1) on a screen with floating previous / next page arrows at its sides (the
-    // Voice Collection play page): a tap on the arrow. Elsewhere they are the pad's L1 / R1.
+    // Voice Collection play page): one short tap on the arrow, however long the button is held. Elsewhere they are the
+    // pad's L1 / R1.
     if (key == 22 || key == 25) {
         static bool tapped[2] = {};
-        static float tap_x[2], tap_y[2];
         const int i = key == 25;
-        if (pressed && valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &tap_x[i], &tap_y[i])) {
+        float x = 0, y = 0;
+        if (pressed && valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &x, &y)) {
             // The arrow is placed in the 1280x720 game area, which sits at gameViewOffsetX / gameViewOffsetYForRev
             // (from the top) of the layout: to surface pixels.
             const auto f32 = [](unsigned long vaddr) { return *reinterpret_cast<const float*>(&LIFT_DATA_AT(vaddr)); };
-            tap_x[i] = (tap_x[i] + f32(0xb1bfb8)) * g_view_scale;
-            tap_y[i] = (tap_y[i] + f32(0xb1bfc0)) * g_view_scale;
             tapped[i] = true;
-            dispatch_touch(0, 0, tap_x[i], tap_y[i]);
+            begin_arrow_tap((x + f32(0xb1bfb8)) * g_view_scale, (y + f32(0xb1bfc0)) * g_view_scale);
             return;
         }
         if (!pressed && tapped[i]) {
             tapped[i] = false;
-            dispatch_touch(2, 0, tap_x[i], tap_y[i]);
             return;
         }
     }
@@ -759,6 +774,7 @@ int main(int argc, char** argv) {
     using Clock = std::chrono::steady_clock;
     auto next_frame = Clock::now();
     for (int frame = 0; frame_count < 0 || frame < frame_count; ++frame) {
+        update_arrow_tap();
         if (windowed && !host_window_pump(sink)) {
             break;
         }
