@@ -104,7 +104,9 @@ extern "C" void CSprSSBP_StInfoSSAE_SetString(long self, const char *index_as_pt
     unsigned char *info = resolve_stinfo(self);
     void *label = text_part_label(info, index);
     if (std::getenv("VALKYRIE_SETSTRING_TRACE") != nullptr)
-        std::fprintf(stderr, "setstring: self %lx info %p part %ld label %p\n", self, static_cast<void *>(info), index, label);
+        std::fprintf(stderr, "setstring: self %lx info %p part %ld label %p drawtype %d fmt %s\n", self,
+                     static_cast<void *>(info), index, label,
+                     label != nullptr ? static_cast<const unsigned char *>(label)[0x88] : -1, index_as_ptr ? "?" : "");
     if (label == nullptr) {
         return;
     }
@@ -345,8 +347,12 @@ std::uint64_t set_string_regs(std::uint64_t self, std::uint64_t index, std::uint
     char buf[0x400];
     lift_format_regs(buf, sizeof buf, reinterpret_cast<const char *>(fmt), xs, 5, ds, 8);
     if (std::getenv("VALKYRIE_SETSTRING_TRACE") != nullptr)
-        std::fprintf(stderr, "setstring: info %p part %d label %p \"%s\"\n", static_cast<void *>(info),
-                     static_cast<int>(index), label, buf);
+        std::fprintf(stderr, "setstring: info %p part %d label %p drawtype %d at (%.0f, %.0f) part44/48 %d/%d \"%s\"\n",
+                     static_cast<void *>(info), static_cast<int>(index), label, static_cast<unsigned char *>(label)[0x88],
+                     *reinterpret_cast<float *>(static_cast<unsigned char *>(label) + 0x58),
+                     *reinterpret_cast<float *>(static_cast<unsigned char *>(label) + 0x5c),
+                     *reinterpret_cast<int *>(info + 0x8d0 + 0x50 * static_cast<int>(index) + 0x44),
+                     *reinterpret_cast<int *>(info + 0x8d0 + 0x50 * static_cast<int>(index) + 0x48), buf);
     label_set_text(label, buf);
     return 0;
 }

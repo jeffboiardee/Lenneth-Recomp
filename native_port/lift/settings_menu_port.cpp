@@ -50,16 +50,6 @@ constexpr unsigned long kTickCounter = 0x2e0;
 constexpr float kListTop = 346.0f - 234.0f;
 constexpr float kListBottom = 346.0f + 234.0f;
 constexpr float kRevealMargin = 24.0f;
-// The descriptions are centred at x 588 (their text part sits 52 px left of the row centre, 640); they are moved to
-// start at x 490, clear of the switch (x 345-467).
-constexpr float kDescriptionCentre = 588.0f;
-constexpr float kDescriptionLeft = 490.0f;
-// The Gamepad row (item 11 at y 804): its description, text part 1 ("Reverse Confirm/Cancel Buttons"), starts at
-// x 541 and runs behind the Classic button (items 12/13, Simple 436 / Classic 656, 190 wide). It is moved to start
-// right of Classic and scaled to end before the scroll bar.
-constexpr float kGamepadTextLeft = 541.0f;
-constexpr float kGamepadTextNewLeft = 760.0f;
-constexpr float kGamepadTextRight = 1172.0f;
 
 unsigned char *g_menu = nullptr;  // the live CMenuOptionEnv, or null
 int g_target[3] = {-1, -1, -1};   // value a focused bar is set to, per bar; -1 = not focused yet
@@ -244,25 +234,13 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
     if (std::getenv("VALKYRIE_SETTINGS_NOBAR") == nullptr) {
         if (auto *scroll = rd<ScrollModule *>(g_menu, 0x270)) ScrollModule_addScrollBar(scroll, 0x271a, 0.0f);
     }
-    // The Face display / Auto-battle descriptions are text part 0 of rows 19 / 20 (FLabel* at StInfoSSAE +0x8d8; the
-    // constructor sets them from ConfigEnvTbl). Left-aligned right of the on/off switch instead of centred over it.
-    for (int i = 19; i <= 20; ++i) {
-        unsigned char *row = item(i);
-        auto *label = row != nullptr ? rd<FLabel *>(row, 0x8d8) : nullptr;
-        if (label == nullptr) continue;
-        if (std::getenv("VALKYRIE_SETTINGS_TRACE") != nullptr)
-            std::fprintf(stderr, "settings: description %d at (%.1f, %.1f) width %.1f\n", i,
-                         rd<float>(reinterpret_cast<unsigned char *>(label), 0x58),
-                         rd<float>(reinterpret_cast<unsigned char *>(label), 0x5c), FLabel_calcStringWidth(label));
-        const float left = kDescriptionCentre - FLabel_calcStringWidth(label) / 2;
-        FLabel_addPosition(label, kDescriptionLeft - left, 0.0f);
-    }
+    // The Gamepad row's description (item 11, text part 1, left-aligned at x 762) runs into the scroll bar: scaled to
+    // end at x 1195.
     if (unsigned char *row = item(11)) {
         if (auto *label = rd<FLabel *>(row, 0x8d8 + 0x50 * 1)) {
+            constexpr float kRoom = 1195.0f - 762.0f;
             const float width = FLabel_calcStringWidth(label);
-            const float room = kGamepadTextRight - kGamepadTextNewLeft;
-            if (width > room) FLabel_setScale(label, room / width, room / width, false);
-            FLabel_addPosition(label, kGamepadTextNewLeft - kGamepadTextLeft, 0.0f);
+            if (width > kRoom) FLabel_setScale(label, kRoom / width, kRoom / width, false);
         }
     }
     trace_items();

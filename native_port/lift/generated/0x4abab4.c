@@ -44,7 +44,7 @@ void __thiscall FLabel_setPositionFunc(FLabel *self,float param_1,float param_2,
       cVar4 = '\x02';
     }
     else {
-      cVar4 = ((unsigned char *)self)[0x88] - 6 < 3;
+      cVar4 = (unsigned)(((unsigned char *)self)[0x88] - 6) < 3;  // hand fix: unsigned compare (types 6-8 centre); the signed form made left types 3-5 centred too
       if ((bool)cVar4) {
         local_9c = (float)FLabel_calcStringWidth(self);
         local_9c = local_9c * 0.5;
