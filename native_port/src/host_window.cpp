@@ -5,7 +5,15 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <string>
+#include <algorithm>
 #include <unordered_map>
+
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
 
 // cocos2d::EventKeyboard::KeyCode values used by the game (cocos2d-x 3.x enum order). getKeyboardMask (ELF 0x3d4f24)
 // maps: arrows / digits 2,4,6,8 = D-pad; x z a s = face buttons (which is confirm depends on the game's button
@@ -100,11 +108,17 @@ void pump_axes(const HostInputSink &sink) {
 }
 
 // Window coordinates to surface pixels (the window may be resized or HiDPI-scaled by the compositor).
+// The picture keeps its aspect inside the window (bars on the sides or top and bottom when the window's shape differs,
+// as in fullscreen on a 16:10 display): window point -> surface pixels.
 void to_surface(int wx, int wy, float *x, float *y) {
     int ww = 1, wh = 1;
     SDL_GetWindowSize(g_window, &ww, &wh);
-    *x = static_cast<float>(wx) * g_surface_w / (ww > 0 ? ww : 1);
-    *y = static_cast<float>(wy) * g_surface_h / (wh > 0 ? wh : 1);
+    ww = ww > 0 ? ww : 1;
+    wh = wh > 0 ? wh : 1;
+    const float scale = std::min(static_cast<float>(ww) / g_surface_w, static_cast<float>(wh) / g_surface_h);
+    const float ox = (ww - g_surface_w * scale) / 2, oy = (wh - g_surface_h * scale) / 2;
+    *x = (wx - ox) / scale;
+    *y = (wy - oy) / scale;
     static const bool trace = std::getenv("VALKYRIE_TRACE_INPUT") != nullptr;
     if (trace) {
         int dw = 0, dh = 0;
@@ -115,6 +129,74 @@ void to_surface(int wx, int wy, float *x, float *y) {
                      wh, dw, dh, g_surface_w, g_surface_h);
     }
 }
+
+}  // namespace
+
+namespace {
+
+// Display preference (fullscreen), kept in display.cfg beside the saves: VALKYRIE_SAVE_DIR, or on macOS
+// ~/Library/Application Support/ValkyrieProfileRecomp (as lift/save_path_port.cpp), elsewhere SDL's pref path.
+std::string display_cfg_path() {
+    if (const char *dir = std::getenv("VALKYRIE_SAVE_DIR"); dir != nullptr && *dir != '\0') {
+        return std::string(dir) + "/display.cfg";
+    }
+#ifdef __APPLE__
+    if (const char *home = std::getenv("HOME"); home != nullptr) {
+        return std::string(home) + "/Library/Application Support/ValkyrieProfileRecomp/display.cfg";
+    }
+    return "";
+#else
+    char *pref = SDL_GetPrefPath("", "ValkyrieProfileRecomp");
+    std::string path = pref != nullptr ? std::string(pref) + "display.cfg" : "";
+    SDL_free(pref);
+    return path;
+#endif
+}
+
+bool load_fullscreen_pref() {
+    const std::string path = display_cfg_path();
+    FILE *f = path.empty() ? nullptr : std::fopen(path.c_str(), "r");
+    if (f == nullptr) return false;
+    int on = 0;
+    const bool ok = std::fscanf(f, "fullscreen=%d", &on) == 1;
+    std::fclose(f);
+    return ok && on != 0;
+}
+
+void save_fullscreen_pref(bool on) {
+    const std::string path = display_cfg_path();
+    FILE *f = path.empty() ? nullptr : std::fopen(path.c_str(), "w");
+    if (f == nullptr) return;
+    std::fprintf(f, "fullscreen=%d\n", on ? 1 : 0);
+    std::fclose(f);
+}
+
+}  // namespace
+
+bool host_window_is_fullscreen() {
+    return g_window != nullptr && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
+}
+
+void host_window_set_fullscreen(bool on) {
+    if (g_window == nullptr || on == host_window_is_fullscreen()) return;
+    if (SDL_SetWindowFullscreen(g_window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) != 0) {
+        std::fprintf(stderr, "SDL_SetWindowFullscreen failed: %s\n", SDL_GetError());
+        return;
+    }
+    save_fullscreen_pref(on);
+}
+
+namespace {
+
+#ifdef __APPLE__
+// The CAMetalLayer keeps the picture's aspect when the window's shape differs (kCAGravityResizeAspect), instead of
+// stretching it.
+void keep_layer_aspect(void *layer) {
+    if (layer == nullptr) return;
+    using SetGravity = void (*)(void *, SEL, CFStringRef);
+    reinterpret_cast<SetGravity>(objc_msgSend)(layer, sel_registerName("setContentsGravity:"), CFSTR("resizeAspect"));
+}
+#endif
 
 }  // namespace
 
@@ -142,6 +224,7 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
     // layer stays at 1x, so the drawable is width x height pixels.
     g_metal_view = SDL_Metal_CreateView(g_window);
     *native_window = g_metal_view != nullptr ? SDL_Metal_GetLayer(g_metal_view) : nullptr;
+    keep_layer_aspect(*native_window);
 #else
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
@@ -162,6 +245,7 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
     for (int i = 0; i < SDL_NumJoysticks() && g_pad == nullptr; ++i) {
         if (SDL_IsGameController(i)) g_pad = SDL_GameControllerOpen(i);
     }
+    if (load_fullscreen_pref()) SDL_SetWindowFullscreen(g_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
     return true;
 }
 
@@ -176,6 +260,15 @@ bool host_window_pump(const HostInputSink &sink) {
             case SDL_KEYDOWN:
             case SDL_KEYUP: {
                 if (e.key.repeat) break;
+                // Fullscreen on/off: F11, Alt+Return, Cmd+Return or Cmd+Ctrl+F (not passed to the game).
+                const SDL_Keycode sym = e.key.keysym.sym;
+                const Uint16 mod = e.key.keysym.mod;
+                const bool toggle = sym == SDLK_F11 || (sym == SDLK_RETURN && (mod & (KMOD_ALT | KMOD_GUI)) != 0) ||
+                                    (sym == SDLK_f && (mod & KMOD_GUI) != 0 && (mod & KMOD_CTRL) != 0);
+                if (toggle) {
+                    if (e.type == SDL_KEYDOWN) host_window_set_fullscreen(!host_window_is_fullscreen());
+                    break;
+                }
                 const int k = cocos_key(e.key.keysym.sym);
                 if (k >= 0 && sink.key) sink.key(k, e.type == SDL_KEYDOWN);
                 break;
@@ -200,11 +293,12 @@ bool host_window_pump(const HostInputSink &sink) {
                 if (e.wheel.which == SDL_TOUCH_MOUSEID || !sink.wheel) break;
                 float dy = e.wheel.preciseY;
                 if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) dy = -dy;
-                int mx = 0, my = 0, ww = 1, wh = 1;
+                int mx = 0, my = 0;
                 SDL_GetMouseState(&mx, &my);
-                SDL_GetWindowSize(SDL_GetWindowFromID(e.wheel.windowID), &ww, &wh);
+                float x, y;
+                to_surface(mx, my, &x, &y);
                 // SDL: positive y = away from the user (scroll up); the sink wants positive = down the list.
-                sink.wheel(static_cast<float>(mx) / ww, static_cast<float>(my) / wh, -dy);
+                sink.wheel(x / g_surface_w, y / g_surface_h, -dy);
                 break;
             }
             case SDL_FINGERDOWN:

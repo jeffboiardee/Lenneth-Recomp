@@ -19,6 +19,11 @@ struct HostInputSink {
 // for eglCreateWindowSurface (CAMetalLayer* on macOS, HWND on Windows, X11 Window on Linux).
 bool host_window_open(const char *title, int width, int height, void **native_window);
 
+// Fullscreen (desktop resolution, picture letterboxed to keep its aspect). The choice is saved and restored at the next
+// start; F11 / Alt+Return / Cmd+Return / Cmd+Ctrl+F toggle it.
+bool host_window_is_fullscreen();
+void host_window_set_fullscreen(bool on);
+
 // Drains pending events into the sink. Returns false once the window was closed.
 bool host_window_pump(const HostInputSink &sink);
 
