@@ -243,6 +243,36 @@ void report_frame_pixels() {
     }
 }
 
+// VALKYRIE_DUMP_EVERY=N with VALKYRIE_DUMP_DIR=<dir> writes every Nth frame there as frame_<n>.ppm, at half size,
+// so one headless run shows a whole scene sequence.
+extern "C" void valkyrie_dump_vram(const char *path);
+// VALKYRIE_DUMP_VRAM=1 also writes the emulated PS1 VRAM as vram_<n>.ppm at each of those frames.
+void dump_periodic_frame(int frame) {
+    static const int every = std::getenv("VALKYRIE_DUMP_EVERY") ? std::atoi(std::getenv("VALKYRIE_DUMP_EVERY")) : 0;
+    static const char* dir = std::getenv("VALKYRIE_DUMP_DIR");
+    if (every <= 0 || dir == nullptr || frame % every != 0) {
+        return;
+    }
+    std::vector<unsigned char> pixels(static_cast<size_t>(g_view_width) * g_view_height * 4, 0);
+    glReadPixels(0, 0, g_view_width, g_view_height, kGlRgba, kGlUnsignedByte, pixels.data());
+    char path[1024];
+    if (std::getenv("VALKYRIE_DUMP_VRAM") != nullptr) {
+        std::snprintf(path, sizeof path, "%s/vram_%06d.ppm", dir, frame);
+        valkyrie_dump_vram(path);
+    }
+    std::snprintf(path, sizeof path, "%s/frame_%06d.ppm", dir, frame);
+    if (FILE* f = std::fopen(path, "wb"); f != nullptr) {
+        const int w = g_view_width / 2, h = g_view_height / 2;
+        std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+        for (int y = h - 1; y >= 0; --y) {
+            for (int x = 0; x < w; ++x) {
+                std::fwrite(&pixels[(static_cast<size_t>(y * 2) * g_view_width + x * 2) * 4], 1, 3, f);
+            }
+        }
+        std::fclose(f);
+    }
+}
+
 // Director::getInstance (ELF 0x73b614); the GLView is at +0xf0 and the EventDispatcher at +0xb0.
 constexpr unsigned long kDirectorGetInstance = 0x73b614UL;
 constexpr unsigned long kEventKeyboardCtor = 0x749f24UL;
@@ -785,6 +815,7 @@ int main(int argc, char** argv) {
             dump_node(dir != nullptr ? *reinterpret_cast<unsigned char**>(dir + 0x140) : nullptr, 0);
         }
         native_render();
+        dump_periodic_frame(frame + 1);
         valkyrie_scroll_frame();
         valkyrie_movie_frame();
         if (valkyrie_app_terminate_requested()) {

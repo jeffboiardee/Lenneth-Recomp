@@ -117,11 +117,13 @@ def float_params(mangled):
 
 _SO = None
 def so_read(va, n):
-    """Bytes at a vaddr of the first (R E) LOAD segment, whose file offsets equal its vaddrs."""
+    """Bytes at a vaddr of a file-backed LOAD segment (the first maps file offset = vaddr, the second vaddr - 0x1000)."""
     global _SO
     if _SO is None: _SO = open(R + '/extracted/lib/arm64-v8a/libMyGame.so', 'rb').read()
-    if va + n > 0xa71a78: raise Unsupported('jump table outside the first segment')
-    return _SO[va:va + n]
+    if va + n <= 0xa71a78: return _SO[va:va + n]
+    if 0xa739a8 <= va and va + n <= 0xa739a8 + 0xa8518:  # second (RW, RELRO) LOAD segment: file offset = vaddr - 0x1000
+        return _SO[va - 0x1000:va - 0x1000 + n]  # relative switch tables there carry no relocations
+    raise Unsupported('jump table outside the file-backed segments')
 
 def find_jump_tables(ins):
     """Compiler switch tables: cmp wI,#K; b.hi; adrp/add xT=table; adr xB,base; ldr{b,h,sw} wE,[xT,xI...]; add xD,xB,xE,(lsl|sxtw|sxth|sxtb) #s; br xD."""

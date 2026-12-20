@@ -431,9 +431,44 @@ int pthread_setspecific(pthread_key_t key, void* value);
 bool lift_takes_double(unsigned long vaddr);
 template <class T> struct lift_demote { typedef T type; };
 template <> struct lift_demote<double> { typedef float type; };
+// Integer arguments past the eighth go on the stack (AAPCS64, one 8-byte slot each). An asm2c-translated callee
+// reads them from its caller's emulated stack through lift_sp_pass, not from the host stack, so a C++ caller with
+// more than eight integer arguments (setTexClut's texture height, for one) also writes them to a slot buffer and
+// points lift_sp_pass at it. The callee copies the buffer at entry and clears the pointer; it is cleared again after
+// the call in case the callee is a hand port that never reads it.
+extern "C" std::uint64_t lift_sp_pass;
+template <class T> static inline std::uint64_t lift_slot_word(T v) {
+    if constexpr (std::is_pointer<T>::value) return reinterpret_cast<std::uint64_t>(v);
+    else if constexpr (std::is_enum<T>::value) return static_cast<std::uint64_t>(static_cast<long>(v));
+    else if constexpr (std::is_integral<T>::value) return static_cast<std::uint64_t>(v);
+    else return 0;
+}
+struct lift_stack_spill_guard {
+    std::uint64_t *buf = nullptr;
+    ~lift_stack_spill_guard() { if (buf && lift_sp_pass == reinterpret_cast<std::uint64_t>(buf)) lift_sp_pass = 0; }
+};
+template <typename... A>
+static inline void lift_stack_spill(lift_stack_spill_guard &g, A... args) {
+    constexpr int nint = ((std::is_floating_point<A>::value ? 0 : 1) + ... + 0);
+    if constexpr (nint > 8) {
+        static thread_local std::uint64_t buf[16];
+        int i = 0, k = 0;
+        auto put = [&](auto a) {
+            if constexpr (!std::is_floating_point<decltype(a)>::value) {
+                if (i >= 8 && k < 16) buf[k++] = lift_slot_word(a);
+                ++i;
+            }
+        };
+        (put(args), ...);
+        lift_sp_pass = reinterpret_cast<std::uint64_t>(buf);
+        g.buf = buf;
+    }
+}
 template <class R, typename... A>
 static inline R lift_call_args(unsigned long target, A... args) {
     void *fn = lift_resolve(target);
+    lift_stack_spill_guard spill_guard_;
+    lift_stack_spill(spill_guard_, args...);
     if constexpr ((std::is_same<A, double>::value || ...)) {
         if (!lift_takes_double(target)) {
             return reinterpret_cast<R (*)(typename lift_demote<A>::type...)>(fn)(

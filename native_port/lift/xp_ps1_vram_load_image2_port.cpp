@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
 
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/fn_table.h"
@@ -78,3 +79,21 @@ undefined8 XpPs1VRam_loadImage2(PS1_RECT *rect, uint *src_pixels) {
 
 static lift_fn_register lift_reg_XpPs1VRam_loadImage2(
     0x3f65dcUL, reinterpret_cast<void *>(static_cast<undefined8 (*)(::PS1_RECT *, uint *)>(&XpPs1VRam_loadImage2)));
+
+// Writes the 1024 x 512 PS1 VRAM as a PPM, each 16-bit word shown as a 15-bit colour (texture pages that hold
+// 4- or 8-bit indices show up as noise-like stripes; CLUT rows and 15-bit images look normal). Debug aid for
+// VALKYRIE_DUMP_VRAM (src/game_main.cpp).
+extern "C" void valkyrie_dump_vram(const char *path) {
+    const auto *vram = reinterpret_cast<const std::uint16_t *>(lift_load(&PTR_gTPage_00bbfda0, 0, 8));
+    if (vram == nullptr) return;
+    if (FILE *f = std::fopen(path, "wb")) {
+        std::fprintf(f, "P6\n1024 512\n255\n");
+        for (int i = 0; i < 1024 * 512; ++i) {
+            const std::uint16_t p = vram[i];
+            const unsigned char rgb[3] = {static_cast<unsigned char>((p & 31) << 3), static_cast<unsigned char>(((p >> 5) & 31) << 3),
+                                          static_cast<unsigned char>(((p >> 10) & 31) << 3)};
+            std::fwrite(rgb, 1, 3, f);
+        }
+        std::fclose(f);
+    }
+}
