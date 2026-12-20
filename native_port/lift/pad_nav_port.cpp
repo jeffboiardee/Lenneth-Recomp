@@ -238,7 +238,14 @@ struct Rest {
     const void *ssae = nullptr;
     float played = 0;
     unsigned char reverse = 1;
+    std::int32_t anim = 0;   // +0x38 the animation shown
+    std::int32_t shown = 0;  // +0x9c the frame shown
 };
+// Key-lock buttons (+0x28: a choice in a row, as Settings' text speed and Gamepad) lock themselves (+0x29) on release:
+// that is how the game marks the choice. Navigation must not let a blurred one see a release.
+bool key_lock(const unsigned char *s) { return s[0x28] != 0; }
+bool locked_choice(const unsigned char *s) { return s[0x28] != 0 && s[0x29] != 0; }
+constexpr unsigned long kSetAnimeInfo = 0x2e7398UL;
 Rest g_focus_rest, g_blurred_rest;
 
 // The navigation key held down, for Left/Right repeating on a volume bar (host key repeats are not passed on).
@@ -295,7 +302,21 @@ void continue_release_from_hold() {
 
 void move_focus(const Button *to, int dir = 0) {
     if (to == nullptr || to->ssae == g_nav.focus) return;
-    if (g_nav.focus != nullptr && g_nav.phase == Phase::Hold) {
+    auto *old = static_cast<unsigned char *>(const_cast<void *>(g_nav.focus));
+    if (old != nullptr && key_lock(old) && (g_nav.phase == Phase::Hold || g_nav.phase == Phase::Press)) {
+        // Let go without a release (which would lock it as the choice) and put back how it looked before.
+        if (!locked_choice(old)) {
+            old[0x10] = 0;
+            wr<std::int32_t>(old, 0x14, 0);
+            if (g_focus_rest.ssae == old) {
+                if (rd<std::int32_t>(old, 0x38) != g_focus_rest.anim) lift_fcall(kSetAnimeInfo, old, g_focus_rest.anim);
+                wr<float>(old, 0x98, g_focus_rest.played);
+                wr<std::int32_t>(old, 0x9c, g_focus_rest.shown);
+                old[0xa3] = g_focus_rest.reverse;
+                old[0xa0] = 0;
+            }
+        }
+    } else if (g_nav.focus != nullptr && g_nav.phase == Phase::Hold) {
         g_blurred = g_nav.focus;
         g_blurred_wait = 0;
         g_blurred_rest = g_focus_rest;
@@ -537,6 +558,14 @@ void pad_nav_apply_cursor() {
             g_nav.phase = Phase::Press;
             break;
         case Phase::Press:
+            if (locked_choice(static_cast<const unsigned char *>(focus->ssae))) {
+                // Already the chosen one (shown pressed): not pressed again, so it keeps that look.
+                if (g_nav.chime) lift_fcall(kMenuSoundPlay, 2);
+                g_nav.chime = false;
+                clear_slot0(cursor);
+                g_nav.phase = Phase::Hold;
+                break;
+            }
             if (g_nav.chime) {
                 // CMenuManager::SoundPlay(2) (ELF 0x327878): winData/SE001, the click the menus play when a tab or
                 // toggle is first touched (1 = SE004 back, 0 = SE003 confirm).
@@ -545,12 +574,17 @@ void pad_nav_apply_cursor() {
             }
             {
                 const auto *s = static_cast<const unsigned char *>(focus->ssae);
-                g_focus_rest = Rest{focus->ssae, rd<float>(s, 0x98), s[0xa3]};
+                g_focus_rest = Rest{focus->ssae, rd<float>(s, 0x98), s[0xa3], rd<std::int32_t>(s, 0x38),
+                                    rd<std::int32_t>(s, 0x9c)};
             }
             write_slot0(cursor, *focus, true, true, false);
             g_nav.phase = Phase::Hold;
             break;
         case Phase::Hold:
+            if (locked_choice(static_cast<const unsigned char *>(focus->ssae))) {
+                clear_slot0(cursor);
+                break;
+            }
             write_slot0(cursor, *focus, false, true, false);
             hold_press_animation(focus->ssae);
             break;

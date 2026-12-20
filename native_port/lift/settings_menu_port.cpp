@@ -220,8 +220,8 @@ void settings_nav_tick(bool touch_free) {
         int n = 0;
         for (int i = 2; i <= 5; ++i) {
             const unsigned char *b = item(i);
-            n += std::snprintf(speed + n, sizeof speed - n, " [%d: %.1f/%d play %d a2 %d a3 %d]", i, rd<float>(b, 0x98),
-                               rd<std::int32_t>(b, 0x94), b[0xa0], b[0xa2], b[0xa3]);
+            n += std::snprintf(speed + n, sizeof speed - n, " [%d: %.1f/%d play %d a3 %d h%d L%d]", i, rd<float>(b, 0x98),
+                               rd<std::int32_t>(b, 0x94), b[0xa0], b[0xa3], b[0x10], b[0x29]);
         }
         if (std::strcmp(speed, last_speed) != 0) std::fprintf(stderr, "settings: speed%s\n", speed);
         std::memcpy(last_speed, speed, sizeof speed);
