@@ -580,7 +580,7 @@ void run_test_hooks(void *self) {
 void update(void *self) {
     run_test_hooks(self);
     if (field<std::uint8_t>(self, 0x7a0) != 0) {
-        // PSP sound emulation (game code, not CRI). Reached only once CSoundDriver::HsdInitialize is ported.
+        // PSP sound emulation (game code, not CRI); enabled by CSoundDriver::HsdInitialize (generated/0x5c6e6c.c).
         lift_fcall(kPspSasThread, 0, nullptr);
         lift_fcall(kPspAt3Thread, 0, nullptr);
         if (*reinterpret_cast<void **>(got_target(kCSoundDriverSlotGot)) != nullptr) {

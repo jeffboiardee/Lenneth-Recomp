@@ -213,8 +213,6 @@ extern "C" void lift_trap_105(void) __asm__("__Z11NEON_fminnmz");
 extern "C" void lift_trap_105(void) { lift_trap_report("__Z11NEON_fminnmz"); }
 extern "C" void lift_trap_107(void) __asm__("__Z21CChrSlot_UpdateSpriteP8CChrSlotiiiiii");
 extern "C" void lift_trap_107(void) { lift_trap_report("__Z21CChrSlot_UpdateSpriteP8CChrSlotiiiiii"); }
-extern "C" void lift_trap_112(void) __asm__("__Z29FontManager_addStringOriginalP11FontManagerPvfffi");
-extern "C" void lift_trap_112(void) { lift_trap_report("__Z29FontManager_addStringOriginalP11FontManagerPvfffi"); }
 extern "C" void lift_trap_116(void) __asm__("__Z37CMemCardAccessBase_CMemCardAccessBaseP18CMemCardAccessBase");
 extern "C" void lift_trap_116(void) { lift_trap_report("__Z37CMemCardAccessBase_CMemCardAccessBaseP18CMemCardAccessBase"); }
 extern "C" void lift_trap_117(void) __asm__("__Z40xpLibgpu_copyFrameBufferTextureToTexturejffffffff");

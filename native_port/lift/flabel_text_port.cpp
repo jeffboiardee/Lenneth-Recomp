@@ -1,6 +1,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <execinfo.h>
 #include <cstdlib>
 #include <cstring>
 
@@ -86,6 +87,10 @@ void flabel_defaults(void *self) {
 
 void flabel_init(void *self, void *node, float x, float y, unsigned order, float size, float sizeH, bool shadow,
                  bool edge, int fontType, const char *text) {
+    static const bool trace = std::getenv("VALKYRIE_TRACE_FLABEL") != nullptr;
+    if (trace)
+        std::fprintf(stderr, "[flabel] init %p at (%.1f, %.1f) size %.1f/%.1f type %d from %p: \"%.40s\"\n", self, x, y,
+                     size, sizeH, fontType, __builtin_return_address(0), text ? text : "");
     put(self, 0x80, fontType);
     put(self, 0x38, order);
     put(self, 0x30, node);
@@ -121,6 +126,17 @@ int parse_two_digits(const char *p) {
 }
 
 void flabel_set_string_func(void *self, const char *text) {
+    static const bool trace = std::getenv("VALKYRIE_TRACE_FLABEL") != nullptr;
+    if (trace)
+    {
+        std::fprintf(stderr, "[flabel] setString %p from %p: \"%.60s\"\n", self, __builtin_return_address(0),
+                     text ? text : "");
+        if (std::getenv("VALKYRIE_TRACE_FLABEL_BT")) {
+            void *bt[12];
+            const int n = backtrace(bt, 12);
+            backtrace_symbols_fd(bt, n, 2);
+        }
+    }
     const char *p = text;
     lift_string_assign(reinterpret_cast<lift_string *>(static_cast<unsigned char *>(self) + 0x18), text,
                        std::strlen(text));

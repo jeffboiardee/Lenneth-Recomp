@@ -38,7 +38,9 @@ extern "C" void remain(int param_1)
   if (param_1 == 0) {
     InitRandom(0x4e421714);
   }
-  CSoundDriver_HsdInitialize((uint)*(undefined8 *)puVar3);
+  // Hand-fixed: HsdInitialize is a member (this = the CSoundDriver at pBios+0xa0, arg 0xffffffff per the
+  // disassembly at 0x3d86c0); Ghidra passed the pointer truncated to uint as the only argument.
+  CSoundDriver_HsdInitialize(*(CSoundDriver **)puVar3, 0xffffffffu);
   CBios_checkAndChangeModuleFile(*(CBios **)puVar1,1);
   return;
 }
