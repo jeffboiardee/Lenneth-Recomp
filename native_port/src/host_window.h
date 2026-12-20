@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <vector>
 #include <string>
 
 struct HostInputSink {
@@ -16,6 +17,10 @@ struct HostInputSink {
     std::function<void(float x, float y, float notches)> wheel;
     // Controller right stick, vertical: wheel notches for this frame (positive = down), for the list on screen.
     std::function<void(float notches)> stick_scroll;
+    // Files dropped on the window (one drop, all its files), as paths.
+    std::function<void(const std::vector<std::string> &paths)> files_dropped;
+    // F9: switch the imported PS1 sound effects on / off.
+    std::function<void()> toggle_ps1_sounds;
 };
 
 // Picks the picture size for an aspect ratio: the game's 1280x720 extended in one direction (1280x960 for 4:3, 1280x800
@@ -38,3 +43,5 @@ void host_window_set_fullscreen(bool on);
 bool host_window_pump(const HostInputSink &sink);
 
 void host_window_close();
+// Changes the window's title (main thread).
+void host_window_set_title(const char *title);

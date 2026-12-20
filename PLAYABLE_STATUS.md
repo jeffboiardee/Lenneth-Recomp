@@ -46,6 +46,11 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 
 ## Change log
 
+- **2026-12-20 (PS1 sound effects):**
+  - Optional: the sound effects and voices can come from the player's own PS1 discs instead of the Android release's low-bitrate HCA re-encodes. Drop the disc images (.cue / .bin / .iso) on the window, or run `valkyrie_game --import-ps1 <images>`; about a minute; F9 switches them on / off. Nothing from the discs is shipped.
+  - VALKYRIE.BIN's scrambled file table is decoded (the boot executable's routine); the game's own table maps its sounds to the PS1 file numbers. Each imported sound is checked against the HCA it replaces; 2242 of 2422 come from the discs (both discs), the rest stay HCA. Notes: `matching/ps1_disc/README.md`.
+  - Navigation: after the player scrolls a list (wheel, stick, drag), the next arrow key focuses the first button in view.
+
 - **2026-12-19 (crash fixes, menus):**
   - Crashes fixed: Sound Mode play (`changePlayMode`, a hand-ported `%d` formatter), Movie Gallery movies 5, 7, 9, 12 (`FldMovieSubTitle::drawBody`), the Prologue run a second time (`pspAt3*`, `pspAt3SetDecodeBuf` hand-ported), opening a Voice Collection card (`CMenuLibVoicePlay`), and "Close the app?" -> Yes (`AndroidManager::appTerminate` now closes the window).
   - Sound Mode: a track arrow while a song plays switches to the new track from its start.

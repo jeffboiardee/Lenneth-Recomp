@@ -1,5 +1,6 @@
 #include "native_port/audio/sound_mixer.h"
 #include "native_port/movie/movie_audio.h"
+#include "native_port/ps1/ps1_sounds.h"
 
 #include <SDL.h>
 
@@ -28,7 +29,7 @@ bool trace_enabled() {
 // follows the loop points the way the CRI player does (loop forever unless limited).
 class HcaStream {
 public:
-    bool open(std::vector<unsigned char> data) {
+    bool open(std::vector<unsigned char> data, bool allow_replacement = true) {
         data_ = std::move(data);
         if (data_.size() < 8) return false;
         const int header = clHCA_isOurFile(data_.data(), static_cast<unsigned>(data_.size()));
@@ -41,9 +42,20 @@ public:
         }
         header_size_ = static_cast<std::size_t>(header);
         block_.assign(static_cast<std::size_t>(info_.samplesPerBlock) * info_.channelCount, 0.0f);
+        // The player's imported PS1 sound for this file (ps1/ps1_sounds.h), rendered to the HCA's length (and past
+        // its loop end) so the loop points and timing stay the HCA's.
+        if (allow_replacement && info_.channelCount == 1) {
+            const unsigned total = info_.loopEnabled ? std::max(info_.sampleCount, info_.loopEndSample + 1)
+                                                     : info_.sampleCount;
+            if (valkyrie::ps1::render_replacement(data_.data(), data_.size(), total, &pcm_) && trace_enabled()) {
+                std::fprintf(stderr, "[audio] PS1 sound in place of this HCA (%u samples at %u Hz)\n", total,
+                             info_.samplingRate);
+            }
+        }
         seek(0);
         return true;
     }
+    bool replaced() const { return !pcm_.empty(); }
 
     int channels() const { return static_cast<int>(info_.channelCount); }
     int rate() const { return static_cast<int>(info_.samplingRate); }
@@ -57,6 +69,11 @@ public:
             if (!loop) return false;
             if (loops_left_ > 0) --loops_left_;
             seek(info_.loopStartSample);
+        }
+        if (!pcm_.empty()) {
+            if (pos_ >= pcm_.size()) return false;
+            l = r = pcm_[pos_++];
+            return true;
         }
         if (block_pos_ >= info_.samplesPerBlock) {
             if (!decode(next_block_++)) return false;
@@ -90,6 +107,10 @@ private:
     // Positions at `sample` (counted after the encoder delay). The block before the target is decoded first
     // so the IMDCT overlap of the target block is primed.
     void seek(unsigned sample) {
+        if (!pcm_.empty()) {
+            pos_ = sample;
+            return;
+        }
         const unsigned abs = sample + info_.encoderDelay;
         const unsigned block = abs / info_.samplesPerBlock;
         clHCA_DecodeReset(hca_.get());
@@ -113,6 +134,7 @@ private:
     unsigned skip_to_ = 0;
     unsigned pos_ = 0;  // samples produced, after the encoder delay
     int loops_left_ = -1;
+    std::vector<float> pcm_;  // an imported PS1 sound playing in place of the HCA, or empty
 };
 
 struct Voice {
@@ -283,6 +305,9 @@ void sdl_callback(void *, Uint8 *stream, int len) {
 void ensure_initialised(Mixer &m) {
     if (m.initialised) return;
     m.initialised = true;
+    if (const int n = valkyrie::ps1::load_cache(valkyrie::ps1::default_cache_path()); n > 0) {
+        std::fprintf(stderr, "[audio] %d PS1 sound effects imported from disc (VALKYRIE_PS1_SOUNDS=0 turns them off)\n", n);
+    }
     if (const char *path = std::getenv("VALKYRIE_AUDIO_DUMP")) {
         m.dump = std::fopen(path, "wb+");
         if (m.dump) write_wav_header(m.dump, 0);
@@ -462,6 +487,18 @@ void tick() {
     if (!any && !m.dump) return;
     static std::vector<float> scratch(static_cast<std::size_t>(kOutputRate / 60) * 2);
     render_locked(m, scratch.data(), kOutputRate / 60);
+}
+
+bool decode_hca_mono(const void *data, std::size_t size, std::vector<float> *out, int *rate) {
+    HcaStream stream;
+    const auto *p = static_cast<const unsigned char *>(data);
+    if (!stream.open(std::vector<unsigned char>(p, p + size), false)) return false;
+    stream.set_loop_limit(0);
+    out->clear();
+    float l = 0, r = 0;
+    while (stream.next(l, r)) out->push_back(stream.channels() > 1 ? 0.5f * (l + r) : l);
+    *rate = stream.rate();
+    return true;
 }
 
 }  // namespace valkyrie::audio

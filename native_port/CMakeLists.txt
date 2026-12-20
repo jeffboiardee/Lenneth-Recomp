@@ -421,6 +421,8 @@ endif()
 add_library(valkyrie_clhca STATIC third_party/clhca/clhca.c)
 target_link_libraries(valkyrie_game PRIVATE valkyrie_clhca)
 target_sources(valkyrie_game PRIVATE audio/sound_mixer.cpp)
+# Optional PS1 sound effects imported from the player's own discs (ps1/ps1_sounds.h).
+target_sources(valkyrie_game PRIVATE ps1/disc_image.cpp ps1/ps1_sounds.cpp)
 if(APPLE)
     foreach(_sdl2_inc IN LISTS SDL2_INCLUDE_DIRS)
         set_property(SOURCE audio/sound_mixer.cpp APPEND PROPERTY COMPILE_OPTIONS "-I${_sdl2_inc}")

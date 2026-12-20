@@ -429,6 +429,13 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
     return true;
 }
 
+// Files of the drop in progress (SDL_DROPBEGIN .. SDL_DROPCOMPLETE).
+std::vector<std::string> g_dropped;
+
+void host_window_set_title(const char *title) {
+    if (g_window != nullptr) SDL_SetWindowTitle(g_window, title);
+}
+
 bool host_window_pump(const HostInputSink &sink) {
     SDL_Event e;
     bool open = true;
@@ -437,6 +444,19 @@ bool host_window_pump(const HostInputSink &sink) {
         switch (e.type) {
             case SDL_QUIT:
                 open = false;
+                break;
+            case SDL_DROPBEGIN:
+                g_dropped.clear();
+                break;
+            case SDL_DROPFILE:
+                if (e.drop.file != nullptr) {
+                    g_dropped.emplace_back(e.drop.file);
+                    SDL_free(e.drop.file);
+                }
+                break;
+            case SDL_DROPCOMPLETE:
+                if (!g_dropped.empty() && sink.files_dropped) sink.files_dropped(g_dropped);
+                g_dropped.clear();
                 break;
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_RESIZED) {
@@ -461,6 +481,11 @@ bool host_window_pump(const HostInputSink &sink) {
                                     (sym == SDLK_f && (mod & KMOD_GUI) != 0 && (mod & KMOD_CTRL) != 0);
                 if (toggle) {
                     if (e.type == SDL_KEYDOWN) host_window_set_fullscreen(!host_window_is_fullscreen());
+                    break;
+                }
+                // F9: the imported PS1 sound effects on / off.
+                if (sym == SDLK_F9) {
+                    if (e.type == SDL_KEYDOWN && e.key.repeat == 0 && sink.toggle_ps1_sounds) sink.toggle_ps1_sounds();
                     break;
                 }
                 // Aspect ratio: F10 or Cmd+Ctrl+A.

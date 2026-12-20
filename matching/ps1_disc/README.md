@@ -28,9 +28,28 @@ to replace the Android port's low-bitrate HCA re-encodes. Nothing from the discs
 - The other 893 have longer HCAs: their headers carry two or more regions (loops), which the Android encoder
   rendered out. Matching them means decoding the ADPCM with its loop flags to the HCA's length.
 
+## Validation (survey.py)
+
+`survey.py` decodes every pair (PS1 rendered through its loop flags to the HCA's length; HCA with ffmpeg) and
+compares loudness envelopes and band spectra: 2265 of 2299 agree. The waveforms themselves correlate poorly
+(0.4-0.8): the low-bitrate HCA keeps each band's level but not its phase. The 25 that differ are three runs of
+neighbouring files (2086-2097, 354-365, 1004-1007), probably sounds the game shapes further (pitch envelopes, key
+zones); 9 IDs are not HCA files. `spuadpcm.py` is the decoder.
+
+## In the game
+
+- `native_port/ps1/`: disc reading (.cue / .bin / .iso), the file table, the import with the same checks against
+  the player's own soundData.cpk (envelope correlation, level, zero-crossing rate), and the cache
+  (`ps1_sounds.bin` in the save folder: ADPCM keyed by a hash of the HCA file).
+- `audio/sound_mixer.cpp`: an HCA with a cached PS1 sound plays the PS1 sound, rendered to the HCA's length and
+  looped at the HCA's loop points.
+- Import: `valkyrie_game --import-ps1 <disc images>`, or drop the images on the window (title shows progress).
+  Discs can be imported one at a time (earlier sounds are kept). F9 switches the PS1 sounds on / off;
+  `VALKYRIE_PS1_SOUNDS=0` disables them.
+- With both discs: 2242 of the 2422 sounds come from the PS1 discs; 57 stay HCA (they differ); 123 have no PS1
+  file.
+
 ## Next
 
-1. Decoder: PS1 ADPCM with loop flags, the header variants, banks.
-2. Validate against the decoded HCA (correlation), per pair.
-3. Import: read .bin/.cue, .iso, .chd (libchdr); write decoded PCM to a cache in the save folder; the mixer
-   prefers a cached sample for an ID when present.
+- `.chd` images (libchdr).
+- The 57 that differ: look at what the game does to them.

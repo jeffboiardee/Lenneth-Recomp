@@ -4,6 +4,8 @@
 
 
 #include <algorithm>
+#include <mutex>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -19,6 +21,7 @@
 #include "data_image.h"
 #include "fn_table.h"
 #include "host_window.h"
+#include "native_port/ps1/ps1_sounds.h"
 
 // lift/virtual_pad_update_port.cpp: feeds a cocos2d::Controller::Key press/release into the PS1 pad.
 void valkyrie_virtual_pad_controller_key(int key, bool pressed);
@@ -494,6 +497,92 @@ static void temp_debug_crash(int sig, siginfo_t* info, void* ctx) {
     _exit(128 + sig);
 }
 
+// Disc images dropped on the window: the PS1 sound import runs on a worker thread (it takes about a minute) and the
+// window title reports it; the sounds are used as soon as it ends.
+std::mutex g_ps1_mu;
+std::string g_ps1_status;      // title suffix to show, set by the worker
+bool g_ps1_status_new = false;
+std::atomic<bool> g_ps1_running{false};
+
+void set_ps1_status(const std::string& status) {
+    std::lock_guard<std::mutex> lock(g_ps1_mu);
+    g_ps1_status = status;
+    g_ps1_status_new = true;
+}
+
+void on_files_dropped(const std::vector<std::string>& paths) {
+    if (g_ps1_running.exchange(true)) return;  // one import at a time
+    set_ps1_status("importing PS1 sound effects...");
+    std::thread([paths] {
+        const std::string cache = valkyrie::ps1::default_cache_path();
+        const valkyrie::ps1::ImportStats st = valkyrie::ps1::import_sounds(
+            paths, std::string(VALKYRIE_ASSET_ROOT) + "/soundData.cpk", cache,
+            [](const std::string& line) { std::fprintf(stderr, "[ps1] %s\n", line.c_str()); });
+        if (!st.error.empty()) {
+            std::fprintf(stderr, "[ps1] import failed: %s\n", st.error.c_str());
+            set_ps1_status("PS1 sound import failed: " + st.error);
+        } else {
+            valkyrie::ps1::load_cache(cache);
+            std::fprintf(stderr, "[ps1] %d imported, %d left as they are\n", st.replaced, st.rejected);
+            set_ps1_status(std::to_string(st.replaced) + " PS1 sound effects imported");
+        }
+        g_ps1_running = false;
+    }).detach();
+}
+
+// F9: PS1 sound effects on / off, to compare with the Android ones.
+void on_toggle_ps1_sounds() {
+    if (valkyrie::ps1::cached_count() == 0) {
+        set_ps1_status("no PS1 sound effects imported (drop your PS1 disc images on this window)");
+        return;
+    }
+    set_ps1_status(valkyrie::ps1::toggle_enabled() ? "PS1 sound effects on" : "PS1 sound effects off (Android ones)");
+}
+
+// Shows the import's status in the window title for a while (main thread, once per frame).
+void update_ps1_title(bool windowed) {
+    static int clear_in = 0;
+    std::string status;
+    {
+        std::lock_guard<std::mutex> lock(g_ps1_mu);
+        if (g_ps1_status_new) {
+            status = g_ps1_status;
+            g_ps1_status_new = false;
+        }
+    }
+    if (!windowed) return;
+    if (!status.empty()) {
+        host_window_set_title(("Valkyrie Profile: Lenneth - " + status).c_str());
+        clear_in = g_ps1_running ? 0 : 60 * 8;
+    } else if (clear_in > 0 && --clear_in == 0) {
+        host_window_set_title("Valkyrie Profile: Lenneth");
+    }
+}
+
+// --import-ps1 <disc image>...: reads the sound effects from the player's own PS1 discs (.cue / .bin / .iso, one or
+// both discs) into the save folder's cache, which the mixer then plays in place of the Android release's HCA files
+// (ps1/ps1_sounds.h). Prints a summary; returns the process exit code.
+int run_ps1_import(const std::vector<std::string>& images) {
+    if (images.empty()) {
+        std::fprintf(stderr, "usage: valkyrie_game --import-ps1 <disc 1 image> [<disc 2 image>]\n"
+                             "  images: .cue (with its .bin), .bin or .iso of Valkyrie Profile (PS1)\n");
+        return 2;
+    }
+    const std::string cache = valkyrie::ps1::default_cache_path();
+    const valkyrie::ps1::ImportStats st = valkyrie::ps1::import_sounds(
+        images, std::string(VALKYRIE_ASSET_ROOT) + "/soundData.cpk", cache,
+        [](const std::string& line) { std::fprintf(stderr, "[ps1] %s\n", line.c_str()); });
+    if (!st.error.empty()) {
+        std::fprintf(stderr, "[ps1] import failed: %s\n", st.error.c_str());
+        return 1;
+    }
+    std::fprintf(stderr,
+                 "[ps1] %d sounds come from PS1 files; %d found on these discs; %d imported, %d left as they are "
+                 "(they differ from the PS1 original)\n[ps1] saved to %s\n",
+                 st.pairs, st.found, st.replaced, st.rejected, cache.c_str());
+    return 0;
+}
+
 int main(int argc, char** argv) {
     // Run the crash handler on its own stack so a stack overflow (runaway recursion in lifted code) still reports.
     static unsigned char crash_stack[1 << 18];
@@ -525,9 +614,15 @@ int main(int argc, char** argv) {
     const bool windowed = windowed_from_args(argc, argv);
     const char* image_path = LIFT_DATA_IMAGE_PATH;
     std::string aspect;  // --aspect <auto|W:H>: this run only; empty = the saved choice
+    std::vector<std::string> ps1_images;  // --import-ps1 <disc image>...: import the PS1 sound effects, then exit
+    bool import_ps1 = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
-        if (arg == "--aspect" && i + 1 < argc) {
+        if (import_ps1) {
+            ps1_images.push_back(arg);
+        } else if (arg == "--import-ps1") {
+            import_ps1 = true;
+        } else if (arg == "--aspect" && i + 1 < argc) {
             aspect = argv[++i];
         } else if (arg.rfind("--aspect=", 0) == 0) {
             aspect = arg.substr(9);
@@ -543,6 +638,9 @@ int main(int argc, char** argv) {
         return 1;
     }
     std::fprintf(stderr, "data image loaded: %s\n", image_path);
+    if (import_ps1) {
+        return run_ps1_import(ps1_images);
+    }
 
     void* native_window = nullptr;
     if (windowed && !host_window_open("Valkyrie Profile: Lenneth", g_view_width, g_view_height, &native_window)) {
@@ -588,7 +686,8 @@ int main(int argc, char** argv) {
     // VALKYRIE_FRAMES, if set), presenting each frame. Both are paced to 60 Hz: the game logic is frame-based.
     const char* frames_env = std::getenv("VALKYRIE_FRAMES");
     const int frame_count = windowed && (frames_env == nullptr || *frames_env == '\0') ? -1 : frame_count_from_env();
-    const HostInputSink sink{dispatch_touch, dispatch_key, valkyrie_scroll_wheel, valkyrie_scroll_stick};
+    const HostInputSink sink{dispatch_touch, dispatch_key, valkyrie_scroll_wheel, valkyrie_scroll_stick, on_files_dropped,
+                            on_toggle_ps1_sounds};
     const std::vector<ScriptedInput> script = scripted_input_from_env();
     using Clock = std::chrono::steady_clock;
     auto next_frame = Clock::now();
@@ -597,6 +696,7 @@ int main(int argc, char** argv) {
             break;
         }
         run_scripted_input(script, frame);
+        update_ps1_title(windowed);
         if (const char* dump = std::getenv("VALKYRIE_DUMP_SCENE"); dump != nullptr && std::atoi(dump) == frame + 1) {
             unsigned char* dir = director();
             dump_node(dir != nullptr ? *reinterpret_cast<unsigned char**>(dir + 0x140) : nullptr, 0);

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // Host audio back end for the game's sound manager (fine_lib::Lib_CRISoundManager, ported in
 // lift/lib_cri_sound_manager_port.cpp). It replaces the CRI ADX2 runtime: the game hands the manager
@@ -43,6 +44,9 @@ void set_fade_out_ms(int voice, int ms);
 void set_loop_limit(int voice, int count);
 // Playback time in milliseconds since start (criAtomExPlayer_GetTime), 0 when stopped.
 std::int64_t time_ms(int voice);
+
+// Decodes a whole mono-mixed HCA file (no loops) to samples in -1..1; false if it is not a playable HCA.
+bool decode_hca_mono(const void *data, std::size_t size, std::vector<float> *out, int *rate);
 
 // Advances one game frame (1/60 s) when no audio device is open. Called from Lib_CRISoundManager::update().
 void tick();
