@@ -750,7 +750,7 @@ bool valkyrie_pad_nav_action(int action) {
 bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty(); }
 
 // The floating previous (side -1) / next (side 1) page arrow at the screen's left / right edge, vertically centred
-// (the Voice Collection play page): its centre in surface pixels, for PageUp / PageDown and L1 / R1 to tap.
+// (the Voice Collection play page): its centre, in the view_w x view_h game area, for PageUp / PageDown and L1 / R1 to tap.
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y) {
     const Button *best = nullptr;
     for (const Button &b : g_buttons) {

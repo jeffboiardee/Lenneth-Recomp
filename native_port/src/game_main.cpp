@@ -31,6 +31,8 @@ bool valkyrie_pad_nav_has_buttons();
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y);
 void valkyrie_scroll_wheel(float x, float y, float notches);
 void valkyrie_scroll_stick(float notches);
+bool valkyrie_scroll_page_press(int dir);
+void valkyrie_scroll_page_release(int dir);
 bool valkyrie_app_terminate_requested();
 void valkyrie_scroll_frame();
 void valkyrie_movie_frame();
@@ -105,11 +107,13 @@ constexpr unsigned int kGlUnsignedByte = 0x1401;
 constexpr unsigned long kNativeInitVaddr = 0x5f557cUL;
 // Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeRender, Ghidra 0x6f685c. It calls Director's mainLoop slot.
 constexpr unsigned long kNativeRenderVaddr = 0x5f685cUL;
-// Surface size, set once at start from the aspect ratio choice (host_view_size). The game lays itself out for it: the
-// original (AppDelegate::applicationDidFinishLaunching, Lib_Display::calcFitDesignResolutionSize) extends its 1280x720
-// design to the screen's shape, which is this size, so the surface and the design resolution are the same.
+// Surface size in pixels, set once at start from the aspect ratio and resolution choices (host_view_size). The game lays
+// itself out for its shape: the original (AppDelegate::applicationDidFinishLaunching,
+// Lib_Display::calcFitDesignResolutionSize) extends its 1280x720 design to the screen's shape and scales that to the
+// surface. g_view_scale is surface pixels per design unit.
 int g_view_width = 1280;
 int g_view_height = 720;
+float g_view_scale = 1.0f;
 // Default frame count; VALKYRIE_FRAMES overrides it. Frames are paced at ~60 Hz so time-based animations advance.
 constexpr int kDefaultFrameCount = 3;
 constexpr int kFrameIntervalMs = 16;
@@ -351,7 +355,12 @@ void dispatch_key(int key, bool pressed) {
         static bool tapped[2] = {};
         static float tap_x[2], tap_y[2];
         const int i = key == 25;
-        if (pressed && valkyrie_pad_nav_side_arrow(i ? 1 : -1, g_view_width, g_view_height, &tap_x[i], &tap_y[i])) {
+        if (pressed && valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &tap_x[i], &tap_y[i])) {
+            // The arrow is placed in the 1280x720 game area, which sits at gameViewOffsetX / gameViewOffsetYForRev
+            // (from the top) of the layout: to surface pixels.
+            const auto f32 = [](unsigned long vaddr) { return *reinterpret_cast<const float*>(&LIFT_DATA_AT(vaddr)); };
+            tap_x[i] = (tap_x[i] + f32(0xb1bfb8)) * g_view_scale;
+            tap_y[i] = (tap_y[i] + f32(0xb1bfc0)) * g_view_scale;
             tapped[i] = true;
             dispatch_touch(0, 0, tap_x[i], tap_y[i]);
             return;
@@ -379,6 +388,20 @@ void dispatch_key(int key, bool pressed) {
         // While the screen has touchable buttons, navigation keys move the focus instead of reaching the pad.
         const int action = (key == 8 && shift_down) ? 7 : nav;
         static bool consumed[256] = {};
+        // Up / Down (arrow keys, D-pad, left stick) scroll a page of pictures such as a Tips page.
+        if (nav == 1 || nav == 2) {
+            static bool scrolling[3] = {};
+            const int dir = nav == 1 ? -1 : 1;
+            if (pressed && valkyrie_scroll_page_press(dir)) {
+                scrolling[nav] = true;
+                return;
+            }
+            if (!pressed && scrolling[nav]) {
+                scrolling[nav] = false;
+                valkyrie_scroll_page_release(dir);
+                return;
+            }
+        }
         if (pressed && valkyrie_pad_nav_action(action)) {
             consumed[key & 0xff] = true;
             return;
@@ -488,11 +511,11 @@ void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
         std::fprintf(stderr, "scripted input: frame %d %s %s\n", frame + 1, in.is_key ? "key" : "tap",
                      down ? "down" : "up");
         if (in.is_wheel) {
-            if (down) valkyrie_scroll_wheel(0.5f, in.y / g_view_height, in.x);
+            if (down) valkyrie_scroll_wheel(0.5f, in.y * g_view_scale / g_view_height, in.x);
         } else if (in.is_key) {
             dispatch_key(in.key, down);
         } else {
-            dispatch_touch(down ? 0 : 2, 0, in.x, in.y);
+            dispatch_touch(down ? 0 : 2, 0, in.x * g_view_scale, in.y * g_view_scale);  // script: design units
         }
     }
 }
@@ -648,9 +671,10 @@ int main(int argc, char** argv) {
 
     const bool windowed = windowed_from_args(argc, argv);
     const char* image_path = LIFT_DATA_IMAGE_PATH;
-    std::string aspect;  // --aspect <auto|W:H>: this run only; empty = the saved choice
     std::vector<std::string> ps1_images;  // --import-ps1 <disc image>...: import the PS1 sound effects, then exit
     bool import_ps1 = false;
+    std::string aspect;      // --aspect <auto|W:H>: this run only; empty = the saved choice
+    std::string resolution;  // --resolution <height>: likewise
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (import_ps1) {
@@ -661,13 +685,21 @@ int main(int argc, char** argv) {
             aspect = argv[++i];
         } else if (arg.rfind("--aspect=", 0) == 0) {
             aspect = arg.substr(9);
+        } else if (arg == "--resolution" && i + 1 < argc) {
+            resolution = argv[++i];
+        } else if (arg.rfind("--resolution=", 0) == 0) {
+            resolution = arg.substr(13);
         } else if (arg != "--window") {
             image_path = argv[i];
         }
     }
-    if (!host_view_size(aspect, windowed, &g_view_width, &g_view_height)) {
+    HostViewSize view;
+    if (!host_view_size(aspect, resolution, windowed, &view)) {
         return 2;
     }
+    g_view_width = view.surface_w;
+    g_view_height = view.surface_h;
+    g_view_scale = static_cast<float>(view.surface_h) / view.layout_h;
     if (lift_data_load(image_path) != 0) {
         std::fprintf(stderr, "failed to load data image: %s\n", image_path);
         return 1;
@@ -678,7 +710,7 @@ int main(int argc, char** argv) {
     }
 
     void* native_window = nullptr;
-    if (windowed && !host_window_open("Valkyrie Profile: Lenneth", g_view_width, g_view_height, &native_window)) {
+    if (windowed && !host_window_open("Valkyrie Profile: Lenneth", view, &native_window)) {
         return 1;
     }
     if (!create_context(native_window)) {

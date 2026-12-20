@@ -42,6 +42,7 @@ struct no_register {
 namespace {
 
 constexpr float kWheelStep = 64.0f;     // list pixels per wheel notch
+constexpr float kPageSpeed = 10.0f;     // list pixels per frame while Up / Down is held on a page
 constexpr float kRevealMargin = 16.0f;  // a revealed button clears the band's edge by this much
 
 struct List {
@@ -50,6 +51,8 @@ struct List {
     float reveal_to;
     bool dragging = false;       // a touch drag (or its glide after release) is moving the list
     bool user_scrolled = false;  // the player scrolled it since the last navigation key
+    bool updated = false;        // updated since the last valkyrie_scroll_frame
+    bool live = false;           // was updated during the last frame, i.e. is on screen and takes input
 };
 
 }  // namespace
@@ -60,6 +63,13 @@ std::vector<List> g_lists;  // lists updated at least once and not destroyed
 
 float g_wheel = 0;             // wheel notches waiting (positive: towards the end of the list)
 float g_stick = 0;             // right-stick notches waiting, for the first scrollable list updated this frame
+
+// Up / Down on a page of pictures (Tips): the direction held, and how much of the first step is still to be scrolled (a
+// short tap moves a whole wheel notch, holding keeps going).
+int g_page_held = 0;       // -1 up, 1 down, 0 released
+int g_page_dir = 0;        // the direction of the last press
+float g_page_left = 0;     // list pixels left of the first step
+bool g_page_moved = false;  // moved already this frame
 float g_wheel_x = 0, g_wheel_y = 0;  // where the pointer was, in the game's 1280x720 area (y down)
 
 template <typename T>
@@ -99,6 +109,13 @@ bool holds(const unsigned char *s, const void *ssae) {
     return false;
 }
 
+// A scrollable list of sprites without buttons: a page to read, as in Tips. (Settings' rows are not in its button list,
+// but it has no sprites either.)
+bool is_page(const unsigned char *s) {
+    return rd<float>(s, 0xe0) > 0 && rd<void *>(s, 0x48) == rd<void *>(s, 0x50) &&
+           rd<void *>(s, 0x60) != rd<void *>(s, 0x68);
+}
+
 // Scrolls s to `to` (clamped to the list), from inside its update.
 void scroll_to(unsigned char *s, float to) {
     const float max = rd<float>(s, 0xe0);
@@ -119,7 +136,15 @@ void ScrollModule_update(ScrollModule *self) {
         g_lists.push_back(List{s, false, 0});
         l = &g_lists.back();
     }
+    l->updated = true;
     if (s[0xfe] == 0) {  // not held by a drag
+        if ((g_page_held != 0 || g_page_left > 0) && !g_page_moved && is_page(s)) {
+            const float step = g_page_held != 0 || g_page_left > kPageSpeed ? kPageSpeed : g_page_left;
+            scroll_to(s, rd<float>(s, 0xdc) + g_page_dir * step);
+            g_page_left = g_page_left > step ? g_page_left - step : 0;
+            g_page_moved = true;
+            l->user_scrolled = true;
+        }
         if (l->reveal) {
             l->reveal = false;
             scroll_to(s, l->reveal_to);
@@ -223,6 +248,32 @@ void valkyrie_scroll_stick(float notches) { g_stick += notches; }
 void valkyrie_scroll_frame() {
     g_wheel = 0;
     g_stick = 0;
+    g_page_moved = false;
+    bool page = false;
+    for (List &l : g_lists) {
+        l.live = l.updated;
+        l.updated = false;
+        page = page || (l.live && is_page(l.self));
+    }
+    if (!page) {  // the page was closed with the key down
+        g_page_held = 0;
+        g_page_left = 0;
+    }
+}
+
+// Up (-1) / Down (1) pressed: when a page is on screen it scrolls for as long as the key is held, and true is returned.
+bool valkyrie_scroll_page_press(int dir) {
+    for (const List &l : g_lists) {
+        if (!l.live || !is_page(l.self)) continue;
+        g_page_held = g_page_dir = dir;
+        g_page_left = kWheelStep;
+        return true;
+    }
+    return false;
+}
+
+void valkyrie_scroll_page_release(int dir) {
+    if (g_page_held == dir) g_page_held = 0;
 }
 
 static lift_fn_register lift_reg_scroll_nav_update(0x3b5280UL, reinterpret_cast<void *>(

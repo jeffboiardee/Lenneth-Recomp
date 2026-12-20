@@ -33,6 +33,9 @@ constexpr float kDesignHeightDefault = 720.0f;
 constexpr float kDesignWidthIPhoneX = 1152.0f;
 constexpr float kDesignHeightIPhoneX = 648.0f;
 constexpr float kScaleIPhoneX = 0.9f;
+// Host change: the picture is vertically centred. The original puts a quarter of the spare height below it and the rest
+// above, where a phone shows the clock and battery strip that this host leaves out (generated/0x4caf14.c).
+constexpr float kOffsetRatioY = 0.5f;
 
 // Each PTR_* macro is a slot whose value is the address of the real storage.
 void *slot_target(const void *ptrSlot) {
@@ -52,6 +55,8 @@ void *vtable_slot(void *obj, unsigned long off) {
 }
 
 void lib_game_manager_set_game_view_mode(int param) {
+    // s_gameViewOffsetRatioY, the original's copy of the ratio (0.25) that the border panels and the Back button read.
+    float_at(&LIFT_DATA_AT(0xac1c70)) = kOffsetRatioY;
     auto *display = static_cast<unsigned char *>(slot_target(&PTR_singleton_00bc03a0));
     float width = *reinterpret_cast<float *>(display + 8);
     float height = *reinterpret_cast<float *>(display + 0xc);
@@ -82,7 +87,7 @@ void lib_game_manager_set_game_view_mode(int param) {
         offsetY = fVar12;
     } else if (effective == kModeDefault) {
         float_at(&PTR_s_gameViewScale_00bc59c0) = 1.0f;
-        fVar12 = (height - kDesignHeightDefault) * 0.25f;
+        fVar12 = (height - kDesignHeightDefault) * kOffsetRatioY;
         offsetX = (width - kDesignWidthDefault) * 0.5f;
         offsetY = fVar12;
     }

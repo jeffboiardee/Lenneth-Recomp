@@ -46,6 +46,13 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 
 ## Change log
 
+- **2026-12-20 (Tips, 1080p):**
+  - Options > Tips: opening a topic stopped the game because the page class (`CMenuOptionInnerHelp`) was never built in, nor the helper that names its pictures (0x33a244). All 8 topics and 34 pages now open, scroll and go Back.
+  - Tips pages scroll with Up / Down: arrow keys, D-pad and left stick (hold to keep going, a tap moves one wheel notch).
+  - Scrolling a picture page threw it off the screen: `FSprite`'s size getters and `Node::getPositionX/Y` left their result in x0, not s0.
+  - The game renders at 1080p by default (1920x1080; 1920x1200 for 16:10, 1920x1440 for 4:3, 2520x1080 for 21:9) and still lays itself out as 1280x720. `./play.sh --resolution 1440` (720-2160) sets another height for one run, `resolution=` in `display.cfg` for every run. Headless runs stay at 720. The layout fit of `applicationDidFinishLaunching` (`Lib_Display::calcFitDesignResolutionSize`), left out until now, is ported.
+  - On screens taller than 16:9 the picture is vertically centred. The original puts 3/4 of the spare height on top, for the phone's clock and battery strip.
+
 - **2026-12-20 (PS1 sound effects):**
   - Optional: the sound effects and voices can come from the player's own PS1 discs instead of the Android release's low-bitrate HCA re-encodes. Drop the disc images (.cue / .bin / .iso) on the window, or run `valkyrie_game --import-ps1 <images>`; about a minute; F9 switches them on / off. Nothing from the discs is shipped.
   - VALKYRIE.BIN's scrambled file table is decoded (the boot executable's routine); the game's own table maps its sounds to the PS1 file numbers. Each imported sound is checked against the HCA it replaces; 2242 of 2422 come from the discs (both discs), the rest stay HCA. Notes: `matching/ps1_disc/README.md`.

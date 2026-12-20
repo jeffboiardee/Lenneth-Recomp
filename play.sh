@@ -5,6 +5,7 @@
 #   ./play.sh --no-build    skip the build and run the last build
 #   ./play.sh --build-only  build without running
 #   ./play.sh --aspect 21:9 picture shape for this run: auto, 4:3, 16:10, 16:9, 21:9 or 32:9
+#   ./play.sh --resolution 1440  internal resolution for this run (height of the 16:9 picture, 720-2160; default 1080)
 #   ./play.sh --headless    run without a window (600 frames, writes matching/loop/work/run/out.ppm)
 #
 # Extra environment variables pass through, e.g. VALKYRIE_INPUT="700:tap:720,408" ./play.sh
@@ -29,10 +30,15 @@ while [ $# -gt 0 ]; do
             export VALKYRIE_ASPECT="$1"
             shift ;;
         --aspect=*) export VALKYRIE_ASPECT="${arg#--aspect=}" ;;
+        --resolution)
+            [ $# -gt 0 ] || { echo "--resolution needs a value, e.g. 1080" >&2; exit 2; }
+            export VALKYRIE_RESOLUTION="$1"
+            shift ;;
+        --resolution=*) export VALKYRIE_RESOLUTION="${arg#--resolution=}" ;;
         --no-build) build=0 ;;
         --build-only) run=0 ;;
         --headless) headless=1 ;;
-        -h|--help) sed -n 2,13p "$0"; exit 0 ;;
+        -h|--help) sed -n 2,14p "$0"; exit 0 ;;
         *) echo "unknown option: $arg (see --help)" >&2; exit 2 ;;
     esac
 done

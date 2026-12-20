@@ -149,7 +149,7 @@ void to_surface(int wx, int wy, float *x, float *y) {
 
 namespace {
 
-// Display preferences (fullscreen, aspect ratio), kept in display.cfg beside the saves: VALKYRIE_SAVE_DIR, or on macOS
+// Display preferences (fullscreen, aspect ratio, internal resolution), kept in display.cfg beside the saves: VALKYRIE_SAVE_DIR, or on macOS
 // ~/Library/Application Support/ValkyrieProfileRecomp (as lift/save_path_port.cpp), elsewhere SDL's pref path.
 std::string display_cfg_path() {
     if (const char *dir = std::getenv("VALKYRIE_SAVE_DIR"); dir != nullptr && *dir != '\0') {
@@ -168,9 +168,12 @@ std::string display_cfg_path() {
 #endif
 }
 
+constexpr int kMinResolution = 720, kMaxResolution = 2160;
+
 struct DisplayPrefs {
     bool fullscreen = false;
     std::string aspect = "auto";  // "auto" or "W:H"
+    int resolution = 1080;         // height in pixels of the 16:9 game area
 };
 
 DisplayPrefs load_prefs() {
@@ -184,6 +187,9 @@ DisplayPrefs load_prefs() {
         char text[32] = {};
         if (std::sscanf(line, "fullscreen=%d", &on) == 1) prefs.fullscreen = on != 0;
         if (std::sscanf(line, "aspect=%31s", text) == 1) prefs.aspect = text;
+        if (std::sscanf(line, "resolution=%d", &on) == 1 && on >= kMinResolution && on <= kMaxResolution) {
+            prefs.resolution = on;
+        }
     }
     std::fclose(f);
     return prefs;
@@ -196,7 +202,8 @@ void save_prefs(const DisplayPrefs &prefs) {
         std::fprintf(stderr, "cannot save display settings to '%s'\n", path.c_str());
         return;
     }
-    std::fprintf(f, "fullscreen=%d\naspect=%s\n", prefs.fullscreen ? 1 : 0, prefs.aspect.c_str());
+    std::fprintf(f, "fullscreen=%d\naspect=%s\nresolution=%d\n", prefs.fullscreen ? 1 : 0, prefs.aspect.c_str(),
+                 prefs.resolution);
     std::fclose(f);
 }
 
@@ -276,7 +283,7 @@ void ask_aspect() {
 
 }  // namespace
 
-bool host_view_size(const std::string &choice, bool windowed, int *width, int *height) {
+bool host_view_size(const std::string &choice, const std::string &resolution, bool windowed, HostViewSize *size) {
     std::string text = choice;
     if (text.empty()) {
         if (const char *env = std::getenv("VALKYRIE_ASPECT"); env != nullptr) text = env;
@@ -292,9 +299,26 @@ bool host_view_size(const std::string &choice, bool windowed, int *width, int *h
     }
     aspect = std::clamp(aspect, kMinAspect, kMaxAspect);
     constexpr double kBase = 16.0 / 9.0;
-    *width = aspect > kBase ? static_cast<int>(720 * aspect + 0.5) : 1280;
-    *height = aspect < kBase ? static_cast<int>(1280 / aspect + 0.5) : 720;
-    std::fprintf(stderr, "aspect ratio %s: picture %dx%d\n", text.c_str(), *width, *height);
+    size->layout_w = aspect > kBase ? static_cast<int>(720 * aspect + 0.5) : 1280;
+    size->layout_h = aspect < kBase ? static_cast<int>(1280 / aspect + 0.5) : 720;
+
+    std::string res_text = resolution;
+    if (res_text.empty()) {
+        if (const char *env = std::getenv("VALKYRIE_RESOLUTION"); env != nullptr) res_text = env;
+    }
+    int res = windowed ? load_prefs().resolution : 720;
+    if (!res_text.empty()) {
+        char end = 0;
+        if (std::sscanf(res_text.c_str(), "%d%c", &res, &end) != 1 || res < kMinResolution || res > kMaxResolution) {
+            std::fprintf(stderr, "resolution '%s' not understood: use a height from %d to %d, e.g. 1080\n",
+                         res_text.c_str(), kMinResolution, kMaxResolution);
+            return false;
+        }
+    }
+    size->surface_w = (size->layout_w * res + 360) / 720;
+    size->surface_h = (size->layout_h * res + 360) / 720;
+    std::fprintf(stderr, "aspect ratio %s: picture %dx%d, rendered at %dx%d\n", text.c_str(), size->layout_w,
+                 size->layout_h, size->surface_w, size->surface_h);
     return true;
 }
 
@@ -370,7 +394,7 @@ void fit_picture() {}
 
 }  // namespace
 
-bool host_window_open(const char *title, int width, int height, void **native_window) {
+bool host_window_open(const char *title, const HostViewSize &size, void **native_window) {
     // Controller buttons by position, not by label: BUTTON_A is always the south button and BUTTON_B the east one
     // (Nintendo pads otherwise swap them to match their printed letters). East = cancel / Back in the menus.
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
@@ -383,17 +407,20 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
 #ifdef __APPLE__
     flags |= SDL_WINDOW_METAL;
 #endif
-    int window_w = width, window_h = height;
+    int window_w = size.surface_w, window_h = size.surface_h;
 #ifdef __APPLE__
+    // The window opens at the layout size whatever the internal resolution is (the layer scales the picture).
     // A picture larger than the desktop (32:9 on a laptop) opens in a smaller window of the same shape; the layer
     // scales it. Elsewhere the surface follows the window, so the window keeps the picture's size.
+    window_w = size.layout_w;
+    window_h = size.layout_h;
     SDL_Rect usable;
     if (SDL_GetDisplayUsableBounds(0, &usable) == 0) {
         constexpr int kTitleBar = 32;
-        const double fit = std::min({1.0, static_cast<double>(usable.w) / width,
-                                     static_cast<double>(usable.h - kTitleBar) / height});
-        window_w = static_cast<int>(width * fit);
-        window_h = static_cast<int>(height * fit);
+        const double fit = std::min({1.0, static_cast<double>(usable.w) / size.layout_w,
+                                     static_cast<double>(usable.h - kTitleBar) / size.layout_h});
+        window_w = static_cast<int>(size.layout_w * fit);
+        window_h = static_cast<int>(size.layout_h * fit);
     }
 #endif
     g_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, window_w, window_h, flags);
@@ -401,8 +428,8 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         return false;
     }
-    g_surface_w = width;
-    g_surface_h = height;
+    g_surface_w = size.surface_w;
+    g_surface_h = size.surface_h;
 #ifdef __APPLE__
     // ANGLE's Metal backend takes a CAMetalLayer as the native window.
     g_metal_view = SDL_Metal_CreateView(g_window);

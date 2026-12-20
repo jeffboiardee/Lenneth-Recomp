@@ -4341,10 +4341,10 @@ void ScrollModule_setScrollMaxVal(ScrollModule *self,int param_1);
 void ScrollModule_setXywhParOdr(ScrollModule *self,float param_1,float param_2,float param_3,float param_4,Node *param_5,
           int param_6);
 template <class... A> inline long FSprite_FSprite(A... a) { return lift_fcall(0x3a8cdcUL, a...); }
-template <class... A> inline long FSprite_getContentSizeWidth(A... a) { return lift_fcall(0x3a8dd0UL, a...); }
-template <class... A> inline long FSprite_getPositionX(A... a) { return lift_fcall(0x3a8ef0UL, a...); }
-template <class... A> inline long FSprite_getPositionY(A... a) { return lift_fcall(0x3a8f0cUL, a...); }
-template <class... A> inline long FSprite_getTotalSizeHeight(A... a) { return lift_fcall(0x3a8e94UL, a...); }
+template <class... A> inline float FSprite_getContentSizeWidth(A... a) { return lift_call_args<float>(0x3a8dd0UL, a...); }
+template <class... A> inline float FSprite_getPositionX(A... a) { return lift_call_args<float>(0x3a8ef0UL, a...); }
+template <class... A> inline float FSprite_getPositionY(A... a) { return lift_call_args<float>(0x3a8f0cUL, a...); }
+template <class... A> inline float FSprite_getTotalSizeHeight(A... a) { return lift_call_args<float>(0x3a8e94UL, a...); }
 template <class... A> inline long FSprite_setAnchorPoint(A... a) { return lift_fcall(0x3a8f80UL, a...); }
 template <class... A> inline long FSprite_setOpacity(A... a) { return lift_fcall(0x3a90bcUL, a...); }
 template <class... A> inline long FSprite_setPosition(A... a) { return lift_fcall(0x3a8fe0UL, a...); }
@@ -4534,7 +4534,7 @@ CampDataBaseManager * CampDataBaseManager_getCharaInfo(CampDataBaseManager *self
 void CampDataBaseManager_getCharaName(CampDataBaseManager *self,int param_1);
 template <class... A> inline long CampDataBaseManager_getValMemoryLimit(A... a) { return lift_fcall(0x3644dcUL, a...); }
 template <class... A> inline long FSprite_changeTexture(A... a) { return lift_fcall(0x3a90d4UL, a...); }
-template <class... A> inline long FSprite_getContentSizeHeight(A... a) { return lift_fcall(0x3a8e04UL, a...); }
+template <class... A> inline float FSprite_getContentSizeHeight(A... a) { return lift_call_args<float>(0x3a8e04UL, a...); }
 void FSprite_setVisible(FSprite *self,bool param_1);
 template <class... A> inline long WINDOW_DATA_clear(A... a) { return lift_fcall(0x3af1b8UL, a...); }
 template <class... A> inline long WINDOW_DATA_setVisible(A... a) { return lift_fcall(0x3af320UL, a...); }

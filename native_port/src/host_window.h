@@ -23,16 +23,24 @@ struct HostInputSink {
     std::function<void()> toggle_ps1_sounds;
 };
 
+struct HostViewSize {
+    int layout_w = 1280, layout_h = 720;    // the game's layout units: 1280x720 extended in one direction
+    int surface_w = 1280, surface_h = 720;  // pixels rendered: the layout scaled to the internal resolution
+};
+
 // Picks the picture size for an aspect ratio: the game's 1280x720 extended in one direction (1280x960 for 4:3, 1280x800
 // for 16:10, 1680x720 for 21:9, 2560x720 for 32:9). `choice` is "auto" (the main display's shape) or "W:H"; empty takes
 // VALKYRIE_ASPECT, then the saved choice (display.cfg, F10 or Cmd+Ctrl+A in the window; "auto" when there is none).
 // Headless runs (windowed = false) ignore the saved choice and stay 16:9 unless told otherwise. Shapes outside
 // 4:3 .. 32:9 are brought to the nearest of those. Returns false (with a message) if `choice` is not understood.
-bool host_view_size(const std::string &choice, bool windowed, int *width, int *height);
+// The internal resolution is the height in pixels of the 16:9 game area (1080: 1920x1080, 1920x1440 for 4:3, 2520x1080
+// for 21:9): `resolution` (720 .. 2160), or if empty VALKYRIE_RESOLUTION, then "resolution=" in display.cfg, then 1080.
+// Headless runs default to 720.
+bool host_view_size(const std::string &choice, const std::string &resolution, bool windowed, HostViewSize *size);
 
-// Opens a window whose drawable is width x height pixels. On success *native_window is the EGLNativeWindowType
+// Opens a window showing a drawable of size.surface pixels; the window itself opens at the layout size on macOS. On success *native_window is the EGLNativeWindowType
 // for eglCreateWindowSurface (CAMetalLayer* on macOS, HWND on Windows, X11 Window on Linux).
-bool host_window_open(const char *title, int width, int height, void **native_window);
+bool host_window_open(const char *title, const HostViewSize &size, void **native_window);
 
 // Fullscreen (desktop resolution, picture letterboxed to keep its aspect). The choice is saved and restored at the next
 // start; F11 / Alt+Return / Cmd+Return / Cmd+Ctrl+F toggle it.

@@ -57,20 +57,24 @@ void cocos2d_Node_getPosition3D(float *out, const Node *self) {
 
 static lift_fn_register lift_reg_node_get_position3d(0x6ff2d8UL, reinterpret_cast<void *>(&cocos2d_Node_getPosition3D));
 
-// Ghidra 0x7ff2e8 / 0x7ff300. Scalar float getters for the node position. The framework reads call
-// results from x0 (lift_icall returns long), so these return the raw 32-bit float pattern there; the
-// caller stores it back as an undefined4 (float) field, so the bit pattern is preserved.
-long cocos2d_Node_getPositionX(const Node *self) {
-    std::uint32_t bits;
-    std::memcpy(&bits, reinterpret_cast<const unsigned char *>(self) + 0x38, sizeof bits);
-    return bits;
+// cocos2d::Node::getPositionX / getPositionY (Ghidra 0x7ff2e8 / 0x7ff300). The result belongs in s0, where float callers
+// read it (FSprite::getPositionX/Y: the Tips pages jumped sideways when scrolled while only x0 was set). Bodies that
+// Ghidra typed as undefined4 go through lift_icall, which returns x0, so the bit pattern is left there as well.
+#if defined(__aarch64__)
+__attribute__((naked)) float cocos2d_Node_getPositionX(const Node *) {
+    __asm__("ldr s0, [x0, #0x38]\n\tfmov w0, s0\n\tret");
 }
-
-long cocos2d_Node_getPositionY(const Node *self) {
-    std::uint32_t bits;
-    std::memcpy(&bits, reinterpret_cast<const unsigned char *>(self) + 0x3c, sizeof bits);
-    return bits;
+__attribute__((naked)) float cocos2d_Node_getPositionY(const Node *) {
+    __asm__("ldr s0, [x0, #0x3c]\n\tfmov w0, s0\n\tret");
 }
+#else
+float cocos2d_Node_getPositionX(const Node *self) {
+    return *reinterpret_cast<const float *>(reinterpret_cast<const unsigned char *>(self) + 0x38);
+}
+float cocos2d_Node_getPositionY(const Node *self) {
+    return *reinterpret_cast<const float *>(reinterpret_cast<const unsigned char *>(self) + 0x3c);
+}
+#endif
 
 static lift_fn_register lift_reg_node_get_positionx(0x6ff2e8UL, reinterpret_cast<void *>(&cocos2d_Node_getPositionX));
 static lift_fn_register lift_reg_node_get_positiony(0x6ff300UL, reinterpret_cast<void *>(&cocos2d_Node_getPositionY));
