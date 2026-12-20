@@ -257,7 +257,8 @@ bool locked_choice(const unsigned char *s) { return s[0x28] != 0 && s[0x29] != 0
 constexpr unsigned long kSetAnimeInfo = 0x2e7398UL;
 Rest g_focus_rest, g_blurred_rest;
 
-// The navigation key held down, for Left/Right repeating on a volume bar (host key repeats are not passed on).
+// The navigation key held down, for Left/Right repeating on a volume bar and Up/Down moving through a list (host key
+// repeats are not passed on).
 int g_held_action = 0;
 std::chrono::steady_clock::time_point g_held_since;
 int g_held_repeats = 0;
@@ -274,6 +275,20 @@ void repeat_held_adjust(const void *focus_ssae) {
     if (g_held_repeats >= due) return;
     g_held_repeats = due;
     settings_nav_adjust(focus_ssae, g_held_action);
+}
+// Up/Down still held past kMoveDelayMs: the focus moves on every kMoveEveryMs (through a list, scrolling it to follow),
+// as Sound Mode's track arrows repeat. Returns the direction to move (1 up, 2 down), or 0.
+constexpr int kMoveDelayMs = 400;
+constexpr int kMoveEveryMs = 120;
+int repeat_held_move() {
+    if (g_held_action != 1 && g_held_action != 2) return 0;
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                                          g_held_since).count();
+    if (ms < kMoveDelayMs) return 0;
+    const int due = 1 + static_cast<int>((ms - kMoveDelayMs) / kMoveEveryMs);
+    if (g_held_repeats >= due) return 0;
+    g_held_repeats = due;
+    return g_held_action;
 }
 float held_frame(const unsigned char *s);
 
@@ -599,6 +614,12 @@ void pad_nav_apply_cursor() {
         confirm_focus();
     } else if (action == 0) {
         repeat_held_adjust(focus->ssae);
+        if (const int dir = repeat_held_move()) {
+            // A held key stops at the end of the list; a fresh press still wraps round.
+            const Button *to = step_direction(*focus, dir);
+            const bool onward = to != nullptr && (dir == 2 ? to->cy > focus->cy : to->cy < focus->cy);
+            if (onward) move_focus(to, dir);
+        }
     }
     focus = find(g_nav.focus);
     if (focus != nullptr) last_focus = *focus;

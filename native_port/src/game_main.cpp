@@ -26,6 +26,7 @@ bool valkyrie_pad_nav_action(int action);
 void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
 void valkyrie_scroll_wheel(float x, float y, float notches);
+void valkyrie_scroll_stick(float notches);
 void valkyrie_scroll_frame();
 void valkyrie_movie_frame();
 bool valkyrie_movie_playing();
@@ -368,6 +369,7 @@ struct ScriptedInput {
     int frame;
     bool is_key;
     bool is_wheel;  // <frame>:wheel:<notches>,<y>: the mouse wheel turned at mid-screen, height y, positive = down
+    bool is_stick;  // <frame>:stick:<notches>,<frames>: the right stick held, giving <notches> each frame for <frames>
     int key;
     float x, y;
 };
@@ -391,6 +393,7 @@ std::vector<ScriptedInput> scripted_input_from_env() {
         if (std::sscanf(item.c_str(), "%d:%7[a-z]:%f,%f", &in.frame, kind, &in.x, &in.y) >= 3) {
             in.is_key = std::string(kind) == "key";
             in.is_wheel = std::string(kind) == "wheel";
+            in.is_stick = std::string(kind) == "stick";
             in.key = static_cast<int>(in.x);
             out.push_back(in);
         } else {
@@ -433,6 +436,10 @@ void dump_node(unsigned char* node, int depth) {
 void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
     constexpr int kHoldFrames = 6;
     for (const ScriptedInput& in : script) {
+        if (in.is_stick) {
+            if (frame >= in.frame && frame < in.frame + static_cast<int>(in.y)) valkyrie_scroll_stick(in.x);
+            continue;
+        }
         const int hold = in.is_key && in.y > 0 ? static_cast<int>(in.y) : kHoldFrames;  // <frame>:key:<code>,<frames>
         const bool down = frame == in.frame;
         const bool up = frame == in.frame + hold;
@@ -580,7 +587,7 @@ int main(int argc, char** argv) {
     // VALKYRIE_FRAMES, if set), presenting each frame. Both are paced to 60 Hz: the game logic is frame-based.
     const char* frames_env = std::getenv("VALKYRIE_FRAMES");
     const int frame_count = windowed && (frames_env == nullptr || *frames_env == '\0') ? -1 : frame_count_from_env();
-    const HostInputSink sink{dispatch_touch, dispatch_key, valkyrie_scroll_wheel};
+    const HostInputSink sink{dispatch_touch, dispatch_key, valkyrie_scroll_wheel, valkyrie_scroll_stick};
     const std::vector<ScriptedInput> script = scripted_input_from_env();
     using Clock = std::chrono::steady_clock;
     auto next_frame = Clock::now();

@@ -49,6 +49,7 @@ struct List {
 std::vector<List> g_lists;  // lists updated at least once and not destroyed
 
 float g_wheel = 0;             // wheel notches waiting (positive: towards the end of the list)
+float g_stick = 0;             // right-stick notches waiting, for the first scrollable list updated this frame
 float g_wheel_x = 0, g_wheel_y = 0;  // where the pointer was, in the game's 1280x720 area (y down)
 
 template <typename T>
@@ -117,6 +118,10 @@ void ScrollModule_update(ScrollModule *self) {
             scroll_to(s, rd<float>(s, 0xdc) + g_wheel * kWheelStep);
             g_wheel = 0;
         }
+        if (g_stick != 0 && rd<float>(s, 0xe0) > 0) {
+            scroll_to(s, rd<float>(s, 0xdc) + g_stick * kWheelStep);
+            g_stick = 0;
+        }
     }
     ScrollModule_update_generated(self);
 }
@@ -181,7 +186,13 @@ void valkyrie_scroll_wheel(float x, float y, float notches) {
 }
 
 // Once per frame after the game's update: a wheel turn no list took is dropped.
-void valkyrie_scroll_frame() { g_wheel = 0; }
+// Controller right stick (src/host_window.cpp): notches for this frame, applied to the first scrollable list.
+void valkyrie_scroll_stick(float notches) { g_stick += notches; }
+
+void valkyrie_scroll_frame() {
+    g_wheel = 0;
+    g_stick = 0;
+}
 
 static lift_fn_register lift_reg_scroll_nav_update(0x3b5280UL, reinterpret_cast<void *>(
                                                                     static_cast<void (*)(ScrollModule *)>(&ScrollModule_update)));

@@ -106,6 +106,18 @@ void pump_axes(const HostInputSink &sink) {
             sink.key(k.key, down);
         }
     }
+    // Right stick up/down scrolls the list on screen like the mouse wheel: past a dead zone, faster the further it is
+    // pushed (up to kStickMaxNotches per frame, a quarter of a wheel notch).
+    if (sink.stick_scroll) {
+        constexpr int kDeadZone = 8000;
+        constexpr float kStickMaxNotches = 0.25f;
+        const int v = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_RIGHTY);
+        const int mag = v < 0 ? -v : v;
+        if (mag > kDeadZone) {
+            const float t = std::min(1.0f, static_cast<float>(mag - kDeadZone) / (32767 - kDeadZone));
+            sink.stick_scroll((v < 0 ? -1.0f : 1.0f) * t * t * kStickMaxNotches);
+        }
+    }
 }
 
 // Window coordinates to surface pixels (the window may be resized or HiDPI-scaled by the compositor).

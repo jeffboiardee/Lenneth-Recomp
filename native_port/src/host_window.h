@@ -14,6 +14,8 @@ struct HostInputSink {
     // Mouse wheel: notches (positive = turned down / towards the end of a list) with the pointer at (x, y), fractions
     // of the window (0..1, origin top-left).
     std::function<void(float x, float y, float notches)> wheel;
+    // Controller right stick, vertical: wheel notches for this frame (positive = down), for the list on screen.
+    std::function<void(float notches)> stick_scroll;
 };
 
 // Picks the picture size for an aspect ratio: the game's 1280x720 extended in one direction (1280x960 for 4:3, 1280x800
