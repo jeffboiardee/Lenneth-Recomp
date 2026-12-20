@@ -325,6 +325,8 @@ set(LIFT_GAME_EXCLUDED
     0x4381d8
     # FldMovieSubTitle::drawBody: compiled inside lift/movie_subtitle_port.cpp (once per presented frame).
     0x5a30f4
+    # fine_lib::AndroidManager::appTerminate: JNI call to the Java activity; host port in lift/app_terminate_port.cpp.
+    0x3ef894
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c

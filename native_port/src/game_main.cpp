@@ -27,6 +27,7 @@ void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
 void valkyrie_scroll_wheel(float x, float y, float notches);
 void valkyrie_scroll_stick(float notches);
+bool valkyrie_app_terminate_requested();
 void valkyrie_scroll_frame();
 void valkyrie_movie_frame();
 bool valkyrie_movie_playing();
@@ -603,6 +604,9 @@ int main(int argc, char** argv) {
         native_render();
         valkyrie_scroll_frame();
         valkyrie_movie_frame();
+        if (valkyrie_app_terminate_requested()) {
+            break;  // "Close the app?" -> Yes (lift/app_terminate_port.cpp)
+        }
         if (windowed) {
             eglSwapBuffers(g_display, g_surface);
         } else {
