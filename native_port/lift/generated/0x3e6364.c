@@ -120,12 +120,12 @@ static lift_x01 asm_2e6364(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   { uint32_t t = (uint32_t)((uint32_t)x[0]); memcpy((void *)((x[21] + (32))), &t, 4); }
   x[0] = x[23];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x2c5a50UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])));  // atof (float result)
+  v[0] = lift_dbits(lift_call_args<double>((unsigned long)(0x2c5a50UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])));  // atof (double result)
   v[0] = lift_fbits((float)lift_f64(v[0]));
   x[0] = x[23];
   { uint32_t t = (uint32_t)((uint64_t)(v[0] & 0xffffffffULL)); memcpy((void *)((x[21] + (60))), &t, 4); }
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x2c5a50UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])));  // atof (float result)
+  v[0] = lift_dbits(lift_call_args<double>((unsigned long)(0x2c5a50UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])));  // atof (double result)
   { uint64_t t = 0; memcpy(&t, (const void *)((x[24] + (104))), 8); x[0] = (uint64_t)t; }
   v[0] = lift_fbits((float)lift_f64(v[0]));
   { uint32_t t = (uint32_t)((uint64_t)(v[0] & 0xffffffffULL)); memcpy((void *)((x[21] + (64))), &t, 4); }

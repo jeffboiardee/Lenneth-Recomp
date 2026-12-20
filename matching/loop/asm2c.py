@@ -228,6 +228,25 @@ def translate(vaddr, size, lines, byname, callees=None):
             k += 1
         return False
 
+    def returns_double(a):
+        """For a call whose result is a float register: True when the code after it reads d0 (a double, e.g. atof),
+        not s0."""
+        k = pos[a] + 1
+        while k < len(ins) and k < pos[a] + 16:
+            op2, args2 = ins[k][1], ins[k][2]
+            # the registers read: every operand of a store or compare, the sources (after the first) otherwise
+            srcs = args2 if op2.startswith('st') or op2 in ('fcmp', 'fccmp') else args2.split(',', 1)[1] if ',' in args2 else ''
+            m = re.search(r'\b([sd])0\b', srcs)
+            if m: return m.group(1) == 'd'
+            if re.match(r'\s*[sd]0\b', args2): return False  # written first
+            if ins[k][1] in ('bl', 'blr', 'ret', 'b', 'br'): return False
+            k += 1
+        return False
+
+    def fret_kind(a):
+        if not returns_float(a): return False
+        return 'd' if returns_double(a) else True
+
     targets = set()
     for a, op, args in ins:
         if op in ('tbz', 'tbnz'):
@@ -316,7 +335,9 @@ def translate(vaddr, size, lines, byname, callees=None):
         xa = 'x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]'
         if extra and nf <= 0: xa += ''.join(', ' + e for e in extra)
         out.append('  lift_x8_pass = x[8]; lift_sp_pass = sp;')
-        if fret:
+        if fret == 'd':
+            out.append('  v[0] = lift_dbits(lift_call_args<double>((unsigned long)(%s), %s%s));  // %s (double result)' % (target, xa, fa, note))
+        elif fret:
             out.append('  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(%s), %s%s));  // %s (float result)' % (target, xa, fa, note))
         else:
             out.append('  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(%s), %s%s); x[0] = r_.a; x[1] = r_.b; }  // %s' % (target, xa, fa, note))
@@ -857,7 +878,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                 t = int(re.search(r'0x([0-9a-f]+)', args).group(1), 16)
                 flush()
                 if callees is not None: callees.add(t)
-                emit_call('0x%xUL' % t, 0, returns_float(a), 'FUN_%x' % t)
+                emit_call('0x%xUL' % t, 0, fret_kind(a), 'FUN_%x' % t)
                 if tail: out.append('  return RET;')
                 continue
             flush()
@@ -903,12 +924,12 @@ def translate(vaddr, size, lines, byname, callees=None):
                 if va is None and pltva in host_imports():
                     # an import the host binds by name (host_symbols.cpp): call its PLT vaddr through the table, with
                     # s0-s7 as well so float parameters (glClearColor, glUniform1f, ...) arrive
-                    emit_call('0x%xUL' % pltva, -2, returns_float(a_), name, HOST_STACK_ARGS.get(name, ()))
+                    emit_call('0x%xUL' % pltva, -2, fret_kind(a_), name, HOST_STACK_ARGS.get(name, ()))
                     if tail: out.append('  return RET;')
                     continue
                 if va is None: raise Unsupported('call target ' + name)
                 if callees is not None: callees.add(va)
-                emit_call('0x%xUL' % va, float_params(name), returns_float(a_), name, stack_args(name))
+                emit_call('0x%xUL' % va, float_params(name), fret_kind(a_), name, stack_args(name))
             if tail: out.append('  return RET;')
             continue
         if op == 'ret':
