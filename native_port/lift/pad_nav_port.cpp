@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
 #include <cstring>
+#include <unordered_map>
 #include <vector>
 
 #include "native_port/lift/data_image.h"
@@ -79,6 +81,12 @@ struct Nav {
     bool chime = false;  // play the select sound when the press starts (a focus move, not a re-press after confirm)
     int pending = 0;  // queued action: 1 up, 2 down, 3 left, 4 right, 5 confirm, 6 next, 7 previous
 } g_nav;
+// When the game last asked IsTouch / IsRelease / IsTrigger about a button (cursor update count). Only the active
+// menu asks; a menu left underneath another (Collection under Sound Mode) still has its buttons hit-tested.
+std::unordered_map<const void *, unsigned> g_queried;
+unsigned g_tick = 0;
+constexpr unsigned kQueryWindow = 120;  // cursor updates (1 s)
+bool g_touch_ok = false;  // the focused button's touch counts for IsTouch this update (see pad_nav_touch_counts)
 
 void record_button(const unsigned char *self) {
     if (self[0x5] == 0 || self[0x6] == 0) return;  // touch not bound, or button inactive
@@ -342,12 +350,15 @@ void write_slot0(unsigned char *cursor, const Button &b, bool trig, bool push, b
         case 3:  // that touch starts
             trig = push = true;
             release = false;
+            g_touch_ok = true;
             break;
         case 1:
             trig = release = false;
             push = true;
+            g_touch_ok = true;
             break;
         default:
+            if (release) g_touch_ok = true;
             break;
     }
     const std::int32_t x = static_cast<std::int32_t>(std::lround(hold_x));
@@ -380,8 +391,19 @@ namespace {
 const void *g_trigger_ok = nullptr;
 }  // namespace
 
+// CSprSSBP::StInfoSSAE::IsTouch (lift/ccursor_sprite_predicates_port.cpp) asks this. Navigation keeps a touch on the
+// focused button only to show focus; screens that act while a button is held (Sound Mode's arrows step a song every
+// 5 frames) must not see it. The touch counts on confirm and while a volume bar is being moved.
+void pad_nav_note_query(const void *ssae) { g_queried[ssae] = g_tick; }
+
+bool pad_nav_touch_counts(const void *ssae) {
+    if (!g_nav.active || ssae != g_nav.focus) return true;
+    return g_touch_ok;
+}
+
 bool CSprSSBP_StInfoSSAE_IsTrigger(StInfoSSAE *info) {
     const auto *self = reinterpret_cast<const unsigned char *>(info);
+    pad_nav_note_query(self);
     if (self[6] == 0 || self[5] == 0) return false;
     if (g_nav.active && self == g_nav.focus) return self == g_trigger_ok;
     return self[0xd] != 0;
@@ -412,7 +434,26 @@ void pad_nav_apply_cursor() {
         g_buttons.swap(g_seen);
     }
     g_seen.clear();
+    ++g_tick;
+    // Buttons the game asked about lately; the others (a menu left underneath) are not navigated to.
+    {
+        bool any = false;
+        for (const Button &b : g_buttons) {
+            auto q = g_queried.find(b.ssae);
+            if (q != g_queried.end() && g_tick - q->second <= kQueryWindow) any = true;
+        }
+        if (any) {
+            g_buttons.erase(std::remove_if(g_buttons.begin(), g_buttons.end(),
+                                           [](const Button &b) {
+                                               auto q = g_queried.find(b.ssae);
+                                               return q == g_queried.end() || g_tick - q->second > kQueryWindow;
+                                           }),
+                            g_buttons.end());
+        }
+        if (g_queried.size() > 4096) g_queried.clear();
+    }
     g_trigger_ok = nullptr;
+    g_touch_ok = false;
     settings_nav_tick(g_nav.active && (g_nav.phase == Phase::Gap || g_nav.phase == Phase::Idle));
     if (!g_nav.active) {
         settings_nav_focus(nullptr);
@@ -460,8 +501,10 @@ void pad_nav_apply_cursor() {
     if (trace && action != 0) {
         std::fprintf(stderr, "nav: action %d, %zu buttons, focus %p\n", action, g_buttons.size(), g_nav.focus);
         for (const Button &b : g_buttons) {
-            std::fprintf(stderr, "nav:   %c %p centre (%.0f, %.0f) size %.0fx%.0f\n", b.ssae == g_nav.focus ? '*' : ' ',
-                         b.ssae, b.cx, b.cy, b.w, b.h);
+            const auto *bs = static_cast<const unsigned char *>(b.ssae);
+            std::fprintf(stderr, "nav:   %c %p centre (%.0f, %.0f) size %.0fx%.0f prio %.0f drawn %d disp %d\n",
+                         b.ssae == g_nav.focus ? '*' : ' ', b.ssae, b.cx, b.cy, b.w, b.h, rd<float>(bs, 0x44), bs[0xa1],
+                         bs[0x4]);
         }
     }
     if (focus == nullptr) {

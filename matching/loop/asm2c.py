@@ -204,7 +204,16 @@ def translate(vaddr, size, lines, byname, callees=None):
         k = pos[a] + 1
         while k < len(ins) and k < pos[a] + 16:
             op2, args2 = ins[k][1], ins[k][2]
-            if op2 in ('bl', 'blr', 'ret', 'b', 'br') or op2.startswith('b.') or op2 in ('cbz', 'cbnz', 'tbz', 'tbnz'):
+            if op2 == 'bl':
+                # the next call takes a float first: s0, untouched since, is the result passed straight on
+                # (getBackButtonXPos() feeding SetPos(float, float))
+                mn = re.search(r'<([^>@+]+)', args2)
+                try:
+                    if mn and float_params(mn.group(1)) not in (0, -1): return True
+                except Exception:
+                    pass
+                return False
+            if op2 in ('blr', 'ret', 'b', 'br') or op2.startswith('b.') or op2 in ('cbz', 'cbnz', 'tbz', 'tbnz'):
                 return False
             regs = re.findall(r"\b([bhsdqv]0)\b", args2)
             if regs:
@@ -1084,6 +1093,13 @@ def callers_read_float(va, lines):
             m = re.match(r'\s*[0-9a-f]+:\s+(\S+)\s*(.*)$', l)
             if not m: break
             op2, args2 = m.group(1), m.group(2).split('//')[0]
+            if op2 == 'bl':  # passed straight on as a float argument (see returns_float)
+                mn = re.search(r'<([^>@+]+)', args2)
+                try:
+                    if mn and float_params(mn.group(1)) not in (0, -1): return True
+                except Exception:
+                    pass
+                break
             if op2 in ('bl', 'blr', 'ret', 'b', 'br') or op2.startswith('b.') or op2 in ('cbz', 'cbnz', 'tbz', 'tbnz'): break
             if re.search(r"\b[bhsdqv]0\b", args2):
                 first = args2.split(",")[0].strip()

@@ -195,7 +195,7 @@ L_33bde4:;
   { uint64_t t = (uint64_t)(x[21]); memcpy((void *)((x[20] + (144))), &t, 8); }
   x[0] = x[20];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x326ca0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN9CMenuBase17getBackButtonXPosEv
+  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x326ca0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN9CMenuBase17getBackButtonXPosEv (float result)
   x[8] = (uint32_t)(0x42200000ULL);
   v[1] = (u128)(uint64_t)((uint32_t)x[8]);
   x[0] = x[21];

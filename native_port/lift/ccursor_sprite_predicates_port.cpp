@@ -71,17 +71,24 @@ unsigned int ccursor_is_trig(int idx) { return ccursor_flag(idx, 0x0, 0x40); }
 
 unsigned int ccursor_is_release(int idx) { return ccursor_flag(idx, 0x1, 0x45); }
 
+}  // namespace
+bool pad_nav_touch_counts(const void *ssae);  // lift/pad_nav_port.cpp
+void pad_nav_note_query(const void *ssae);
+namespace {
+
 unsigned int stinfo_ssae_is_touch(void *self, void *out) {
     if (out != nullptr) {
         write_at<std::uint32_t>(out, 0, read_at<std::uint32_t>(self, 0x30e8));
         write_at<std::uint32_t>(out, 4, read_at<std::uint32_t>(self, 0x30ec));
     }
     auto *b = static_cast<const unsigned char *>(self);
-    return (b[0x6] != 0 && b[0x5] != 0 && b[0xe] != 0) ? 1u : 0u;
+    pad_nav_note_query(self);
+    return (b[0x6] != 0 && b[0x5] != 0 && b[0xe] != 0 && pad_nav_touch_counts(self)) ? 1u : 0u;
 }
 
 unsigned int stinfo_ssae_is_release(void *self) {
     auto *b = static_cast<const unsigned char *>(self);
+    pad_nav_note_query(self);
     return (b[0x6] != 0 && b[0x5] != 0 && b[0xc] != 0) ? 1u : 0u;
 }
 
