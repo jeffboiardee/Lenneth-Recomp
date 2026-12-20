@@ -49,6 +49,11 @@ zones); 9 IDs are not HCA files. `spuadpcm.py` is the decoder.
 - With both discs: 2233 distinct sounds (2659 of the 3241 non-music IDs) come from the PS1 discs. The content search
   (`xsearch/`, table in `native_port/ps1/ps1_extra_sounds.inc`) adds 21 distinct sounds: most IDs it matched hold
   byte-identical copies of HCAs already covered (the cache is keyed by HCA content, so those were replaced already).
+- Content matches are also checked by band spectrum (0-5 kHz, correlation >= 0.98; the game's own file-table pairs all
+  score >= 0.994): the envelope test alone accepted 29 wrong sounds, among them all 9 system sound effects.
+- The system sound effects come from a resident bank in the 159 sectors after VALKYRIE.BIN's file table (not in the
+  table; 48 SPU samples at 0x22550-0x37000 of that area). The sound driver builds each effect from these samples
+  (pitch, envelopes, layering), so no single sample matches; the Android copies are cut off at ~5.6 kHz.
 
 ## What stays the Android HCA
 

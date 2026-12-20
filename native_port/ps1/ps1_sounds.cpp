@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -160,6 +161,58 @@ bool same_sound(const std::vector<float> &ps1, const std::vector<float> &hca) {
     const double zr = crossing_rate(ps1, 0, n), zh = crossing_rate(hca, best_lag, n - best_lag);
     const double bright = zr > 1e-4 ? zh / zr : 1.0;
     return best > 0.9 && level > 0.5 && level < 2.0 && bright > 0.7 && bright < 1.4;
+}
+
+// Log band energies of x[from .. from + n) over 0 .. top Hz, `bands` equal bands (radix-2 FFT of the largest power of
+// two that fits, at most 65536 samples).
+std::vector<double> band_spectrum(const std::vector<float> &x, std::size_t from, std::size_t n, double rate, double top,
+                                  int bands) {
+    std::size_t m = 1;
+    while (m * 2 <= n && m * 2 <= 65536) m *= 2;
+    std::vector<std::complex<double>> a(m);
+    for (std::size_t i = 0; i < m; ++i) a[i] = from + i < x.size() ? x[from + i] : 0.0f;
+    for (std::size_t i = 1, j = 0; i < m; ++i) {  // bit reversal
+        std::size_t bit = m >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= m; len <<= 1) {
+        const std::complex<double> w = std::polar(1.0, -2 * M_PI / double(len));
+        for (std::size_t i = 0; i < m; i += len) {
+            std::complex<double> u(1, 0);
+            for (std::size_t k = 0; k < len / 2; ++k, u *= w) {
+                const std::complex<double> t = a[i + k + len / 2] * u;
+                a[i + k + len / 2] = a[i + k] - t;
+                a[i + k] += t;
+            }
+        }
+    }
+    std::vector<double> e(static_cast<std::size_t>(bands), 0.0);
+    for (std::size_t k = 0; k <= m / 2; ++k) {
+        const double f = double(k) * rate / double(m);
+        const int b = static_cast<int>(f / top * bands);
+        if (b >= 0 && b < bands) e[static_cast<std::size_t>(b)] += std::norm(a[k]);
+    }
+    for (double &v : e) v = std::log10(v + 1e-9);
+    return e;
+}
+
+// For sounds located by content (kExtraSounds): the band spectra up to 5 kHz (or Nyquist) agree, best of small shifts.
+// The envelope test alone can be fooled by a different sound with a similar shape; pairs from the game's own file
+// table all score >= 0.994 here.
+bool same_spectrum(const std::vector<float> &ps1, const std::vector<float> &hca, int rate) {
+    const std::size_t n = std::min(ps1.size(), hca.size());
+    if (n < 512 || rate <= 0) return false;
+    const double top = std::min(5000.0, rate / 2.0);
+    const auto p = band_spectrum(ps1, 0, n, rate, top, 24);
+    double best = -2;
+    for (std::size_t lag = 0; lag <= 1024 && lag + 512 <= n; lag += 32) {
+        const auto h = band_spectrum(hca, lag, n - lag, rate, top, 24);
+        std::vector<float> a(p.begin(), p.end()), b(h.begin(), h.end());
+        best = std::max(best, correlation(a, b));
+    }
+    return best >= 0.98;
 }
 
 // Reads a cache file: VPS1SND1, u32 count, count x {u64 key, u32 offset, u32 size}, then the ADPCM data.
@@ -350,7 +403,7 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
         std::size_t used = 0;
         decode_adpcm(file.data() + off, len, static_cast<unsigned>(ref.size()), &ps1, &used);
         len = used;  // only the blocks the HCA's length reaches are kept
-        if (!same_sound(ps1, ref)) {
+        if (!same_sound(ps1, ref) || (at >= 0 && !same_spectrum(ps1, ref, rate))) {
             ++st.rejected;
             return;
         }
