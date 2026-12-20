@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 
 struct HostInputSink {
     // phase: 0 begin, 1 move, 2 end, 3 cancel. x/y are surface pixels, origin top-left (Android convention).
@@ -14,6 +15,13 @@ struct HostInputSink {
     // of the window (0..1, origin top-left).
     std::function<void(float x, float y, float notches)> wheel;
 };
+
+// Picks the picture size for an aspect ratio: the game's 1280x720 extended in one direction (1280x960 for 4:3, 1280x800
+// for 16:10, 1680x720 for 21:9, 2560x720 for 32:9). `choice` is "auto" (the main display's shape) or "W:H"; empty takes
+// VALKYRIE_ASPECT, then the saved choice (display.cfg, F10 or Cmd+Ctrl+A in the window; "auto" when there is none).
+// Headless runs (windowed = false) ignore the saved choice and stay 16:9 unless told otherwise. Shapes outside
+// 4:3 .. 32:9 are brought to the nearest of those. Returns false (with a message) if `choice` is not understood.
+bool host_view_size(const std::string &choice, bool windowed, int *width, int *height);
 
 // Opens a window whose drawable is width x height pixels. On success *native_window is the EGLNativeWindowType
 // for eglCreateWindowSurface (CAMetalLayer* on macOS, HWND on Windows, X11 Window on Linux).

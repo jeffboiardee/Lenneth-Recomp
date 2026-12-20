@@ -99,9 +99,11 @@ constexpr unsigned int kGlUnsignedByte = 0x1401;
 constexpr unsigned long kNativeInitVaddr = 0x5f557cUL;
 // Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeRender, Ghidra 0x6f685c. It calls Director's mainLoop slot.
 constexpr unsigned long kNativeRenderVaddr = 0x5f685cUL;
-// Placeholder surface size until the window size is wired from the host.
-constexpr int kViewWidth = 1280;
-constexpr int kViewHeight = 720;
+// Surface size, set once at start from the aspect ratio choice (host_view_size). The game lays itself out for it: the
+// original (AppDelegate::applicationDidFinishLaunching, Lib_Display::calcFitDesignResolutionSize) extends its 1280x720
+// design to the screen's shape, which is this size, so the surface and the design resolution are the same.
+int g_view_width = 1280;
+int g_view_height = 720;
 // Default frame count; VALKYRIE_FRAMES overrides it. Frames are paced at ~60 Hz so time-based animations advance.
 constexpr int kDefaultFrameCount = 3;
 constexpr int kFrameIntervalMs = 16;
@@ -170,7 +172,7 @@ bool create_context(void* native_window) {
         return false;
     }
 
-    const EGLint pbuffer_attribs[] = {kEglWidth, kViewWidth, kEglHeight, kViewHeight, kEglNone};
+    const EGLint pbuffer_attribs[] = {kEglWidth, g_view_width, kEglHeight, g_view_height, kEglNone};
     EGLSurface surface = native_window != nullptr ? eglCreateWindowSurface(display, config, native_window, nullptr)
                                                   : eglCreatePbufferSurface(display, config, pbuffer_attribs);
     if (surface == nullptr || !eglMakeCurrent(display, surface, surface, ctx)) {
@@ -202,10 +204,10 @@ bool create_context(void* native_window) {
 // Reads the whole default framebuffer after the frame loop and reports its distinct colors. The pbuffer is sized to
 // the game view, so this shows whether the frames drew anything at the real layout.
 void report_frame_pixels() {
-    const size_t count = static_cast<size_t>(kViewWidth) * kViewHeight;
+    const size_t count = static_cast<size_t>(g_view_width) * g_view_height;
     std::vector<unsigned char> pixels(count * 4, 0);
     glFinish();
-    glReadPixels(0, 0, kViewWidth, kViewHeight, kGlRgba, kGlUnsignedByte, pixels.data());
+    glReadPixels(0, 0, g_view_width, g_view_height, kGlRgba, kGlUnsignedByte, pixels.data());
     std::vector<unsigned int> colors(count);
     for (size_t i = 0; i < count; ++i) {
         colors[i] = pixels[i * 4] | (pixels[i * 4 + 1] << 8) | (pixels[i * 4 + 2] << 16) |
@@ -219,10 +221,10 @@ void report_frame_pixels() {
     // Optional image dump for visual inspection. GL rows are bottom-up, so they are written top-down.
     if (const char* ppm_path = std::getenv("VALKYRIE_DUMP_PPM"); ppm_path != nullptr && *ppm_path != '\0') {
         if (FILE* f = std::fopen(ppm_path, "wb"); f != nullptr) {
-            std::fprintf(f, "P6\n%d %d\n255\n", kViewWidth, kViewHeight);
-            for (int y = kViewHeight - 1; y >= 0; --y) {
-                for (int x = 0; x < kViewWidth; ++x) {
-                    std::fwrite(&pixels[(static_cast<size_t>(y) * kViewWidth + x) * 4], 1, 3, f);
+            std::fprintf(f, "P6\n%d %d\n255\n", g_view_width, g_view_height);
+            for (int y = g_view_height - 1; y >= 0; --y) {
+                for (int x = 0; x < g_view_width; ++x) {
+                    std::fwrite(&pixels[(static_cast<size_t>(y) * g_view_width + x) * 4], 1, 3, f);
                 }
             }
             std::fclose(f);
@@ -311,12 +313,12 @@ void dispatch_key(int key, bool pressed) {
         static bool as_tap[256] = {};
         if (pressed && valkyrie_movie_playing() && !valkyrie_pad_nav_has_buttons()) {
             as_tap[key] = true;
-            dispatch_touch(0, 0, kViewWidth / 2.0f, kViewHeight / 2.0f);
+            dispatch_touch(0, 0, g_view_width / 2.0f, g_view_height / 2.0f);
             return;
         }
         if (!pressed && as_tap[key]) {
             as_tap[key] = false;
-            dispatch_touch(2, 0, kViewWidth / 2.0f, kViewHeight / 2.0f);
+            dispatch_touch(2, 0, g_view_width / 2.0f, g_view_height / 2.0f);
             return;
         }
     }
@@ -365,7 +367,7 @@ void dispatch_key(int key, bool pressed) {
 struct ScriptedInput {
     int frame;
     bool is_key;
-    bool is_wheel;  // <frame>:wheel:<notches>,<y>: the mouse wheel turned at screen (640, y), positive = down
+    bool is_wheel;  // <frame>:wheel:<notches>,<y>: the mouse wheel turned at mid-screen, height y, positive = down
     int key;
     float x, y;
 };
@@ -440,7 +442,7 @@ void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
         std::fprintf(stderr, "scripted input: frame %d %s %s\n", frame + 1, in.is_key ? "key" : "tap",
                      down ? "down" : "up");
         if (in.is_wheel) {
-            if (down) valkyrie_scroll_wheel(0.5f, in.y / 720.0f, in.x);
+            if (down) valkyrie_scroll_wheel(0.5f, in.y / g_view_height, in.x);
         } else if (in.is_key) {
             dispatch_key(in.key, down);
         } else {
@@ -514,10 +516,19 @@ int main(int argc, char** argv) {
 
     const bool windowed = windowed_from_args(argc, argv);
     const char* image_path = LIFT_DATA_IMAGE_PATH;
+    std::string aspect;  // --aspect <auto|W:H>: this run only; empty = the saved choice
     for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) != "--window") {
+        const std::string arg = argv[i];
+        if (arg == "--aspect" && i + 1 < argc) {
+            aspect = argv[++i];
+        } else if (arg.rfind("--aspect=", 0) == 0) {
+            aspect = arg.substr(9);
+        } else if (arg != "--window") {
             image_path = argv[i];
         }
+    }
+    if (!host_view_size(aspect, windowed, &g_view_width, &g_view_height)) {
+        return 2;
     }
     if (lift_data_load(image_path) != 0) {
         std::fprintf(stderr, "failed to load data image: %s\n", image_path);
@@ -526,7 +537,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "data image loaded: %s\n", image_path);
 
     void* native_window = nullptr;
-    if (windowed && !host_window_open("Valkyrie Profile: Lenneth", kViewWidth, kViewHeight, &native_window)) {
+    if (windowed && !host_window_open("Valkyrie Profile: Lenneth", g_view_width, g_view_height, &native_window)) {
         return 1;
     }
     if (!create_context(native_window)) {
@@ -550,7 +561,7 @@ int main(int argc, char** argv) {
 
     using NativeInitFn = void (*)(void*, void*, int, int);
     using NativeRenderFn = void (*)();
-    lifted_body<NativeInitFn>(kNativeInitVaddr)(nullptr, nullptr, kViewWidth, kViewHeight);
+    lifted_body<NativeInitFn>(kNativeInitVaddr)(nullptr, nullptr, g_view_width, g_view_height);
     std::fprintf(stderr, "nativeInit returned\n");
 
     auto native_render = lifted_body<NativeRenderFn>(kNativeRenderVaddr);

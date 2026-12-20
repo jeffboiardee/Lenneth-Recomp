@@ -4,10 +4,12 @@
 #   ./play.sh               build, then open the game window
 #   ./play.sh --no-build    skip the build and run the last build
 #   ./play.sh --build-only  build without running
+#   ./play.sh --aspect 21:9 picture shape for this run: auto, 4:3, 16:10, 16:9, 21:9 or 32:9
 #   ./play.sh --headless    run without a window (600 frames, writes matching/loop/work/run/out.ppm)
 #
 # Extra environment variables pass through, e.g. VALKYRIE_INPUT="700:tap:720,408" ./play.sh
 # In the window: mouse = touch, Escape = BACK, close the window to quit.
+# F11 = fullscreen, F10 (or Cmd+Ctrl+A) = choose the aspect ratio for the next start (saved).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -18,12 +20,19 @@ ANGLE_DIR="${ANGLE_LIB_DIR:-/Users/jeff/angle-build/electron-angle/lib}"
 build=1
 run=1
 headless=0
-for arg in "$@"; do
+while [ $# -gt 0 ]; do
+    arg="$1"
+    shift
     case "$arg" in
+        --aspect)
+            [ $# -gt 0 ] || { echo "--aspect needs a value, e.g. 21:9" >&2; exit 2; }
+            export VALKYRIE_ASPECT="$1"
+            shift ;;
+        --aspect=*) export VALKYRIE_ASPECT="${arg#--aspect=}" ;;
         --no-build) build=0 ;;
         --build-only) run=0 ;;
         --headless) headless=1 ;;
-        -h|--help) sed -n 2,11p "$0"; exit 0 ;;
+        -h|--help) sed -n 2,13p "$0"; exit 0 ;;
         *) echo "unknown option: $arg (see --help)" >&2; exit 2 ;;
     esac
 done

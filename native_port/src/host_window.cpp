@@ -11,7 +11,7 @@
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
-#include <CoreGraphics/CGGeometry.h>
+#include <CoreGraphics/CoreGraphics.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #endif
@@ -135,7 +135,7 @@ void to_surface(int wx, int wy, float *x, float *y) {
 
 namespace {
 
-// Display preference (fullscreen), kept in display.cfg beside the saves: VALKYRIE_SAVE_DIR, or on macOS
+// Display preferences (fullscreen, aspect ratio), kept in display.cfg beside the saves: VALKYRIE_SAVE_DIR, or on macOS
 // ~/Library/Application Support/ValkyrieProfileRecomp (as lift/save_path_port.cpp), elsewhere SDL's pref path.
 std::string display_cfg_path() {
     if (const char *dir = std::getenv("VALKYRIE_SAVE_DIR"); dir != nullptr && *dir != '\0') {
@@ -154,25 +154,135 @@ std::string display_cfg_path() {
 #endif
 }
 
-bool load_fullscreen_pref() {
+struct DisplayPrefs {
+    bool fullscreen = false;
+    std::string aspect = "auto";  // "auto" or "W:H"
+};
+
+DisplayPrefs load_prefs() {
+    DisplayPrefs prefs;
     const std::string path = display_cfg_path();
     FILE *f = path.empty() ? nullptr : std::fopen(path.c_str(), "r");
-    if (f == nullptr) return false;
-    int on = 0;
-    const bool ok = std::fscanf(f, "fullscreen=%d", &on) == 1;
+    if (f == nullptr) return prefs;
+    char line[64];
+    while (std::fgets(line, sizeof line, f) != nullptr) {
+        int on = 0;
+        char text[32] = {};
+        if (std::sscanf(line, "fullscreen=%d", &on) == 1) prefs.fullscreen = on != 0;
+        if (std::sscanf(line, "aspect=%31s", text) == 1) prefs.aspect = text;
+    }
     std::fclose(f);
-    return ok && on != 0;
+    return prefs;
+}
+
+void save_prefs(const DisplayPrefs &prefs) {
+    const std::string path = display_cfg_path();
+    FILE *f = path.empty() ? nullptr : std::fopen(path.c_str(), "w");
+    if (f == nullptr) {
+        std::fprintf(stderr, "cannot save display settings to '%s'\n", path.c_str());
+        return;
+    }
+    std::fprintf(f, "fullscreen=%d\naspect=%s\n", prefs.fullscreen ? 1 : 0, prefs.aspect.c_str());
+    std::fclose(f);
 }
 
 void save_fullscreen_pref(bool on) {
-    const std::string path = display_cfg_path();
-    FILE *f = path.empty() ? nullptr : std::fopen(path.c_str(), "w");
-    if (f == nullptr) return;
-    std::fprintf(f, "fullscreen=%d\n", on ? 1 : 0);
-    std::fclose(f);
+    DisplayPrefs prefs = load_prefs();
+    prefs.fullscreen = on;
+    save_prefs(prefs);
+}
+
+constexpr double kMinAspect = 4.0 / 3.0, kMaxAspect = 32.0 / 9.0;
+
+// "W:H" -> W / H, or 0.
+double parse_aspect(const std::string &text) {
+    double w = 0, h = 0;
+    char end = 0;
+    if (std::sscanf(text.c_str(), "%lf:%lf%c", &w, &h, &end) != 2 || !(w > 0) || !(h > 0)) return 0;
+    return w / h;
+}
+
+// Shape of the main display, less the camera housing strip of notched Macs (a fullscreen window stays below it).
+double display_aspect() {
+    SDL_Rect r;
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0 || SDL_GetDisplayBounds(0, &r) != 0 || r.w <= 0 || r.h <= 0) {
+        std::fprintf(stderr, "display size unknown (%s), using 16:9\n", SDL_GetError());
+        return 16.0 / 9.0;
+    }
+    double h = r.h;
+#if defined(__APPLE__) && defined(__arm64__)
+    struct Insets { double top, left, bottom, right; };
+    const auto msg = reinterpret_cast<id (*)(id, SEL)>(objc_msgSend);
+    const id screens = msg(reinterpret_cast<id>(objc_getClass("NSScreen")), sel_registerName("screens"));
+    const id screen = screens != nullptr ? msg(screens, sel_registerName("firstObject")) : nullptr;
+    const SEL insets = sel_registerName("safeAreaInsets");  // macOS 12+
+    if (screen != nullptr && class_respondsToSelector(object_getClass(screen), insets)) {
+        h -= reinterpret_cast<Insets (*)(id, SEL)>(objc_msgSend)(screen, insets).top;
+    }
+#endif
+    return r.w / h;
+}
+
+// F10 / Cmd+Ctrl+A: asks for the aspect ratio. The game builds its layout once, so it applies from the next start.
+void ask_aspect() {
+    static const char *const kChoices[] = {"auto", "4:3", "16:10", "16:9", "21:9", "32:9"};
+    static const char *const kLabels[] = {"Auto (match the screen)", "4:3", "16:10", "16:9", "21:9", "32:9"};
+    constexpr int kCount = 6;
+    DisplayPrefs prefs = load_prefs();
+    SDL_MessageBoxButtonData buttons[kCount + 1] = {};
+    std::string current = prefs.aspect;
+    for (int i = 0; i < kCount; ++i) {
+        buttons[i].buttonid = i;
+        buttons[i].text = kLabels[i];
+        if (prefs.aspect == kChoices[i]) {
+            buttons[i].flags = SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT;
+            current = kLabels[i];
+        }
+    }
+    buttons[kCount].buttonid = kCount;
+    buttons[kCount].text = "Cancel";
+    buttons[kCount].flags = SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT;
+    const std::string text = "Current setting: " + current + "\n\nA new choice takes effect the next time you start the game.";
+    SDL_MessageBoxData box = {};
+    box.flags = SDL_MESSAGEBOX_INFORMATION;
+    box.window = g_window;
+    box.title = "Aspect ratio";
+    box.message = text.c_str();
+    box.numbuttons = kCount + 1;
+    box.buttons = buttons;
+    int hit = -1;
+    if (SDL_ShowMessageBox(&box, &hit) != 0) {
+        std::fprintf(stderr, "aspect ratio dialog failed: %s\n", SDL_GetError());
+        return;
+    }
+    if (hit < 0 || hit >= kCount) return;
+    prefs.aspect = kChoices[hit];
+    save_prefs(prefs);
 }
 
 }  // namespace
+
+bool host_view_size(const std::string &choice, bool windowed, int *width, int *height) {
+    std::string text = choice;
+    if (text.empty()) {
+        if (const char *env = std::getenv("VALKYRIE_ASPECT"); env != nullptr) text = env;
+    }
+    const bool asked = !text.empty();
+    if (!asked) text = windowed ? load_prefs().aspect : "16:9";
+    double aspect = text == "auto" ? display_aspect() : parse_aspect(text);
+    if (aspect == 0) {
+        std::fprintf(stderr, "aspect ratio '%s' not understood: use auto, 4:3, 16:10, 16:9, 21:9, 32:9 or another W:H\n",
+                     text.c_str());
+        if (asked) return false;
+        aspect = display_aspect();  // a damaged display.cfg must not keep the game from starting
+    }
+    aspect = std::clamp(aspect, kMinAspect, kMaxAspect);
+    constexpr double kBase = 16.0 / 9.0;
+    *width = aspect > kBase ? static_cast<int>(720 * aspect + 0.5) : 1280;
+    *height = aspect < kBase ? static_cast<int>(1280 / aspect + 0.5) : 720;
+    std::fprintf(stderr, "aspect ratio %s: picture %dx%d\n", text.c_str(), *width, *height);
+    return true;
+}
 
 bool host_window_is_fullscreen() {
     return g_window != nullptr && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
@@ -190,29 +300,46 @@ void host_window_set_fullscreen(bool on) {
 namespace {
 
 #ifdef __APPLE__
-// The CAMetalLayer keeps the picture's aspect when the window's shape differs (kCAGravityResizeAspect), instead of
-// stretching it.
-void keep_layer_aspect(void *layer) {
-    if (layer == nullptr) return;
-    using SetGravity = void (*)(void *, SEL, CFStringRef);
-    reinterpret_cast<SetGravity>(objc_msgSend)(layer, sel_registerName("setContentsGravity:"), CFSTR("resizeAspect"));
+// The picture has its own CAMetalLayer, a sublayer of the window's view. ANGLE sizes its surface from the layer's
+// bounds at every swap (setting drawableSize does not last), so the bounds stay width x height and a transform scales
+// and centres the layer in the window, with black bars where the shapes differ.
+id g_picture_layer = nullptr;
+
+template <typename R, typename... Args>
+R objc_send(id obj, const char *sel, Args... args) {
+    return reinterpret_cast<R (*)(id, SEL, Args...)>(objc_msgSend)(obj, sel_registerName(sel), args...);
 }
 
-// SDL resizes the layer's drawable with the window; the game draws a fixed width x height picture, so the drawable
-// is put back to that size (the layer then scales it, keeping its aspect).
-void pin_drawable_size() {
-    if (g_metal_view == nullptr) return;
-    void *layer = SDL_Metal_GetLayer(g_metal_view);
-    if (layer == nullptr) return;
-    int dw = 0, dh = 0;
-    SDL_Metal_GetDrawableSize(g_window, &dw, &dh);
-    if (dw == g_surface_w && dh == g_surface_h) return;
-    using SetSize = void (*)(void *, SEL, CGSize);
-    reinterpret_cast<SetSize>(objc_msgSend)(layer, sel_registerName("setDrawableSize:"),
-                                            CGSizeMake(g_surface_w, g_surface_h));
+void fit_picture() {
+    if (g_picture_layer == nullptr) return;
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(g_window, &ww, &wh);
+    static int last_w = 0, last_h = 0;
+    if (ww <= 0 || wh <= 0 || (ww == last_w && wh == last_h)) return;
+    last_w = ww;
+    last_h = wh;
+    const CGFloat scale = std::min(static_cast<CGFloat>(ww) / g_surface_w, static_cast<CGFloat>(wh) / g_surface_h);
+    const id transaction = reinterpret_cast<id>(objc_getClass("CATransaction"));
+    objc_send<void>(transaction, "begin");
+    objc_send<void, BOOL>(transaction, "setDisableActions:", YES);  // no resize animation
+    objc_send<void, CGPoint>(g_picture_layer, "setPosition:", CGPointMake(ww / 2.0, wh / 2.0));
+    objc_send<void, CGAffineTransform>(g_picture_layer, "setAffineTransform:", CGAffineTransformMakeScale(scale, scale));
+    objc_send<void>(transaction, "commit");
+}
+
+void *create_picture_layer() {
+    const id view_layer = static_cast<id>(SDL_Metal_GetLayer(g_metal_view));
+    if (view_layer == nullptr) return nullptr;
+    g_picture_layer = objc_send<id>(reinterpret_cast<id>(objc_getClass("CAMetalLayer")), "new");
+    objc_send<void, CGRect>(g_picture_layer, "setBounds:", CGRectMake(0, 0, g_surface_w, g_surface_h));
+    objc_send<void, CGFloat>(g_picture_layer, "setContentsScale:", 1.0);
+    objc_send<void, CGColorRef>(view_layer, "setBackgroundColor:", CGColorGetConstantColor(kCGColorBlack));
+    objc_send<void, id>(view_layer, "addSublayer:", g_picture_layer);
+    fit_picture();
+    return g_picture_layer;
 }
 #else
-void pin_drawable_size() {}
+void fit_picture() {}
 #endif
 
 }  // namespace
@@ -230,7 +357,20 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
 #ifdef __APPLE__
     flags |= SDL_WINDOW_METAL;
 #endif
-    g_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, flags);
+    int window_w = width, window_h = height;
+#ifdef __APPLE__
+    // A picture larger than the desktop (32:9 on a laptop) opens in a smaller window of the same shape; the layer
+    // scales it. Elsewhere the surface follows the window, so the window keeps the picture's size.
+    SDL_Rect usable;
+    if (SDL_GetDisplayUsableBounds(0, &usable) == 0) {
+        constexpr int kTitleBar = 32;
+        const double fit = std::min({1.0, static_cast<double>(usable.w) / width,
+                                     static_cast<double>(usable.h - kTitleBar) / height});
+        window_w = static_cast<int>(width * fit);
+        window_h = static_cast<int>(height * fit);
+    }
+#endif
+    g_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, window_w, window_h, flags);
     if (g_window == nullptr) {
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         return false;
@@ -238,11 +378,9 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
     g_surface_w = width;
     g_surface_h = height;
 #ifdef __APPLE__
-    // ANGLE's Metal backend takes the view's CAMetalLayer as the native window. Without SDL_WINDOW_ALLOW_HIGHDPI the
-    // layer stays at 1x, so the drawable is width x height pixels.
+    // ANGLE's Metal backend takes a CAMetalLayer as the native window.
     g_metal_view = SDL_Metal_CreateView(g_window);
-    *native_window = g_metal_view != nullptr ? SDL_Metal_GetLayer(g_metal_view) : nullptr;
-    keep_layer_aspect(*native_window);
+    *native_window = g_metal_view != nullptr ? create_picture_layer() : nullptr;
 #else
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
@@ -263,14 +401,14 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
     for (int i = 0; i < SDL_NumJoysticks() && g_pad == nullptr; ++i) {
         if (SDL_IsGameController(i)) g_pad = SDL_GameControllerOpen(i);
     }
-    if (load_fullscreen_pref()) SDL_SetWindowFullscreen(g_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+    if (load_prefs().fullscreen) SDL_SetWindowFullscreen(g_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
     return true;
 }
 
 bool host_window_pump(const HostInputSink &sink) {
     SDL_Event e;
     bool open = true;
-    pin_drawable_size();  // SDL's Metal view resizes the drawable during its own layout, after the resize event
+    fit_picture();
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
             case SDL_QUIT:
@@ -278,7 +416,7 @@ bool host_window_pump(const HostInputSink &sink) {
                 break;
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_RESIZED) {
-                    pin_drawable_size();
+                    fit_picture();
                     // Fullscreen entered or left another way (the green button): remembered like F11.
                     static bool saved = false, saved_state = false;
                     const bool fs = host_window_is_fullscreen();
@@ -299,6 +437,11 @@ bool host_window_pump(const HostInputSink &sink) {
                                     (sym == SDLK_f && (mod & KMOD_GUI) != 0 && (mod & KMOD_CTRL) != 0);
                 if (toggle) {
                     if (e.type == SDL_KEYDOWN) host_window_set_fullscreen(!host_window_is_fullscreen());
+                    break;
+                }
+                // Aspect ratio: F10 or Cmd+Ctrl+A.
+                if (sym == SDLK_F10 || (sym == SDLK_a && (mod & KMOD_GUI) != 0 && (mod & KMOD_CTRL) != 0)) {
+                    if (e.type == SDL_KEYDOWN) ask_aspect();
                     break;
                 }
                 const int k = cocos_key(e.key.keysym.sym);
@@ -367,13 +510,14 @@ bool host_window_pump(const HostInputSink &sink) {
         }
     }
     pump_axes(sink);
-    pin_drawable_size();
+    fit_picture();
     return open;
 }
 
 void host_window_close() {
     if (g_pad != nullptr) SDL_GameControllerClose(g_pad);
 #ifdef __APPLE__
+    g_picture_layer = nullptr;  // still used by the EGL surface; the process is about to exit
     if (g_metal_view != nullptr) SDL_Metal_DestroyView(g_metal_view);
 #endif
     if (g_window != nullptr) SDL_DestroyWindow(g_window);

@@ -46,6 +46,13 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 
 ## Change log
 
+- **2026-12-19 (aspect ratios):**
+  - The picture can take other shapes than 16:9, as in the original: Auto (the screen's shape, the default), 4:3, 16:10, 16:9, 21:9, 32:9. F10 or Cmd+Ctrl+A asks for one (saved in `display.cfg`, used from the next start); `./play.sh --aspect 21:9` sets it for one run. Headless runs stay 16:9 unless told otherwise.
+  - The 16:9 game area keeps its size and place; the game fills the rest with a wider menu background or its ornate panels (`FrameWallNode`, whose conversion bugs crashed every other shape at the title). The phone clock/battery strip it adds on tall screens is left out.
+  - Checked at all shapes: title, Options, Settings (scrolling, clipping, wheel), New Game, Prologue, Sound Mode, Movie Gallery with a movie playing. Not checked: field and battle pictures (the field is still black).
+  - macOS: the picture has its own fixed-size layer, scaled and centred in the window (ANGLE reset the pinned drawable size at every frame).
+  - Known, older than this: opening a Voice Collection card stops the game (0x32d7b0 is not converted).
+
 - **2026-12-19 (late night):**
   - Dialog text (New Game confirm, Skip, ...) no longer piles up: asm2c took `atof`'s double result as a float.
   - Movies play at their own rate (the clock had counted two game updates per frame) and with their soundtrack (the mixer never pulled it). Return / controller Start during a movie is a tap (skips the opening movie). Movie Gallery playback no longer crashes (`FldMovieSubTitle::create` / `draw` translated).

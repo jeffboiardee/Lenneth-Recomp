@@ -49,7 +49,7 @@ struct List {
 std::vector<List> g_lists;  // lists updated at least once and not destroyed
 
 float g_wheel = 0;             // wheel notches waiting (positive: towards the end of the list)
-float g_wheel_x = 0, g_wheel_y = 0;  // where the pointer was, in screen units (1280x720, y down)
+float g_wheel_x = 0, g_wheel_y = 0;  // where the pointer was, in the game's 1280x720 area (y down)
 
 template <typename T>
 T rd(const unsigned char *p, unsigned long off) {
@@ -170,8 +170,11 @@ bool scroll_nav_reveal(const void *ssae, float cy, float h) {
 // (x, y), fractions of the window (0..1, y down).
 void valkyrie_scroll_wheel(float x, float y, float notches) {
     g_wheel += notches;
-    g_wheel_x = x * 1280.0f;
-    g_wheel_y = y * 720.0f;
+    // The 1280x720 game area sits inside the display (Lib_Display's size) at gameViewOffsetX / gameViewOffsetYForRev
+    // (from the top) when the screen is not 16:9; both are 0 at 16:9 (Lib_GameManager::setGameViewMode).
+    const auto f32 = [](unsigned long vaddr) { return *reinterpret_cast<const float *>(&LIFT_DATA_AT(vaddr)); };
+    g_wheel_x = x * f32(0xb23518) - f32(0xb1bfb8);
+    g_wheel_y = y * f32(0xb2351c) - f32(0xb1bfc0);
     if (trace()) std::fprintf(stderr, "scroll: wheel %.2f at (%.0f, %.0f), %zu lists\n", notches, g_wheel_x, g_wheel_y,
                               g_lists.size());
     // Not over a list (or no list): dropped at the next frame by valkyrie_scroll_frame.

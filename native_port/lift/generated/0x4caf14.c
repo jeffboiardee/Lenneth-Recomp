@@ -4,6 +4,9 @@
 // init @ 0x4caf14
 
 /* FrameWallNode_init() */
+/* Panels around the 16:9 picture (wLeft / wRight / wBot / wTop.png); built only when the screen is not 16:9. */
+// NOTE: hand-fixed: the std::string long flag is bit 0 of its first byte (Ghidra read the word as a float, so a short
+// string's buffer was freed), and the stsbar_bg sprite calls had lost their receiver.
 
 unsigned long __thiscall FrameWallNode_init(FrameWallNode *self)
 
@@ -85,7 +88,7 @@ LAB_004cb164:
                     /* try { // try from 004cb304 to 004cb30f has its CatchHandler @ 004cb8a4 */
         uVar6 = (decltype(uVar6))cocos2d_Sprite_create((void *)((float *)((char *)frame_98 + 0x0)));
         *(undefined8 *)(((unsigned char *)self) + 0x2c0) = uVar6;
-        if (((uint)(*((float *)((char *)frame_98 + 0x0))) & 1) != 0) {
+        if ((*(unsigned char *)frame_98 & 1) != 0) {
           lift_delete((*((void **)((char *)frame_98 + 0x10))));
           uVar6 = *(undefined8 *)(((unsigned char *)self) + 0x2c0);
         }
@@ -122,7 +125,7 @@ LAB_004cb164:
         uVar6 = (decltype(uVar6))cocos2d_Sprite_create((void *)((float *)((char *)frame_98 + 0x0)));
         *(undefined8 *)(((unsigned char *)self) + 0x2c8) = uVar6;
         fVar15 = fVar15 - fVar16;
-        if (((uint)(*((float *)((char *)frame_98 + 0x0))) & 1) != 0) {
+        if ((*(unsigned char *)frame_98 & 1) != 0) {
           lift_delete((*((void **)((char *)frame_98 + 0x10))));
           uVar6 = *(undefined8 *)(((unsigned char *)self) + 0x2c8);
         }
@@ -177,7 +180,7 @@ LAB_004cb164:
                     /* try { // try from 004cb1c4 to 004cb1cf has its CatchHandler @ 004cb89c */
         uVar6 = (decltype(uVar6))cocos2d_Sprite_create((void *)((float *)((char *)frame_98 + 0x0)));
         *(undefined8 *)(((unsigned char *)self) + 0x2d0) = uVar6;
-        if (((uint)(*((float *)((char *)frame_98 + 0x0))) & 1) != 0) {
+        if ((*(unsigned char *)frame_98 & 1) != 0) {
           lift_delete((*((void **)((char *)frame_98 + 0x10))));
           uVar6 = *(undefined8 *)(((unsigned char *)self) + 0x2d0);
         }
@@ -212,7 +215,7 @@ LAB_004cb164:
                     /* try { // try from 004cb478 to 004cb483 has its CatchHandler @ 004cb898 */
         uVar6 = (decltype(uVar6))cocos2d_Sprite_create((void *)((float *)((char *)frame_98 + 0x0)));
         *(undefined8 *)(((unsigned char *)self) + 0x2d8) = uVar6;
-        if (((uint)(*((float *)((char *)frame_98 + 0x0))) & 1) != 0) {
+        if ((*(unsigned char *)frame_98 & 1) != 0) {
           lift_delete((*((void **)((char *)frame_98 + 0x10))));
           uVar6 = *(undefined8 *)(((unsigned char *)self) + 0x2d8);
         }
@@ -241,7 +244,10 @@ LAB_004cb164:
         lift_icall((void *)(lVar10 + 0x160), plVar7,uVar6);
       }
       fVar12 = *(float *)(((unsigned char *)self) + 0x31c);
-      if (40.0 <= fVar12) {
+      // NOTE: host change: no phone status strip (clock and battery) above the picture on desktop. Its flag (+0x322)
+      // stays 0, which updateTopTime and updateBattery check. The original condition is 40.0 <= fVar12.
+      constexpr bool kPhoneStatusStrip = false;
+      if (kPhoneStatusStrip && 40.0 <= fVar12) {
         *(unsigned char *)((char *)((unsigned char *)self) + 0x322) = 0x1;
         lift_string_lift_string
                   ((lift_string *
@@ -249,14 +255,14 @@ LAB_004cb164:
                     /* try { // try from 004cb5b0 to 004cb5b7 has its CatchHandler @ 004cb8a8 */
         plVar7 = (long *)cocos2d_Sprite_create((void *)((float *)((char *)frame_98 + 0x0)));
         *(long **)(((unsigned char *)self) + 0x2e8) = plVar7;
-        if (((uint)(*((float *)((char *)frame_98 + 0x0))) & 1) != 0) {
+        if ((*(unsigned char *)frame_98 & 1) != 0) {
           lift_delete((*((void **)((char *)frame_98 + 0x10))));
           plVar7 = (long *)(*(long **)(((unsigned char *)self) + 0x2e8));
         }
         lift_icall((void *)(*plVar7 + 0x138), plVar7,lift_load(&PTR_ANCHOR_MIDDLE_TOP_00bc37d0, 0, 8));
-        lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x2e8) + 0xb8), *(float *)(((unsigned char *)self) + 0x310) + *(float *)(((unsigned char *)self) + 0x318) * 0.5,
+        lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x2e8) + 0xb8), *(long **)(((unsigned char *)self) + 0x2e8), *(float *)(((unsigned char *)self) + 0x310) + *(float *)(((unsigned char *)self) + 0x318) * 0.5,
                    *(float *)(((unsigned char *)self) + 0x314) + *(float *)(((unsigned char *)self) + 0x31c));
-        lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x2e8) + 0x50), *(float *)(((unsigned char *)self) + 0x318) / 1280.0);
+        lift_icall((void *)(**(long **)(((unsigned char *)self) + 0x2e8) + 0x50), *(long **)(((unsigned char *)self) + 0x2e8), *(float *)(((unsigned char *)self) + 0x318) / 1280.0);
         lift_icall((void *)(*(long *)((unsigned char *)self) + 0x200), self,*(undefined8 *)(((unsigned char *)self) + 0x2e8),1);
         puVar3 = (decltype(puVar3))lift_load(&PTR_s_pInstance_00bc35b8, 0, 8);
         pCVar11 = (CSSBPManager *)(*(CSSBPManager **)lift_load(&PTR_s_pInstance_00bc35b8, 0, 8));
