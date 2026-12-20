@@ -199,6 +199,7 @@ struct Mixer {
     std::FILE *dump = nullptr;
     std::uint32_t dump_bytes = 0;
     // Movie soundtrack (movie/movie_audio.h), resampled linearly to kOutputRate.
+    float limiter_gain = 1.0f;  // render_locked's peak limiter
     double movie_frac = 1.0;
     float movie_f0[2] = {0, 0}, movie_f1[2] = {0, 0};
 };
@@ -341,7 +342,17 @@ void render_locked(Mixer &m, float *out, int frames) {
         }
     }
     mix_movie_locked(m, out, frames);
-    for (int i = 0; i < frames * 2; ++i) out[i] = std::clamp(out[i], -1.0f, 1.0f);
+    // Peak limiter: music, voices and sound effects can add up past full scale, and clipping them is harsh. The gain
+    // drops at once to keep the peak at kCeiling and recovers over ~150 ms (CRI's mixer and the PS1 SPU have headroom).
+    constexpr float kCeiling = 0.97f;
+    const float release = 1.0f - std::exp(-1.0f / (0.150f * kOutputRate));
+    for (int i = 0; i < frames; ++i) {
+        const float peak = std::max(std::fabs(out[2 * i]), std::fabs(out[2 * i + 1]));
+        if (peak * m.limiter_gain > kCeiling) m.limiter_gain = kCeiling / peak;
+        out[2 * i] = std::clamp(out[2 * i] * m.limiter_gain, -1.0f, 1.0f);
+        out[2 * i + 1] = std::clamp(out[2 * i + 1] * m.limiter_gain, -1.0f, 1.0f);
+        m.limiter_gain += (1.0f - m.limiter_gain) * release;
+    }
     if (m.dump) {
         std::vector<std::int16_t> pcm(static_cast<std::size_t>(frames) * 2);
         for (std::size_t i = 0; i < pcm.size(); ++i) pcm[i] = static_cast<std::int16_t>(std::lrint(out[i] * 32767.0f));

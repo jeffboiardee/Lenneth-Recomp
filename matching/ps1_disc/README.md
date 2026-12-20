@@ -46,8 +46,8 @@ zones); 9 IDs are not HCA files. `spuadpcm.py` is the decoder.
 - Import: `valkyrie_game --import-ps1 <disc images>`, or drop the images on the window (title shows progress).
   Discs can be imported one at a time (earlier sounds are kept). F9 switches the PS1 sounds on / off;
   `VALKYRIE_PS1_SOUNDS=0` disables them.
-- With both discs: 2233 distinct sounds (2659 of the 3241 non-music IDs) come from the PS1 discs. The content search
-  (`xsearch/`, table in `native_port/ps1/ps1_extra_sounds.inc`) adds 21 distinct sounds: most IDs it matched hold
+- With both discs: 2221 distinct sounds (2647 of the 3241 non-music IDs) come from the PS1 discs; no system sound
+  effects. The content search (`xsearch/`, table in `native_port/ps1/ps1_extra_sounds.inc`) adds ~10 distinct sounds: most IDs it matched hold
   byte-identical copies of HCAs already covered (the cache is keyed by HCA content, so those were replaced already).
 - Content matches are also checked by band spectrum (0-5 kHz, correlation >= 0.98; the game's own file-table pairs all
   score >= 0.994): the envelope test alone accepted 29 wrong sounds, among them all 9 system sound effects.
