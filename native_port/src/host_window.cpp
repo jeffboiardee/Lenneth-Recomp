@@ -315,15 +315,27 @@ void fit_picture() {
     int ww = 0, wh = 0;
     SDL_GetWindowSize(g_window, &ww, &wh);
     static int last_w = 0, last_h = 0;
-    if (ww <= 0 || wh <= 0 || (ww == last_w && wh == last_h)) return;
+    if (ww <= 0 || wh <= 0) return;
+    // Checked every frame: macOS also moves the layer itself when the view is resized.
+    const CGRect bounds = CGRectMake(0, 0, g_surface_w, g_surface_h);
+    if (ww == last_w && wh == last_h &&
+        CGPointEqualToPoint(objc_send<CGPoint>(g_picture_layer, "position"), CGPointZero) &&
+        CGRectEqualToRect(objc_send<CGRect>(g_picture_layer, "bounds"), bounds)) {
+        return;
+    }
     last_w = ww;
     last_h = wh;
     const CGFloat scale = std::min(static_cast<CGFloat>(ww) / g_surface_w, static_cast<CGFloat>(wh) / g_surface_h);
     const id transaction = reinterpret_cast<id>(objc_getClass("CATransaction"));
     objc_send<void>(transaction, "begin");
     objc_send<void, BOOL>(transaction, "setDisableActions:", YES);  // no resize animation
-    objc_send<void, CGPoint>(g_picture_layer, "setPosition:", CGPointMake(ww / 2.0, wh / 2.0));
-    objc_send<void, CGAffineTransform>(g_picture_layer, "setAffineTransform:", CGAffineTransformMakeScale(scale, scale));
+    objc_send<void, CGRect>(g_picture_layer, "setBounds:", bounds);
+    objc_send<void, CGPoint>(g_picture_layer, "setPosition:", CGPointZero);
+    // The layer is anchored at the window's corner and centred by the transform alone: a position changed while the
+    // window switches to fullscreen is not shown (the layer reports the new one but is drawn at the old one).
+    objc_send<void, CGAffineTransform>(g_picture_layer, "setAffineTransform:",
+                                       CGAffineTransformMake(scale, 0, 0, scale, (ww - g_surface_w * scale) / 2,
+                                                             (wh - g_surface_h * scale) / 2));
     objc_send<void>(transaction, "commit");
 }
 
@@ -331,7 +343,7 @@ void *create_picture_layer() {
     const id view_layer = static_cast<id>(SDL_Metal_GetLayer(g_metal_view));
     if (view_layer == nullptr) return nullptr;
     g_picture_layer = objc_send<id>(reinterpret_cast<id>(objc_getClass("CAMetalLayer")), "new");
-    objc_send<void, CGRect>(g_picture_layer, "setBounds:", CGRectMake(0, 0, g_surface_w, g_surface_h));
+    objc_send<void, CGPoint>(g_picture_layer, "setAnchorPoint:", CGPointMake(0, 0));
     objc_send<void, CGFloat>(g_picture_layer, "setContentsScale:", 1.0);
     objc_send<void, CGColorRef>(view_layer, "setBackgroundColor:", CGColorGetConstantColor(kCGColorBlack));
     objc_send<void, id>(view_layer, "addSublayer:", g_picture_layer);
