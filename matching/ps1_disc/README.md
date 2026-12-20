@@ -46,8 +46,21 @@ zones); 9 IDs are not HCA files. `spuadpcm.py` is the decoder.
 - Import: `valkyrie_game --import-ps1 <disc images>`, or drop the images on the window (title shows progress).
   Discs can be imported one at a time (earlier sounds are kept). F9 switches the PS1 sounds on / off;
   `VALKYRIE_PS1_SOUNDS=0` disables them.
-- With both discs: 2242 of the 2422 sounds come from the PS1 discs; 57 stay HCA (they differ); 123 have no PS1
-  file.
+- With both discs: 2571 sounds come from the PS1 discs: 2242 through the file table, plus 329 found by content
+  (`xsearch/`, table in `native_port/ps1/ps1_extra_sounds.inc`).
+
+## What stays the Android HCA
+
+soundData.cpk: IDs 0-167 are the music (75 Sound Mode tracks, `soundTable` at 0xaccd68; stereo 44.1 kHz, ~235 kbps),
+172-378 the system sound effects (`CCD::seNoToSoundCpkIdx` = SE + 172; mono 44.1 kHz, ~30 kbps), 379-3526 the voices
+(`CCD::voiceNoToSoundCpkIdx` = voice + 379) and other sounds.
+
+- Music and ~200 system sound effects: the PS1 builds them in its sound driver from sequences and instrument samples;
+  nothing on the disc is a recording. Replacing them means emulating that driver and the SPU.
+- ~376 voices with no match on the discs (compressed there, or added in the PSP release: not settled).
+- 123 table sounds whose file numbers do not exist on the PS1 discs (PSP / Android additions), and ~65 that differ.
+
+Players can replace the music with their own files instead: `custom-ost/README.md`.
 
 ## Next
 

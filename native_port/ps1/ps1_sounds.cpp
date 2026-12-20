@@ -239,6 +239,18 @@ void decode_adpcm(const unsigned char *data, std::size_t size, unsigned samples,
     if (used != nullptr) *used = end;
 }
 
+namespace {
+// {soundData.cpk ID, VALKYRIE.BIN file number, byte offset of the ADPCM in the file, its length in bytes}.
+struct ExtraSound {
+    std::int32_t id, file_no;
+    long offset;
+    std::size_t size;
+};
+constexpr ExtraSound kExtraSounds[] = {
+#include "native_port/ps1/ps1_extra_sounds.inc"
+};
+}  // namespace
+
 std::string default_cache_path() { return save_dir() + "/ps1_sounds.bin"; }
 
 ImportStats import_sounds(const std::vector<std::string> &images, const std::string &sound_cpk,
@@ -287,12 +299,10 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
     std::vector<unsigned char> blob;
     std::vector<std::pair<std::uint64_t, Cached>> index;
     std::unordered_map<std::int32_t, bool> seen_ids;
-    for (std::size_t i = 0; i < kPairs; ++i) {
-        std::int32_t pair[2];
-        std::memcpy(pair, &LIFT_DATA_AT(kPairTable + i * 8), sizeof pair);
-        const std::int32_t file_no = pair[0], id = pair[1];
-        if (id == 8888 || id == 9999 || file_no < 0 || file_no >= static_cast<std::int32_t>(kTableEntries)) continue;
-        if (seen_ids[id]) continue;  // several file numbers may name one sound
+    // One sound: PS1 file `file_no` against soundData.cpk `id`. The ADPCM is where the file's header says (at = -1), or
+    // `at` bytes in, `size` bytes long (kExtraSounds).
+    auto import_one = [&](std::int32_t id, std::int32_t file_no, long at, std::size_t size) {
+        if (file_no < 0 || file_no >= static_cast<std::int32_t>(kTableEntries) || seen_ids[id]) return;
         ++st.pairs;
         DiscImage *image = nullptr;
         DiscFile where;
@@ -303,19 +313,29 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
                 break;
             }
         }
-        if (image == nullptr) continue;
+        if (image == nullptr) return;
         ++st.found;
         const valkyrie::cpk::Entry *entry = cpk.find_by_id(static_cast<std::uint32_t>(id));
-        if (entry == nullptr) continue;
+        if (entry == nullptr) return;
         const std::vector<unsigned char> hca = cpk.read(*entry);
         std::vector<float> ref;
         int rate = 0;
         std::vector<unsigned char> file;
         std::size_t off = 0, len = 0;
-        if (!valkyrie::audio::decode_hca_mono(hca.data(), hca.size(), &ref, &rate) ||
-            !image->read(where.lba, where.sectors, &file) || !adpcm_of(file, &off, &len)) {
+        bool located = false;
+        if (valkyrie::audio::decode_hca_mono(hca.data(), hca.size(), &ref, &rate) &&
+            image->read(where.lba, where.sectors, &file)) {
+            if (at < 0) {
+                located = adpcm_of(file, &off, &len);
+            } else if (static_cast<std::size_t>(at) < file.size()) {
+                off = static_cast<std::size_t>(at);
+                len = std::min(size, file.size() - off);
+                located = true;
+            }
+        }
+        if (!located) {
             ++st.rejected;
-            continue;
+            return;
         }
         std::vector<float> ps1;
         std::size_t used = 0;
@@ -323,7 +343,7 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
         len = used;  // only the blocks the HCA's length reaches are kept
         if (!same_sound(ps1, ref)) {
             ++st.rejected;
-            continue;
+            return;
         }
         seen_ids[id] = true;
         index.push_back({fnv1a(hca.data(), hca.size()),
@@ -331,7 +351,16 @@ ImportStats import_sounds(const std::vector<std::string> &images, const std::str
         blob.insert(blob.end(), file.begin() + static_cast<long>(off), file.begin() + static_cast<long>(off + len));
         ++st.replaced;
         if (st.replaced % 250 == 0) log(std::to_string(st.replaced) + " sounds so far");
+    };
+    for (std::size_t i = 0; i < kPairs; ++i) {
+        std::int32_t pair[2];
+        std::memcpy(pair, &LIFT_DATA_AT(kPairTable + i * 8), sizeof pair);
+        if (pair[1] == 8888 || pair[1] == 9999) continue;
+        import_one(pair[1], pair[0], -1, 0);  // several file numbers may name one sound: the first that matches wins
     }
+    // Sounds the game reaches by voice / SE number rather than through the file table, and table sounds whose file
+    // holds several samples: found on the discs by matching against the HCA (matching/ps1_disc/unpaired.py).
+    for (const ExtraSound &x : kExtraSounds) import_one(x.id, x.file_no, x.offset, x.size);
 
     // Sounds imported before (e.g. from the other disc) and not imported again now are kept.
     {

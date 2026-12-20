@@ -1,6 +1,6 @@
 # Roadmap to "playable"
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 
 **Run it:** `./play.sh` builds the game and opens it in a window (`./play.sh --help` lists the options).
 
@@ -45,6 +45,10 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 | Movies | 12 | Finished and merged into `main`. |
 
 ## Change log
+
+- **2026-12-20 (more PS1 sounds, custom soundtrack):**
+  - The PS1 import now also finds 329 sounds the file table does not map (mostly voices the game plays by number), by searching the discs for audio that matches each one: 2571 sounds now come from the discs (was 2242). Music and most system sound effects stay Android: on the PS1 they are generated live by its sound driver, not stored as recordings. Any sound without a verified PS1 match plays the Android original.
+  - Custom soundtrack: mp3 / wav / flac / ogg files in `custom-ost/` play instead of the game's music, by Sound Mode track number (a JSON map, or `bgm-01.flac` ...); `custom-ost/README.md`. Tracks without a file play the game's music.
 
 - **2026-12-20 (Tips, 1080p):**
   - Options > Tips: opening a topic stopped the game because the page class (`CMenuOptionInnerHelp`) was never built in, nor the helper that names its pictures (0x33a244). All 8 topics and 34 pages now open, scroll and go Back.
