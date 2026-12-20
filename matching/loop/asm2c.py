@@ -859,7 +859,14 @@ def translate(vaddr, size, lines, byname, callees=None):
                 if o2 in ('bl', 'blr', 'ret', 'b', 'br', 'cbz', 'cbnz', 'tbz', 'tbnz') or o2.startswith('b.'): return False
                 if o2 == 'ldp' and g2.replace(' ', '').startswith('x29,x30'): return True
             return False
-        if op == 'br' and not _after_epilogue(a):
+        def _frameless(a):
+            # a leaf that never saved x30 or moved sp: its br is a tail call too (Field::SceSetGraphic: ldr x1; br x1)
+            for _, o2, g2 in ins[:pos[a]]:
+                g = g2.replace(' ', '')
+                if (o2 in ('stp', 'str') and 'x30' in g) or (o2 in ('sub', 'add', 'stp', 'str') and (g.startswith('sp,') or ',[sp,#-' in g and g.endswith('!'))):
+                    return False
+            return True
+        if op == 'br' and not _after_epilogue(a) and not _frameless(a):
             raise Unsupported('br %s at %x is neither a recognised jump table nor a tail call' % (args, a))
         if op == 'br' and not p[0].startswith('x16') and not p[0].startswith('x17'):
             # indirect tail call (after the epilogue): call through the register, then return its result
