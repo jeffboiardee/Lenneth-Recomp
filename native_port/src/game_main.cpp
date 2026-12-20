@@ -27,6 +27,8 @@ void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
 void valkyrie_scroll_wheel(float x, float y, float notches);
 void valkyrie_scroll_frame();
+void valkyrie_movie_frame();
+bool valkyrie_movie_playing();
 void valkyrie_pad_nav_touch();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -303,6 +305,21 @@ int nav_action_for(int key) {
 }
 
 void dispatch_key(int key, bool pressed) {
+    // Return / controller Start while a movie plays: a tap in the middle of the screen, as on the phone (it skips
+    // movies that can be skipped). The release goes to the same place.
+    if (key == 10 || key == 59) {
+        static bool as_tap[256] = {};
+        if (pressed && valkyrie_movie_playing() && !valkyrie_pad_nav_has_buttons()) {
+            as_tap[key] = true;
+            dispatch_touch(0, 0, kViewWidth / 2.0f, kViewHeight / 2.0f);
+            return;
+        }
+        if (!pressed && as_tap[key]) {
+            as_tap[key] = false;
+            dispatch_touch(2, 0, kViewWidth / 2.0f, kViewHeight / 2.0f);
+            return;
+        }
+    }
     // Controller B (the east button: Xbox B, PlayStation circle, Nintendo A) and z cancel in the touch menus: sent as
     // BACK, like Escape / Backspace. During gameplay (no touch buttons) they stay the pad's B button.
     if (key == 149) {
@@ -414,8 +431,9 @@ void dump_node(unsigned char* node, int depth) {
 void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
     constexpr int kHoldFrames = 6;
     for (const ScriptedInput& in : script) {
+        const int hold = in.is_key && in.y > 0 ? static_cast<int>(in.y) : kHoldFrames;  // <frame>:key:<code>,<frames>
         const bool down = frame == in.frame;
-        const bool up = frame == in.frame + kHoldFrames;
+        const bool up = frame == in.frame + hold;
         if (!down && !up) {
             continue;
         }
@@ -566,6 +584,7 @@ int main(int argc, char** argv) {
         }
         native_render();
         valkyrie_scroll_frame();
+        valkyrie_movie_frame();
         if (windowed) {
             eglSwapBuffers(g_display, g_surface);
         } else {

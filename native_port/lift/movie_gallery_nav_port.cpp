@@ -1,13 +1,11 @@
-// Movie Gallery (CMenuLibMovie) keyboard/controller support: while navigating, the focused movie tile is drawn at full
-// opacity and the others fade to half (hook movie_gallery_nav_focus, called by lift/pad_nav_port.cpp every cursor
-// update); all are opaque again when navigation stops.
+// Movie Gallery (CMenuLibMovie) keyboard/controller support: lift/pad_nav_port.cpp asks movie_gallery_nav_is_tile
+// whether a focused button is a movie tile, which it then selects on focus.
 //
 // The constructor (ELF 0x32fd40, generated/0x42fd40.c) is compiled here under its own name and wrapped, so the screen
 // is known while it exists; lift/movie_gallery_nav_dtor_port.cpp does the same for the destructor (ELF 0x330190).
 // CMenuLibMovie fields used: +0x80 + 8*i StInfoSSAE* movie tile i (12).
 #include "native_port/lift/fn_table.h"
 
-#include <cmath>
 
 namespace movie_gallery_generated {
 struct no_register {
@@ -20,10 +18,9 @@ struct no_register {
 
 namespace {
 constexpr int kTiles = 12;
-constexpr float kFadeStep = 0.04f;  // per cursor update (two per frame): about 0.2 s from half to full
 
 unsigned char *g_movie = nullptr;  // the live CMenuLibMovie, or null
-float g_fade[kTiles];              // opacity of each tile
+bool g_default_pending = false;    // the first tile waits to be focused (and so selected) by default
 
 unsigned char *tile(int i) {
     unsigned char *p;
@@ -36,7 +33,7 @@ lift_x01 movie_gallery_ctor(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, 
                             double d7) {
     const lift_x01 r = asm_32fd40(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);
     g_movie = reinterpret_cast<unsigned char *>(a0);
-    for (float &a : g_fade) a = 1;
+    g_default_pending = true;
     return r;
 }
 }  // namespace
@@ -46,22 +43,18 @@ void movie_gallery_nav_gone(const void *menu) {
     if (menu == g_movie) g_movie = nullptr;
 }
 
-// Every cursor update with the navigation's focus (null when the keyboard/controller is not in use).
-void movie_gallery_nav_focus(const void *focus) {
-    if (g_movie == nullptr) return;
-    if (focus == nullptr) {  // not navigating: left to the game once all are opaque again
-        bool faded = false;
-        for (float a : g_fade) faded = faded || a < 1;
-        if (!faded) return;
-    }
+// The button navigation should focus by default when the gallery opens (its first tile), until taken; else null.
+const void *movie_gallery_nav_default() { return g_movie != nullptr && g_default_pending ? tile(0) : nullptr; }
+void movie_gallery_nav_default_taken() { g_default_pending = false; }
+
+// True when ssae is one of the movie tiles: focusing one taps it (selects it: play overlay and title), as a first tap
+// does; confirm taps it again, which plays it.
+bool movie_gallery_nav_is_tile(const void *ssae) {
+    if (g_movie == nullptr || ssae == nullptr) return false;
     for (int i = 0; i < kTiles; ++i) {
-        unsigned char *t = tile(i);
-        if (t == nullptr) continue;
-        const float target = focus == nullptr || t == focus ? 1.0f : 0.5f;
-        float &a = g_fade[i];
-        a = a < target ? std::fmin(a + kFadeStep, target) : std::fmax(a - kFadeStep, target);
-        t[0x6f] = static_cast<unsigned char>(255.0f * a + 0.5f);  // StInfoSSAE alpha, as SetAlpha stores it
+        if (tile(i) == ssae) return true;
     }
+    return false;
 }
 
 static lift_fn_register lift_reg_movie_gallery_ctor(0x32fd40UL, reinterpret_cast<void *>(&movie_gallery_ctor));

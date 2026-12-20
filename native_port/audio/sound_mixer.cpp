@@ -1,4 +1,5 @@
 #include "native_port/audio/sound_mixer.h"
+#include "native_port/movie/movie_audio.h"
 
 #include <SDL.h>
 
@@ -144,7 +145,39 @@ struct Mixer {
     SDL_AudioDeviceID device = 0;
     std::FILE *dump = nullptr;
     std::uint32_t dump_bytes = 0;
+    // Movie soundtrack (movie/movie_audio.h), resampled linearly to kOutputRate.
+    double movie_frac = 1.0;
+    float movie_f0[2] = {0, 0}, movie_f1[2] = {0, 0};
 };
+
+// Adds the playing movie's soundtrack (if any) to out. Caller holds the mutex.
+void mix_movie_locked(Mixer &m, float *out, int frames) {
+    int rate = 0, channels = 0;
+    if (!valkyrie::movie::movie_audio_format(&rate, &channels) || rate <= 0 || channels <= 0) {
+        m.movie_frac = 1.0;
+        m.movie_f0[0] = m.movie_f0[1] = m.movie_f1[0] = m.movie_f1[1] = 0;
+        return;
+    }
+    const double step = static_cast<double>(rate) / kOutputRate;
+    std::int16_t frame[8] = {};
+    for (int i = 0; i < frames; ++i) {
+        while (m.movie_frac >= 1.0) {
+            m.movie_frac -= 1.0;
+            m.movie_f0[0] = m.movie_f1[0];
+            m.movie_f0[1] = m.movie_f1[1];
+            if (valkyrie::movie::movie_audio_read(frame, 1) == 1) {
+                m.movie_f1[0] = frame[0] / 32768.0f;
+                m.movie_f1[1] = (channels > 1 ? frame[1] : frame[0]) / 32768.0f;
+            } else {
+                m.movie_f1[0] = m.movie_f1[1] = 0;
+            }
+        }
+        const float t = static_cast<float>(m.movie_frac);
+        out[2 * i] += m.movie_f0[0] + (m.movie_f1[0] - m.movie_f0[0]) * t;
+        out[2 * i + 1] += m.movie_f0[1] + (m.movie_f1[1] - m.movie_f0[1]) * t;
+        m.movie_frac += step;
+    }
+}
 
 Mixer &mixer() {
     static Mixer m;
@@ -229,6 +262,7 @@ void render_locked(Mixer &m, float *out, int frames) {
             if (v.status == kPlaying) v.status = kPlayEnd;
         }
     }
+    mix_movie_locked(m, out, frames);
     for (int i = 0; i < frames * 2; ++i) out[i] = std::clamp(out[i], -1.0f, 1.0f);
     if (m.dump) {
         std::vector<std::int16_t> pcm(static_cast<std::size_t>(frames) * 2);

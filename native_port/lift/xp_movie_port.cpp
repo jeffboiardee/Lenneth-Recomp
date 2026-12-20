@@ -111,7 +111,8 @@ bool trace() {
     return on;
 }
 
-long g_tick = 0;  // XpMovie::update calls (= game frames)
+long g_tick = 0;  // XpMovie::update calls (two per frame here: Lib_SceneManager::update runs twice per frame)
+long g_frames = 0;  // frames presented (60 per second): the movie clock, from valkyrie_movie_frame()
 void *g_updater = nullptr;  // the XpMovieUpdater node driven once per frame by xp_movie_update
 
 // ---- Lib_CRIMovieManager host backend --------------------------------------------------------------------
@@ -184,7 +185,7 @@ void backend_pump() {
     if (!b.decoder || b.status != kPlaying) {
         return;
     }
-    const long target = static_cast<long>(double(g_tick - b.start_tick) * b.decoder->fps() / 60.0);
+    const long target = static_cast<long>(double(g_frames - b.start_tick) * b.decoder->fps() / 60.0);
     if (b.decoder->advance_to(target)) {
         upload(b);
         if (trace() && b.decoder->current_frame() % 30 == 0) {
@@ -275,7 +276,7 @@ void backend_play() {
     if (!b.decoder) {
         return;
     }
-    b.start_tick = g_tick;
+    b.start_tick = g_frames;
     set_status(b, kPlaying);
     if (b.has_audio) {
         valkyrie::movie::movie_audio_set_playing(true);
@@ -839,7 +840,15 @@ void run_movie_test() {
     }
 }
 
-// XpMovie::update: called once per frame by Lib_SceneManager::update. Also the movie clock tick.
+// Once per presented frame (src/game_main.cpp): the movie clock. XpMovie::update below runs twice per frame, so
+// counting its calls played movies at double speed.
+}  // namespace
+void valkyrie_movie_frame() { ++g_frames; }
+// True while a movie is playing (src/game_main.cpp turns Return / Start into a tap then, which skips it).
+bool valkyrie_movie_playing() { return backend().decoder != nullptr && backend().status == kPlaying; }
+namespace {
+
+// XpMovie::update: called by Lib_SceneManager::update (twice per frame here).
 int xp_movie_update() {
     ++g_tick;
     backend_pump();

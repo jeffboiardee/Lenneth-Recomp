@@ -311,6 +311,12 @@ set(LIFT_GAME_EXCLUDED
     0x43781c 0x437f54
     # CMenuLibSound ctor and D2: compiled inside lift/sound_mode_nav_port.cpp / sound_mode_nav_dtor_port.cpp.
     0x428d60 0x4296c4
+    # CMenuLibVoice ctor: compiled inside lift/voice_collection_port.cpp (card name alignment).
+    0x43bbd4 0x43c494
+    # ss::Player::setFrame: compiled inside lift/ss_player_set_frame_port.cpp (Voice card text nudge).
+    0x406a08
+    # CMenuLibSound::Action: compiled inside lift/sound_mode_action_port.cpp (track arrow pacing).
+    0x429848
     # CMenuLibMovie ctor and D2: compiled inside lift/movie_gallery_nav_port.cpp / movie_gallery_nav_dtor_port.cpp.
     0x42fd40 0x430190
     # ScrollModule::update and dtor: compiled inside lift/scroll_nav_port.cpp (focus reveal, mouse wheel).

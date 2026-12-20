@@ -11,6 +11,7 @@
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
+#include <CoreGraphics/CGGeometry.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #endif
@@ -196,6 +197,19 @@ void keep_layer_aspect(void *layer) {
     using SetGravity = void (*)(void *, SEL, CFStringRef);
     reinterpret_cast<SetGravity>(objc_msgSend)(layer, sel_registerName("setContentsGravity:"), CFSTR("resizeAspect"));
 }
+
+// SDL resizes the layer's drawable with the window; the game draws a fixed width x height picture, so the drawable
+// is put back to that size (the layer then scales it, keeping its aspect).
+void pin_drawable_size() {
+    if (g_metal_view == nullptr) return;
+    void *layer = SDL_Metal_GetLayer(g_metal_view);
+    if (layer == nullptr) return;
+    using SetSize = void (*)(void *, SEL, CGSize);
+    reinterpret_cast<SetSize>(objc_msgSend)(layer, sel_registerName("setDrawableSize:"),
+                                            CGSizeMake(g_surface_w, g_surface_h));
+}
+#else
+void pin_drawable_size() {}
 #endif
 
 }  // namespace
@@ -208,7 +222,8 @@ bool host_window_open(const char *title, int width, int height, void **native_wi
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return false;
     }
-    Uint32 flags = SDL_WINDOW_SHOWN;
+    // Resizable: the window can be resized and, on macOS, the green title-bar button makes it fullscreen.
+    Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
 #ifdef __APPLE__
     flags |= SDL_WINDOW_METAL;
 #endif
@@ -256,6 +271,19 @@ bool host_window_pump(const HostInputSink &sink) {
         switch (e.type) {
             case SDL_QUIT:
                 open = false;
+                break;
+            case SDL_WINDOWEVENT:
+                if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_RESIZED) {
+                    pin_drawable_size();
+                    // Fullscreen entered or left another way (the green button): remembered like F11.
+                    static bool saved = false, saved_state = false;
+                    const bool fs = host_window_is_fullscreen();
+                    if (!saved || fs != saved_state) {
+                        if (saved) save_fullscreen_pref(fs);
+                        saved = true;
+                        saved_state = fs;
+                    }
+                }
                 break;
             case SDL_KEYDOWN:
             case SDL_KEYUP: {

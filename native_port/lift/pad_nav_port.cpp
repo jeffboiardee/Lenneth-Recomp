@@ -37,7 +37,9 @@ bool settings_nav_reveal(const void *ssae, float cy, float h);
 bool scroll_nav_reveal(const void *ssae, float cy, float h);
 void settings_nav_tick(bool touch_free);
 void settings_nav_focus(const void *focus);
-void movie_gallery_nav_focus(const void *focus);
+bool movie_gallery_nav_is_tile(const void *ssae);
+const void *movie_gallery_nav_default();
+void movie_gallery_nav_default_taken();
 int settings_nav_switch(const void *ssae, int dir);
 bool sound_mode_nav_arrow(const void *ssae, int dir);
 
@@ -85,6 +87,7 @@ struct Nav {
     bool chime = false;  // play the select sound when the press starts (a focus move, not a re-press after confirm)
     bool parked = false;   // confirmed: focus kept for navigation, the button left unpressed (not highlighted)
     bool confirm_after_press = false;  // a confirm (or Left/Right acting as one) waiting for its press to start
+    int side_hold = 0;  // Left (3) / Right (4) held on a Sound Mode track arrow: the arrow stays touched until key up
     int pending = 0;  // queued action: 1 up, 2 down, 3 left, 4 right, 5 confirm, 6 next, 7 previous
 } g_nav;
 // When the game last asked IsTouch / IsRelease / IsTrigger about a button (cursor update count). Only the active
@@ -308,6 +311,22 @@ void continue_release_from_hold() {
 
 void move_focus(const Button *to, int dir = 0) {
     if (to == nullptr || to->ssae == g_nav.focus) return;
+    // Entering a row of choices from elsewhere (another row, or the first key press) lands on the row's current choice,
+    // so moving through the row does not change it; Left/Right within the row then select.
+    if (key_lock(static_cast<const unsigned char *>(to->ssae))) {
+        const Button *from = find(g_nav.focus);
+        const bool same_row = from != nullptr && key_lock(static_cast<const unsigned char *>(from->ssae)) &&
+                              std::fabs(from->cy - to->cy) < 10.0f;
+        if (!same_row) {
+            for (const Button &b : g_buttons) {
+                if (std::fabs(b.cy - to->cy) < 10.0f && locked_choice(static_cast<const unsigned char *>(b.ssae))) {
+                    to = &b;
+                    break;
+                }
+            }
+            if (to->ssae == g_nav.focus) return;
+        }
+    }
     auto *old = static_cast<unsigned char *>(const_cast<void *>(g_nav.focus));
     if (old != nullptr && key_lock(old) && (g_nav.phase == Phase::Hold || g_nav.phase == Phase::Press)) {
         // Let go without a release (which would lock it as the choice) and put back how it looked before.
@@ -335,6 +354,16 @@ void move_focus(const Button *to, int dir = 0) {
     g_nav.chime = true;
     g_nav.parked = false;
     g_nav.confirm_after_press = false;
+    g_nav.side_hold = 0;
+    // A choice in a row of options (text speed, Gamepad, difficulty: key-lock buttons) or a Movie Gallery tile is
+    // selected as soon as it is focused: tapped once, as a press and release, unless it already is the chosen one.
+    if (to != nullptr) {
+        const auto *t = static_cast<const unsigned char *>(to->ssae);
+        if ((key_lock(t) && !locked_choice(t)) || movie_gallery_nav_is_tile(to->ssae)) {
+            g_nav.confirm_after_press = true;
+            g_nav.chime = false;  // the game plays its own sound for the selection
+        }
+    }
     if (!settings_nav_reveal(to->ssae, to->cy, to->h)) scroll_nav_reveal(to->ssae, to->cy, to->h);
 }
 
@@ -387,7 +416,7 @@ void write_slot0(unsigned char *cursor, const Button &b, bool trig, bool push, b
             g_touch_ok = true;
             break;
         default:
-            if (release) g_touch_ok = true;
+            if (release || g_nav.side_hold != 0) g_touch_ok = true;  // released, or held on purpose (Left/Right)
             break;
     }
     const std::int32_t x = static_cast<std::int32_t>(std::lround(hold_x));
@@ -457,10 +486,10 @@ void confirm_focus() {
 }
 
 // Left (3) / Right (4) acting on the focused button instead of moving: 1 press it, 2 nothing to do (already off/on),
-// 0 move the focus as usual.
+// 3 hold it touched until the key is let go, 0 move the focus as usual.
 int nav_side_press(const void *ssae, int dir) {
     if (const int r = settings_nav_switch(ssae, dir)) return r;
-    return sound_mode_nav_arrow(ssae, dir) ? 1 : 0;
+    return sound_mode_nav_arrow(ssae, dir) ? 3 : 0;
 }
 }  // namespace
 
@@ -507,9 +536,18 @@ void pad_nav_apply_cursor() {
     g_trigger_ok = nullptr;
     g_touch_ok = false;
     settings_nav_tick(g_nav.active && (g_nav.phase == Phase::Gap || g_nav.phase == Phase::Idle));
+    // The Movie Gallery opens with its first tile focused (and so selected), whatever input is in use.
+    if (const void *d = movie_gallery_nav_default()) {
+        if (const Button *b = find(d)) {
+            movie_gallery_nav_default_taken();
+            g_nav = Nav{};
+            g_nav.active = true;
+            move_focus(b);
+            g_nav.chime = false;
+        }
+    }
     if (!g_nav.active) {
         settings_nav_focus(nullptr);
-        movie_gallery_nav_focus(nullptr);
         return;
     }
     auto *cursor = *reinterpret_cast<unsigned char **>(lift_load(&PTR_s_pInstance_00bc1f68, 0, 8));
@@ -546,6 +584,13 @@ void pad_nav_apply_cursor() {
     } else if ((action == 3 || action == 4) && (side_press = nav_side_press(focus->ssae, action)) != 0) {
         // Left/Right on a switch (off / on) or a Sound Mode track arrow (previous / next): pressed like a confirm.
         if (side_press == 1) confirm_focus();
+        if (side_press == 3) {  // a track arrow: touched for as long as the key is held (the game repeats)
+            g_nav.parked = false;
+            g_nav.chime = false;
+            g_nav.confirm_after_press = false;
+            g_nav.side_hold = action;
+            if (g_nav.phase != Phase::Hold) g_nav.phase = Phase::Press;
+        }
     } else if (action >= 1 && action <= 4) {
         move_focus(step_direction(*focus, action), action);
     } else if (action == 6 || action == 7) {
@@ -558,7 +603,6 @@ void pad_nav_apply_cursor() {
     focus = find(g_nav.focus);
     if (focus != nullptr) last_focus = *focus;
     settings_nav_focus(focus != nullptr ? focus->ssae : nullptr);
-    movie_gallery_nav_focus(focus != nullptr ? focus->ssae : nullptr);
     static const bool trace = std::getenv("VALKYRIE_NAV_TRACE") != nullptr;
     if (trace && action != 0) {
         std::fprintf(stderr, "nav: action %d, %zu buttons, focus %p\n", action, g_buttons.size(), g_nav.focus);
@@ -672,6 +716,11 @@ bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty(); }
 // A navigation key was let go (host input): stops its repeat.
 void valkyrie_pad_nav_key_up(int action) {
     if (action == g_held_action) g_held_action = 0;
+    if (g_nav.side_hold != 0 && action == g_nav.side_hold) {
+        g_nav.side_hold = 0;
+        if (g_nav.phase == Phase::Hold) g_nav.phase = Phase::Release;
+        else if (g_nav.phase == Phase::Press) g_nav.confirm_after_press = true;
+    }
 }
 
 // A real touch or mouse click: touch input takes over again.
