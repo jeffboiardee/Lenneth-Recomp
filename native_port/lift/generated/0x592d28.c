@@ -134,7 +134,7 @@ L_492e44:;
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[11] = (uint32_t)((uint32_t)x[8] & 0x1ffULL);
   x[12] = (uint32_t)(((fn != fv)) ? (uint64_t)((uint32_t)x[8] + 1) : (uint64_t)(uint32_t)x[8]);
-  x[11] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int64_t)(uint32_t)x[12] >> 1));
+  x[11] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int32_t)(uint32_t)x[12] >> 1));
   x[9] = (uint32_t)((uint32_t)x[9] - (uint32_t)x[11]);
   { uint32_t t = (uint32_t)((uint32_t)x[9]); memcpy((void *)(x[10]), &t, 4); }
 L_492ea0:;

@@ -428,7 +428,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                        'sxtb': '(uint64_t)(int64_t)(int8_t)%s', 'sxth': '(uint64_t)(int64_t)(int16_t)%s',
                        'sxtw': '(uint64_t)(int64_t)(int32_t)%s', 'uxtx': '%s', 'sxtx': '%s'}
                 if m.group(1) in ext: rhs = '(%s << %s)' % (ext[m.group(1)] % rhs, sh)
-                else: rhs = {'lsl': '(%s << %s)', 'lsr': '(%s >> %s)', 'asr': '(uint64_t)((int64_t)%s >> %s)'}[m.group(1)] % (rhs, sh)
+                else: rhs = {'lsl': '(%s << %s)', 'lsr': '(%s >> %s)', 'asr': '(uint64_t)((%s)%%s >> %%s)' % ('int32_t' if p[2].strip().startswith('w') else 'int64_t')}[m.group(1)] % (rhs, sh)  # a w operand shifts as 32-bit signed
             wr(p[0], '%s %s %s' % (rd(p[1]), '+' if op == 'add' else '-', rhs)); continue
         LW = {'b': 8, 'h': 16, 's': 32, 'd': 64}
         mlane_d = re.match(r'v(\d+)\.([bhd])\[(\d+)\]$', p[0].strip()) if p else None
@@ -581,7 +581,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                        'sxtb': '(uint64_t)(int64_t)(int8_t)%s', 'sxth': '(uint64_t)(int64_t)(int16_t)%s',
                        'sxtw': '(uint64_t)(int64_t)(int32_t)%s', 'uxtx': '%s', 'sxtx': '%s'}
                 if m.group(1) in ext: rhs = '(%s << %s)' % (ext[m.group(1)] % rhs, sh)
-                else: rhs = {'lsl': '(%s << %s)', 'lsr': '(%s >> %s)', 'asr': '(uint64_t)((int64_t)%s >> %s)'}[m.group(1)] % (rhs, sh)
+                else: rhs = {'lsl': '(%s << %s)', 'lsr': '(%s >> %s)', 'asr': '(uint64_t)((%s)%%s >> %%s)' % ('int32_t' if p[1].strip().startswith('w') else 'int64_t')}[m.group(1)] % (rhs, sh)  # a w operand shifts as 32-bit signed
             (set_sub_flags if op == 'cmp' else set_add_flags)(rd(p[0]), rhs, reg(p[0])[2]); continue
         if op == 'bics' and len(p) == 3 and not p[2].startswith('#'):  # flags from a & ~b; zr destination discards
             bits = reg(p[1])[2]; t, st = ('uint64_t', 'int64_t') if bits == 64 else ('uint32_t', 'int32_t')
@@ -914,6 +914,13 @@ def translate(vaddr, size, lines, byname, callees=None):
             elif name in ('_ZNKSt6__ndk120__vector_base_commonILb1EE20__throw_out_of_rangeEv', '_ZNKSt6__ndk121__basic_string_commonILb1EE20__throw_out_of_rangeEv'):
                 out.append('  abort();  // %s' % name)
             elif name == '__cxa_atexit': out.append('  x[0] = 0;  // __cxa_atexit: static destructors are not run at exit')
+            elif name in ('__vsprintf_chk', '__vsnprintf_chk', 'vsprintf', 'vsnprintf'):
+                # the caller built an AArch64 va_list in its emulated stack: format from it on the host
+                buf, cap, fmt, ap = {'__vsprintf_chk': ('x[0]', '0', 'x[3]', 'x[4]'), '__vsnprintf_chk': ('x[0]', 'x[1]', 'x[4]', 'x[5]'),
+                                     'vsprintf': ('x[0]', '0', 'x[1]', 'x[2]'), 'vsnprintf': ('x[0]', 'x[1]', 'x[2]', 'x[3]')}[name]
+                out.append('  x[0] = lift_vsnprintf_va((char *)%s, %s, (const char *)%s, (const void *)%s);  // %s' % (buf, cap, fmt, ap, name))
+                if tail: out.append('  return RET;')
+                continue
             elif re.match(r'_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEC[12]IDnEEPKc$', name):
                 out.append('  lift_string_lift_string((void *)x[0], (const char *)x[1]);')
             else:
@@ -1158,8 +1165,9 @@ def main_fn(vaddrs):
         import os  # noqa
         if os.path.exists(R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)) and '--force' not in sys.argv:
             print('0x%x: generated file exists, not overwriting' % va); continue
+        vsp = ['extern "C" uint64_t lift_vsnprintf_va(char *, uint64_t, const char *, const void *);'] if any('lift_vsnprintf_va' in l for l in body) else []
         c = ['#include "native_port/lift/ghidra_shim.h"', '#include "native_port/lift/engine_stubs.h"',
-             '#include <cstdlib>', '#include <cstring>', '#include <ctime>', '#include <cmath>', 'extern "C" void lift_delete(void *);', 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
+             '#include <cstdlib>', '#include <cstring>', '#include <ctime>', '#include <cmath>', 'extern "C" void lift_delete(void *);'] + vsp + [ 'void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);',
              '// %s @ 0x%x' % (rev.get(va, '?'), va),
              '// Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.',
              'typedef unsigned __int128 u128;', 'struct lift_x01 { uint64_t a, b; };  // x0:x1 (16-byte aggregates come back in both)', 'extern "C" uint64_t lift_x8_pass;  // x8 (indirect result pointer) from an asm2c caller', 'extern "C" uint64_t lift_sp_pass;  // the caller\'s emulated sp: its outgoing stack arguments', 'static uint64_t lift_tls[8];',

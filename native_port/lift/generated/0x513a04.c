@@ -43,7 +43,7 @@ static lift_x01 asm_413a04(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[9] = (uint32_t)((uint32_t)x[9] + (uint32_t)x[10]);
   x[9] = (uint32_t)((uint64_t)(int64_t)(int16_t)(uint32_t)x[9]);
   x[8] = (uint32_t)((uint32_t)x[8] >> 1);
-  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int64_t)(uint32_t)x[9] >> 2));
+  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int32_t)(uint32_t)x[9] >> 2));
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x1ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[0] = (uint32_t)(((!fz && fn == fv)) ? (uint64_t)(uint32_t)x[8] : (uint64_t)(0ULL + 1));
   return lift_x01{x[0], x[1]};

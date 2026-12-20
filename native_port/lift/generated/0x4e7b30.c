@@ -60,7 +60,7 @@ static lift_x01 asm_3e7b30(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[24] = (uint32_t)((uint64_t)(int64_t)(int16_t)(uint32_t)x[8]);
   x[8] = (uint32_t)((uint32_t)x[9] << 16);
   x[27] = (uint32_t)(0xa810ULL);
-  x[26] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int64_t)(uint32_t)x[8] >> 16));
+  x[26] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int32_t)(uint32_t)x[8] >> 16));
   x[27] = (uint32_t)(((uint32_t)x[27] & ~0xffff0000ULL) | 0xc0000ULL);
   { uint64_t t = (uint64_t)(x[1]); memcpy((void *)((sp + (8))), &t, 8); }
   goto L_3e7b98;

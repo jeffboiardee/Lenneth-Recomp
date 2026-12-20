@@ -334,7 +334,7 @@ L_464ac8:;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3f9718UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _Z5rrsini
   x[8] = (uint32_t)((uint32_t)x[0] + ((uint32_t)x[0] << 1));
   { uint32_t t = 0; memcpy(&t, (const void *)(x[24]), 4); v[0] = (u128)t; }
-  x[8] = (uint32_t)((uint32_t)x[23] + (uint64_t)((int64_t)(uint32_t)x[8] >> 4));
+  x[8] = (uint32_t)((uint32_t)x[23] + (uint64_t)((int32_t)(uint32_t)x[8] >> 4));
   x[8] = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[8] >> 8));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
   v[0] = lift_fbits((lift_f32(v[1]) - lift_f32(v[0])));

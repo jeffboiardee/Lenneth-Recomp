@@ -95,11 +95,11 @@ static lift_x01 asm_34ac94(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   { uint64_t t = 0; memcpy(&t, (const void *)(x[8]), 8); x[1] = (uint64_t)t; }
   x[8] = (uint32_t)(((fn != fv)) ? (uint64_t)((uint32_t)x[24] + 1) : (uint64_t)(uint32_t)x[24]);
   { uint32_t a = (uint32_t)((uint32_t)x[22]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
-  x[8] = (uint32_t)((uint32_t)x[26] - (uint64_t)((int64_t)(uint32_t)x[8] >> 1));
+  x[8] = (uint32_t)((uint32_t)x[26] - (uint64_t)((int32_t)(uint32_t)x[8] >> 1));
   x[10] = (uint32_t)(((fn != fv)) ? (uint64_t)((uint32_t)x[22] + 1) : (uint64_t)(uint32_t)x[22]);
   x[23] = x[0];
   x[9] = (uint32_t)((uint32_t)x[9] + (16));
-  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int64_t)(uint32_t)x[10] >> 1));
+  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int32_t)(uint32_t)x[10] >> 1));
   v[0] = lift_fbits((float)((int32_t)(uint32_t)x[25]));
   v[2] = lift_fbits((float)((int32_t)(uint32_t)x[27]));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));

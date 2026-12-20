@@ -228,7 +228,7 @@ L_4693b4:;
   x[8] = (uint32_t)(((fn != fv)) ? (uint64_t)((uint32_t)x[8] + 1) : (uint64_t)(uint32_t)x[8]);
   x[8] = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[8] >> 1));
   x[8] = (uint32_t)((uint32_t)x[8] * (uint32_t)x[0]);
-  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int64_t)(uint32_t)x[8] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int32_t)(uint32_t)x[8] >> 12));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
   v[0] = lift_fbits((lift_f32(v[1]) - lift_f32(v[0])));
   x[8] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
@@ -245,9 +245,9 @@ L_4693b4:;
   x[8] = x[8] * x[9];
   x[9] = x[8] >> 32;
   x[8] = x[8] >> 63;
-  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int64_t)(uint32_t)x[9] >> 1));
+  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int32_t)(uint32_t)x[9] >> 1));
   x[8] = (uint32_t)((uint32_t)x[8] * (uint32_t)x[0]);
-  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int64_t)(uint32_t)x[8] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int32_t)(uint32_t)x[8] >> 12));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
   v[0] = lift_fbits((lift_f32(v[1]) - lift_f32(v[0])));
   x[8] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
@@ -283,7 +283,7 @@ L_4694d4:;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3f9794UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _Z5rrcosi
   { uint32_t t = 0; memcpy(&t, (const void *)((x[20] + (24))), 4); v[0] = (u128)t; }
   x[8] = (uint32_t)((uint32_t)x[0] * (uint32_t)x[27]);
-  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int64_t)(uint32_t)x[8] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int32_t)(uint32_t)x[8] >> 12));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
   v[0] = lift_fbits((lift_f32(v[1]) - lift_f32(v[0])));
   x[8] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
@@ -301,7 +301,7 @@ L_4694d4:;
   { uint32_t t = 0; memcpy(&t, (const void *)((x[20] + (28))), 4); v[0] = (u128)t; }
   x[8] = (uint32_t)((uint32_t)x[8] + (uint32_t)x[9]);
   x[8] = (uint32_t)((uint32_t)x[0] * (uint32_t)x[8]);
-  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int64_t)(uint32_t)x[8] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[24] + (uint64_t)((int32_t)(uint32_t)x[8] >> 12));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
   v[0] = lift_fbits((lift_f32(v[1]) - lift_f32(v[0])));
   x[8] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));

@@ -162,7 +162,7 @@ static lift_x01 asm_47bf34(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[17] = (uint32_t)((uint32_t)x[1] + (3));
   { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[17] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[17] : (uint64_t)((uint32_t)x[1]));
-  x[17] = (uint32_t)((uint32_t)x[1] + (uint64_t)((int64_t)(uint32_t)x[17] >> 2));
+  x[17] = (uint32_t)((uint32_t)x[1] + (uint64_t)((int32_t)(uint32_t)x[17] >> 2));
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (26))), 2); x[1] = (uint64_t)t; }
   x[4] = (uint32_t)((uint32_t)x[17] * (uint32_t)x[23]);
   x[17] = (uint32_t)((uint32_t)x[17] * (uint32_t)x[24]);

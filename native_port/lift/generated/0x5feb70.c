@@ -132,7 +132,7 @@ L_4fec74:;
   { uint16_t t = 0; memcpy(&t, (const void *)((x[19] + (32))), 2); x[4] = (uint64_t)t; }
   x[11] = (uint32_t)((uint32_t)x[11] & 0xffffff00ULL);
   x[9] = (uint32_t)((uint32_t)x[9] << 8);
-  x[10] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int64_t)(uint32_t)x[10] >> 8));
+  x[10] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int32_t)(uint32_t)x[10] >> 8));
   x[9] = (uint32_t)((uint32_t)x[9] & 0xffff0000ULL);
   x[7] = (uint32_t)((uint32_t)x[10] + (uint32_t)x[9]);
   x[1] = (uint32_t)((uint32_t)x[8] + (uint32_t)x[13]);

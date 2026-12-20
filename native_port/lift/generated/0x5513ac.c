@@ -145,7 +145,7 @@ L_451464:;
   x[9] = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[9] >> 8));
   x[9] = (uint32_t)((uint32_t)x[0] * (uint32_t)x[9]);
   x[8] = (uint32_t)((uint32_t)x[23] - (uint32_t)x[8]);
-  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int64_t)(uint32_t)x[9] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int32_t)(uint32_t)x[9] >> 12));
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac06b8UL)), 8); x[10] = (uint64_t)t; }
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
   v[0] = lift_fbits((lift_f32(v[1]) - lift_f32(v[0])));

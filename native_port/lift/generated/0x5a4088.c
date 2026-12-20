@@ -1070,7 +1070,7 @@ L_4a4e58:;
   x[13] = (uint32_t)((uint32_t)x[12] + (3));
   { uint32_t a = (uint32_t)((uint32_t)x[12]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[12] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[13] : (uint64_t)((uint32_t)x[12]));
-  x[11] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int64_t)(uint32_t)x[12] >> 2));
+  x[11] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int32_t)(uint32_t)x[12] >> 2));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[11]));
   { uint64_t t = 0; memcpy(&t, (const void *)((sp + (8))), 8); x[11] = (uint64_t)t; }
   x[11] = x[11] + (-3);

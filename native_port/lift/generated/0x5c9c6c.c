@@ -45,7 +45,7 @@ static lift_x01 asm_4c9c6c(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[8] = (uint32_t)(0x30ULL);
   x[8] = (uint64_t)&LIFT_DATA_AT(0xc50b80UL) + (uint64_t)((uint64_t)(uint32_t)(uint32_t)x[19] * (uint64_t)(uint32_t)(uint32_t)x[8]);
   { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (40))), 4); x[8] = (uint64_t)t; }
-  { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)((uint64_t)((int64_t)(uint32_t)x[0] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[0] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[20] = (uint64_t)&LIFT_DATA_AT(0xc50b80UL);
   if (!fz) goto L_4c9cac;
   x[0] = (uint32_t)((uint32_t)x[19]);

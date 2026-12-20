@@ -178,7 +178,7 @@ L_486488:;
   { uint16_t t = (uint16_t)((uint32_t)x[5]); memcpy((void *)((x[3] + (46))), &t, 2); }
   if ((fn != fv)) goto L_4864dc;
   { int16_t t = 0; memcpy(&t, (const void *)((x[19] + (26))), 2); x[5] = (uint32_t)(int32_t)t; }
-  { uint32_t a = (uint32_t)((uint32_t)x[5]), b = (uint32_t)((uint64_t)((int64_t)(uint32_t)x[4] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[5]), b = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[4] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fn == fv)) goto L_4864dc;
   x[2] = (uint32_t)(0ULL);
   { uint32_t t = (uint32_t)((uint32_t)x[10]); memcpy((void *)((x[3] + (40))), &t, 4); }

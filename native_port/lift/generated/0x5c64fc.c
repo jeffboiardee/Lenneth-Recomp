@@ -106,7 +106,7 @@ static lift_x01 asm_4c64fc(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[10] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[0])));
   x[9] = (uint32_t)((uint32_t)x[9] << 2);
   x[10] = (uint32_t)((uint32_t)x[10] << 2);
-  x[13] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int64_t)(uint32_t)x[11] >> 12));
+  x[13] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int32_t)(uint32_t)x[11] >> 12));
   goto L_4c6640;
 L_4c661c:;
   { int16_t t = 0; memcpy(&t, (const void *)((x[8] + (404))), 2); x[10] = (uint32_t)(int32_t)t; }
@@ -139,11 +139,11 @@ L_4c6640:;
   x[0] = x[16] >> 32;
   x[16] = x[16] >> 63;
   x[2] = (uint32_t)(((uint32_t)x[2] & ~0xffff0000ULL) | 0x91a20000ULL);
-  x[16] = (uint32_t)((uint32_t)x[16] + (uint64_t)((int64_t)(uint32_t)x[0] >> 3));
+  x[16] = (uint32_t)((uint32_t)x[16] + (uint64_t)((int32_t)(uint32_t)x[0] >> 3));
   x[0] = x[17] >> 32;
   x[17] = x[17] >> 63;
   { int16_t t = 0; memcpy(&t, (const void *)(x[20]), 2); x[12] = (uint32_t)(int32_t)t; }
-  x[17] = (uint32_t)((uint32_t)x[17] + (uint64_t)((int64_t)(uint32_t)x[0] >> 3));
+  x[17] = (uint32_t)((uint32_t)x[17] + (uint64_t)((int32_t)(uint32_t)x[0] >> 3));
   x[0] = (uint64_t)((int64_t)(int32_t)(uint32_t)x[15] * (int64_t)(int32_t)(uint32_t)x[2]);
   x[0] = x[0] >> 32;
   x[15] = (uint32_t)((uint32_t)x[0] + (uint32_t)x[15]);
@@ -173,10 +173,10 @@ L_4c6640:;
   x[12] = (uint32_t)((uint32_t)x[12] + ((uint32_t)x[13] >> 31));
   x[13] = x[15] >> 32;
   x[15] = x[15] >> 63;
-  x[13] = (uint32_t)((uint32_t)x[15] + (uint64_t)((int64_t)(uint32_t)x[13] >> 3));
+  x[13] = (uint32_t)((uint32_t)x[15] + (uint64_t)((int32_t)(uint32_t)x[13] >> 3));
   x[15] = x[14] >> 32;
   x[14] = x[14] >> 63;
-  x[14] = (uint32_t)((uint32_t)x[14] + (uint64_t)((int64_t)(uint32_t)x[15] >> 3));
+  x[14] = (uint32_t)((uint32_t)x[14] + (uint64_t)((int32_t)(uint32_t)x[15] >> 3));
   x[15] = (uint64_t)((int64_t)(int32_t)(uint32_t)x[8] * (int64_t)(int32_t)(uint32_t)x[2]);
   x[0] = (uint64_t)((int64_t)(int32_t)(uint32_t)x[9] * (int64_t)(int32_t)(uint32_t)x[2]);
   x[15] = x[15] >> 32;

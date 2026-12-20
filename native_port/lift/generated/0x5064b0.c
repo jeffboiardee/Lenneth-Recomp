@@ -135,7 +135,7 @@ L_4065a0:;
   x[1] = (uint32_t)((uint32_t)x[16] + (15));
   { uint32_t a = (uint32_t)((uint32_t)x[16]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[16] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[1] : (uint64_t)((uint32_t)x[16]));
-  x[16] = (uint32_t)((uint32_t)x[17] + (uint64_t)((int64_t)(uint32_t)x[16] >> 4));
+  x[16] = (uint32_t)((uint32_t)x[17] + (uint64_t)((int32_t)(uint32_t)x[16] >> 4));
   { uint16_t t = (uint16_t)((uint32_t)x[16]); memcpy((void *)((x[0] + (16))), &t, 2); }
   { uint16_t t = (uint16_t)((uint32_t)x[16]); memcpy((void *)((x[0] + (20))), &t, 2); }
   { int16_t t = 0; memcpy(&t, (const void *)((x[19] + (26))), 2); x[16] = (uint32_t)(int32_t)t; }

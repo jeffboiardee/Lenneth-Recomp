@@ -47,7 +47,7 @@ static lift_x01 asm_4b893c(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   { uint16_t t = 0; memcpy(&t, (const void *)((x[1] + (18))), 2); x[11] = (uint64_t)t; }
   x[10] = (uint32_t)((uint32_t)x[10] + ((uint32_t)x[10] >> 15));
   x[10] = (uint32_t)((uint64_t)(int64_t)(int16_t)(uint32_t)x[10]);
-  x[10] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int64_t)(uint32_t)x[10] >> 1));
+  x[10] = (uint32_t)((uint32_t)x[11] + (uint64_t)((int32_t)(uint32_t)x[10] >> 1));
   x[10] = (uint32_t)((uint32_t)x[10] + (-7));
   { uint16_t t = (uint16_t)((uint32_t)x[10]); memcpy((void *)((x[0] + (10))), &t, 2); }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[1] + (16))), 2); x[11] = (uint64_t)t; }

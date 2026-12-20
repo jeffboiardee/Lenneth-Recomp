@@ -104,7 +104,7 @@ L_4c9f00:;
   x[9] = x[26] + x[0] * x[25];
   { uint32_t t = 0; memcpy(&t, (const void *)((x[9] + (40))), 4); x[9] = (uint64_t)t; }
   x[8] = (uint32_t)((uint32_t)x[8] << 8);
-  { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)((uint64_t)((int64_t)(uint32_t)x[8] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[8] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (!fz) goto L_4c9f28;
   lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2f78dcUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // Lib_CRISoundManager_isPlaySEGame
@@ -148,7 +148,7 @@ L_4c9fa0:;
   x[9] = x[26] + x[0] * x[25];
   { uint32_t t = 0; memcpy(&t, (const void *)((x[9] + (40))), 4); x[9] = (uint64_t)t; }
   x[8] = (uint32_t)((uint32_t)x[8] << 8);
-  { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)((uint64_t)((int64_t)(uint32_t)x[8] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[8] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (!fz) goto L_4c9e78;
   lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2f78dcUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // Lib_CRISoundManager_isPlaySEGame

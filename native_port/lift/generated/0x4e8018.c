@@ -85,7 +85,7 @@ L_3e80a4:;
   { int16_t t = 0; memcpy(&t, (const void *)((x[25] + (22))), 2); x[12] = (uint32_t)(int32_t)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[25] + (24))), 2); x[30] = (uint64_t)t; }
   x[6] = (uint32_t)(0ULL);
-  x[7] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int64_t)(uint32_t)x[9] >> 2));
+  x[7] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int32_t)(uint32_t)x[9] >> 2));
   x[14] = (uint32_t)((uint32_t)x[11] + (uint32_t)x[10]);
   x[20] = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[12] >> 2));
   x[9] = (uint32_t)(0x300ULL);

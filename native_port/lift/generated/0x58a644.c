@@ -148,7 +148,7 @@ L_48a6f8:;
   x[9] = (uint32_t)((uint32_t)x[8] + (4095));
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[8] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[9] : (uint64_t)((uint32_t)x[8]));
-  x[8] = (uint32_t)((uint32_t)x[26] + (uint64_t)((int64_t)(uint32_t)x[8] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[26] + (uint64_t)((int32_t)(uint32_t)x[8] >> 12));
   x[8] = (uint32_t)((uint32_t)x[8] + (-6));
   x[0] = (uint32_t)((uint32_t)x[19]);
   { uint16_t t = (uint16_t)((uint32_t)x[8]); memcpy((void *)((x[21] + (44))), &t, 2); }
@@ -159,7 +159,7 @@ L_48a6f8:;
   { uint32_t a = (uint32_t)((uint32_t)x[0]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac00f0UL)), 8); x[20] = (uint64_t)t; }
   x[8] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[8] : (uint64_t)((uint32_t)x[0]));
-  x[8] = (uint32_t)((uint32_t)x[23] + (uint64_t)((int64_t)(uint32_t)x[8] >> 9));
+  x[8] = (uint32_t)((uint32_t)x[23] + (uint64_t)((int32_t)(uint32_t)x[8] >> 9));
   x[8] = (uint32_t)((uint32_t)x[8] + (-4));
   { uint16_t t = (uint16_t)((uint32_t)x[8]); memcpy((void *)((x[21] + (46))), &t, 2); }
   { uint16_t t = (uint16_t)((uint32_t)x[8]); memcpy((void *)((x[24] + (14))), &t, 2); }
@@ -196,7 +196,7 @@ L_48a6f8:;
   x[9] = (uint32_t)((uint32_t)x[8] + (4095));
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[8] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[9] : (uint64_t)((uint32_t)x[8]));
-  x[8] = (uint32_t)((uint32_t)x[26] + (uint64_t)((int64_t)(uint32_t)x[8] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[26] + (uint64_t)((int32_t)(uint32_t)x[8] >> 12));
   x[8] = (uint32_t)((uint32_t)x[8] + (-6));
   x[0] = (uint32_t)((uint32_t)x[23]);
   { uint32_t t = (uint32_t)((uint32_t)x[26]); memcpy((void *)((sp + (64))), &t, 4); }
@@ -208,7 +208,7 @@ L_48a6f8:;
   x[8] = (uint32_t)((uint32_t)x[0] + (511));
   { uint32_t a = (uint32_t)((uint32_t)x[0]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[8] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[8] : (uint64_t)((uint32_t)x[0]));
-  x[8] = (uint32_t)((uint32_t)x[9] + (uint64_t)((int64_t)(uint32_t)x[8] >> 9));
+  x[8] = (uint32_t)((uint32_t)x[9] + (uint64_t)((int32_t)(uint32_t)x[8] >> 9));
   x[8] = (uint32_t)((uint32_t)x[8] + (-4));
   { uint16_t t = (uint16_t)((uint32_t)x[8]); memcpy((void *)((x[22] + (70))), &t, 2); }
   { uint16_t t = (uint16_t)((uint32_t)x[8]); memcpy((void *)((x[24] + (14))), &t, 2); }

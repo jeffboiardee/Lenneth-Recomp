@@ -93,7 +93,7 @@ L_460b90:;
   { uint32_t t = 0; memcpy(&t, (const void *)((x[28] + (32))), 4); x[9] = (uint64_t)t; }
   { int16_t t = 0; memcpy(&t, (const void *)((x[28] + (40))), 2); x[10] = (uint32_t)(int32_t)t; }
   x[8] = (uint32_t)((uint32_t)x[9] + (uint32_t)x[8]);
-  { uint32_t a = (uint32_t)((uint32_t)x[10]), b = (uint32_t)((uint64_t)((int64_t)(uint32_t)x[8] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[10]), b = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[8] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)((x[28] + (32))), &t, 4); }
   if ((!fz && fn == fv)) goto L_460b80;
   x[26] = x[19] + x[22];

@@ -440,7 +440,7 @@ L_4137d0:;
   x[11] = (uint32_t)((uint32_t)x[11] + (uint32_t)x[12]);
   x[10] = (uint32_t)((uint32_t)x[10] >> 1);
   x[11] = (uint32_t)((uint64_t)(int64_t)(int16_t)(uint32_t)x[11]);
-  x[10] = (uint32_t)((uint32_t)x[10] + (uint64_t)((int64_t)(uint32_t)x[11] >> 2));
+  x[10] = (uint32_t)((uint32_t)x[10] + (uint64_t)((int32_t)(uint32_t)x[11] >> 2));
   { uint32_t a = (uint32_t)((uint32_t)x[10]), b = (uint32_t)(0x1ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[10] = (uint32_t)(((!fz && fn == fv)) ? (uint64_t)(uint32_t)x[10] : (uint64_t)(0ULL + 1));
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(((uint64_t)(int64_t)(int16_t)(uint32_t)x[25] << 0)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }

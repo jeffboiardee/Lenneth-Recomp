@@ -77,7 +77,7 @@ static lift_x01 asm_4d2c4c(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   { int16_t t = 0; memcpy(&t, (const void *)((x[8] + (4))), 2); x[8] = (uint32_t)(int32_t)t; }
   { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[9] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[10] : (uint64_t)((uint32_t)x[9]));
-  x[8] = (uint32_t)((uint32_t)x[8] - (uint64_t)((int64_t)(uint32_t)x[9] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[8] - (uint64_t)((int32_t)(uint32_t)x[9] >> 12));
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)((0x4ULL << 12)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fz || fn != fv)) goto L_4d2cfc;
   x[1] = (uint32_t)((uint32_t)x[8] + (-32768));
@@ -97,7 +97,7 @@ L_4d2d08:;
   x[10] = (uint32_t)((uint32_t)x[8] + (4095));
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[8] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[10] : (uint64_t)((uint32_t)x[8]));
-  x[8] = (uint32_t)((uint32_t)x[9] - (uint64_t)((int64_t)(uint32_t)x[8] >> 12));
+  x[8] = (uint32_t)((uint32_t)x[9] - (uint64_t)((int32_t)(uint32_t)x[8] >> 12));
   { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)((0x4ULL << 12)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fz || fn != fv)) goto L_4d2d38;
   x[8] = (uint32_t)((uint32_t)x[8] + (-32768));

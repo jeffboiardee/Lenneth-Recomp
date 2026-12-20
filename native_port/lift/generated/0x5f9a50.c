@@ -334,7 +334,7 @@ L_4f9e30:;
   x[9] = x[8] >> 32;
   x[8] = x[8] >> 63;
   x[10] = (uint32_t)(((uint32_t)x[10] & ~0xffff0000ULL) | 0x10000ULL);
-  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int64_t)(uint32_t)x[9] >> 5));
+  x[8] = (uint32_t)((uint32_t)x[8] + (uint64_t)((int32_t)(uint32_t)x[9] >> 5));
   x[9] = x[12] + (32);
   x[8] = (uint32_t)((uint32_t)x[8] * (uint32_t)x[10]);
   { uint64_t t = (uint64_t)(x[9]); memcpy((void *)((x[11] + (1384))), &t, 8); }

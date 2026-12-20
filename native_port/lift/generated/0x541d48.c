@@ -147,7 +147,7 @@ L_441e58:;
 L_441ed0:;
   { uint32_t t = 0; memcpy(&t, (const void *)((x[9] + (28))), 4); x[12] = (uint64_t)t; }
   x[14] = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[11] >> 8));
-  { uint32_t a = (uint32_t)((uint32_t)x[14]), b = (uint32_t)((uint64_t)((int64_t)(uint32_t)x[12] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[14]), b = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[12] >> 8)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fn != fv)) goto L_44229c;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac5eb0UL)), 8); x[12] = (uint64_t)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)(x[12]), 2); x[12] = (uint64_t)t; }

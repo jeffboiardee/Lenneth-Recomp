@@ -85,7 +85,7 @@ static lift_x01 asm_4258f0(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[10] = (uint64_t)((uint64_t)(uint32_t)(uint32_t)x[10] * (uint64_t)(uint32_t)(uint32_t)x[11]);
   x[10] = x[10] >> 39;
   x[9] = (uint32_t)((uint64_t)(int64_t)(int16_t)(uint32_t)x[9]);
-  x[9] = (uint32_t)((uint32_t)x[10] + (uint64_t)((int64_t)(uint32_t)x[9] >> 8));
+  x[9] = (uint32_t)((uint32_t)x[10] + (uint64_t)((int32_t)(uint32_t)x[9] >> 8));
   { uint16_t t = (uint16_t)((uint32_t)x[9]); memcpy((void *)(x[23] + (16)), &t, 2); }
   x[23] = x[23] + (16);
   { uint32_t t = (uint32_t)(0ULL); memcpy((void *)((x[23] + (2))), &t, 4); }

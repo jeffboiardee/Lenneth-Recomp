@@ -78,7 +78,7 @@ L_4a813c:;
   v[1] = (u128)(uint64_t)((uint32_t)x[10]);
   v[1] = lift_fbits((lift_f32(v[0]) * lift_f32(v[1])));
   x[10] = (uint32_t)((uint64_t)(int32_t)__builtin_trunc(lift_f32(v[1])));
-  { uint32_t a = (uint32_t)((uint32_t)x[10]), b = (uint32_t)((uint64_t)((int64_t)(uint32_t)x[9] >> 16)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[10]), b = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[9] >> 16)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (!fz) goto L_4a81e8;
   x[9] = (uint32_t)(0ULL);
   goto L_4a81f8;

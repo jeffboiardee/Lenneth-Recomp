@@ -118,7 +118,7 @@ L_4cde18:;
   x[11] = (uint32_t)((uint32_t)x[11] + (uint32_t)x[13]);
   x[11] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[11] << 48)) >> 55));
   x[12] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[14] : (uint64_t)((uint32_t)x[12]));
-  x[11] = (uint32_t)((uint32_t)x[11] - (uint64_t)((int64_t)(uint32_t)x[12] >> 19));
+  x[11] = (uint32_t)((uint32_t)x[11] - (uint64_t)((int32_t)(uint32_t)x[12] >> 19));
   { uint32_t a = (uint32_t)((uint32_t)x[11]), b = (uint32_t)(0x81ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fn != fv)) goto L_4cde58;
   x[11] = (uint32_t)((uint32_t)x[11] + (-256));
@@ -141,7 +141,7 @@ L_4cde64:;
   x[13] = (uint32_t)((uint32_t)x[13] + (uint32_t)x[15]);
   x[13] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[13] << 48)) >> 55));
   x[12] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[14] : (uint64_t)((uint32_t)x[12]));
-  x[12] = (uint32_t)((uint32_t)x[13] - (uint64_t)((int64_t)(uint32_t)x[12] >> 19));
+  x[12] = (uint32_t)((uint32_t)x[13] - (uint64_t)((int32_t)(uint32_t)x[12] >> 19));
   { uint32_t a = (uint32_t)((uint32_t)x[12]), b = (uint32_t)(0x81ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fn != fv)) goto L_4cdeac;
   x[12] = (uint32_t)((uint32_t)x[12] + (-256));
