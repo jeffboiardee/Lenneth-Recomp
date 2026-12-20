@@ -237,7 +237,31 @@ std::int64_t get_playing_bgm_time(void *self, int slot) {
 
 // ---- menu SE / voices -------------------------------------------------------------------------------------
 
+// A menu sound that should follow the BGM volume setting instead of SE (valkyrie_sound_next_follows_bgm): its size in
+// bytes, or 0. The original plays every reserved menu sound at the SE setting, the New Game jingle included.
+int g_follow_bgm_size = 0;
+
+// CVPDataBase (the singleton behind the pointer at 0xac0c98) +0x4: the BGM volume setting, 0..100; -1 if not created.
+int bgm_setting() {
+    std::uint64_t slot = 0;
+    std::memcpy(&slot, &LIFT_DATA_AT(0xac0c98UL), sizeof slot);
+    const auto *db = slot != 0 ? *reinterpret_cast<const unsigned char *const *>(slot) : nullptr;
+    if (db == nullptr) return -1;
+    std::int32_t bgm;
+    std::memcpy(&bgm, db + 0x4, sizeof bgm);
+    return bgm;
+}
+
 int play_se(void *self, void *data, int size, int param, float volume) {
+    if (g_follow_bgm_size != 0 && size == g_follow_bgm_size) {
+        g_follow_bgm_size = 0;
+        if (const int bgm = bgm_setting(); bgm >= 0) {
+            if (std::getenv("VALKYRIE_TRACE_AUDIO") != nullptr)
+                std::fprintf(stderr, "[audio] SE of %d bytes at the BGM setting %d (SE setting gave %.2f)\n", size, bgm,
+                             volume);
+            volume = static_cast<float>(bgm) / 100.0f;
+        }
+    }
     static const bool trace = std::getenv("VALKYRIE_AUDIO_TRACE") != nullptr;  // logs each menu SE
     if (trace) std::fprintf(stderr, "[audio] playSE %d bytes, param %d, volume %.0f\n", size, param, volume);
     int slot = -1;
@@ -604,3 +628,7 @@ REG(0x2f7a60, c_change_bgm_volume);
 #undef REG
 
 }  // namespace
+
+// The next menu SE of `size` bytes plays at the BGM volume setting (src: lift/cmenu_manager_port.cpp, the New Game
+// jingle, which players hear as music).
+void valkyrie_sound_next_follows_bgm(int size) { g_follow_bgm_size = size; }

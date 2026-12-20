@@ -4,6 +4,8 @@
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
 
+void valkyrie_sound_next_follows_bgm(int size);
+
 // Hand ports of CMenuManager::Update(int) (ELF 0x327354) and CMenuManager::Draw() (ELF 0x327798), from the
 // disassembly. They replace the TEMP no-op stubs that kept every menu (the title menu included) from advancing or
 // drawing. The generated Update body (generated/0x427354.c) does not compile and calls the first child's update
@@ -63,6 +65,8 @@ void cmenu_manager_update(unsigned char *self, int frames) {
         void *sound = reinterpret_cast<void *>(lift_fcall(kSoundGetInstance));
         lift_string file;
         lift_string_lift_string(&file, req.file);
+        // The New Game jingle (slot 4) is heard as music: played at the BGM volume setting, not SE.
+        if (req.slot == 4) valkyrie_sound_next_follows_bgm(req.length);
         lift_fcall(kSetReservationSoundData, sound, req.slot, &file, 0x7f40, req.length);
         if ((reinterpret_cast<unsigned char *>(&file)[0] & 1) != 0) {
             lift_delete(*reinterpret_cast<void **>(reinterpret_cast<unsigned char *>(&file) + 0x10));
