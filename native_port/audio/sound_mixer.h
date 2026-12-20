@@ -30,7 +30,10 @@ enum Status : int { kStop = 0, kPrep = 1, kPlaying = 2, kPlayEnd = 3, kError = 4
 // (-90 = left, 0 = centre, +90 = right). Returns false (voice left stopped) if the data is not decodable HCA.
 // music_track: the Sound Mode track (1-based) this HCA is, or 0; a player-supplied file for that track
 // (audio/custom_ost.h) then plays instead, from its start, looping the whole file.
-bool play(int voice, const void *data, std::size_t size, float volume, float pan_deg, int music_track = 0);
+// sfx_id: the soundData.cpk ID this HCA is, or 0; a custom sound effect file for it (audio/custom_sfx.h) then plays
+// instead, once (it takes priority over an imported PS1 sound and over the HCA).
+bool play(int voice, const void *data, std::size_t size, float volume, float pan_deg, int music_track = 0,
+          int sfx_id = 0);
 // Stops the voice (fading out over the fade-out time if a fader is attached). Its status becomes kStop.
 void stop(int voice);
 int status(int voice);

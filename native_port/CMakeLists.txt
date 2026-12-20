@@ -420,7 +420,7 @@ endif()
 # clHCA (third_party/clhca, ISC licence, from vgmstream) and SDL2 audio output. No CRI code is used.
 add_library(valkyrie_clhca STATIC third_party/clhca/clhca.c)
 target_link_libraries(valkyrie_game PRIVATE valkyrie_clhca)
-target_sources(valkyrie_game PRIVATE audio/sound_mixer.cpp audio/custom_ost.cpp)
+target_sources(valkyrie_game PRIVATE audio/sound_mixer.cpp audio/custom_ost.cpp audio/custom_sfx.cpp)
 # Custom soundtrack files (audio/custom_ost.cpp): FFmpeg's libavformat / libswresample decode mp3, wav, flac, ogg.
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(VALKYRIE_FFMPEG_AUDIO IMPORTED_TARGET libavformat libavcodec libavutil libswresample)

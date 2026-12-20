@@ -3,9 +3,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <unordered_map>
+#include <vector>
 
 #include "native_port/audio/custom_ost.h"
+#include "native_port/audio/custom_sfx.h"
 #include "native_port/audio/sound_mixer.h"
+#include "native_port/lift/cpk_archive.h"
 #include "native_port/lift/data_image.h"
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
@@ -165,6 +170,50 @@ void release(void *self) {
     }
 }
 
+// ---- custom sound effects ---------------------------------------------------------------------------------
+
+void *cpk_manager();
+
+std::uint64_t fnv1a(const unsigned char *p, std::size_t n) {
+    std::uint64_t h = 1469598103934665603ull;
+    for (std::size_t i = 0; i < n; ++i) {
+        h ^= p[i];
+        h *= 1099511628211ull;
+    }
+    return h ^ n;
+}
+
+// The soundData.cpk ID of a sound the game hands over, by its bytes, for a custom sound effect file
+// (audio/custom_sfx.h); 0 if it is not one of the covered IDs. The game's menu sounds also come from loose asset files
+// (winData/SE001_hca.hca ...), which are byte-identical to their soundData.cpk copies, so content is the key.
+// Covered: the system sound effects, IDs 172-378 (CCD::seNoToSoundCpkIdx = SE + 172).
+int custom_sfx_id_of(const void *data, int size) {
+    // Nothing to look up unless the folder has a file for one of the covered IDs (checked once).
+    static const bool any = [] {
+        for (int id = 172; id <= 378; ++id)
+            if (!valkyrie::audio::custom_sfx_file(id).empty()) return true;
+        return false;
+    }();
+    if (!any || data == nullptr || size <= 0) return 0;
+    static std::mutex mu;
+    static std::unordered_map<std::uint64_t, int> by_hash;
+    static bool built = false;
+    std::lock_guard<std::mutex> lock(mu);
+    if (!built) {
+        auto *archive = *reinterpret_cast<valkyrie::cpk::Archive **>(cpk_manager());  // slot 0: soundData.cpk
+        if (archive == nullptr) return 0;  // not bound yet: try again on the next sound
+        for (std::uint32_t id = 172; id <= 378; ++id) {
+            if (const valkyrie::cpk::Entry *e = archive->find_by_id(id)) {
+                const std::vector<unsigned char> bytes = archive->read(*e);
+                if (!bytes.empty()) by_hash.emplace(fnv1a(bytes.data(), bytes.size()), static_cast<int>(id));
+            }
+        }
+        built = true;
+    }
+    const auto it = by_hash.find(fnv1a(static_cast<const unsigned char *>(data), static_cast<std::size_t>(size)));
+    return it != by_hash.end() ? it->second : 0;
+}
+
 // ---- BGM --------------------------------------------------------------------------------------------------
 
 int play_bgm(void *self, int slot, void *data, int size, int pan, float volume) {
@@ -286,7 +335,8 @@ int play_se(void *self, void *data, int size, int param, float volume) {
     const int s = static_cast<int>(std::lround(std::sin(angle) * 4096.0)) * level / 4096;
     const int c = static_cast<int>(std::lround(std::cos(angle) * 4096.0)) * level / 4096;
     const float vol = clamp01(static_cast<float>(c + s) * 0x1p-13f * 2.0f * volume);
-    valkyrie::audio::play(voice_of(self, 0x20 + slot * 8), data, static_cast<std::size_t>(size), vol, pan_angle(param));
+    valkyrie::audio::play(voice_of(self, 0x20 + slot * 8), data, static_cast<std::size_t>(size), vol, pan_angle(param), 0,
+                          custom_sfx_id_of(data, size));
     return slot;
 }
 
@@ -310,7 +360,8 @@ int play_se_game(void *self, void *data, int size, int /*unused*/, int slot, flo
         check_voice_col(-1, -1, voice_id);
     }
     if (static_cast<unsigned>(slot) > 15) return slot;
-    valkyrie::audio::play(voice_of(self, 0xa0 + slot * 8), data, static_cast<std::size_t>(size), volume, 0.0f);
+    valkyrie::audio::play(voice_of(self, 0xa0 + slot * 8), data, static_cast<std::size_t>(size), volume, 0.0f, 0,
+                          custom_sfx_id_of(data, size));
     field<std::int32_t>(self, 0x120 + slot * 4) = slot;
     return slot;
 }

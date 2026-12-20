@@ -29,6 +29,7 @@ extern "C" {
 #endif
 
 namespace valkyrie::audio {
+std::string custom_audio_folder(const char *env, const char *name);
 namespace {
 
 constexpr int kRate = 48000;
@@ -66,20 +67,7 @@ std::string exe_dir() {
 }
 
 const std::string &ost_dir() {
-    static const std::string dir = [] {
-        if (const char *e = std::getenv("VALKYRIE_CUSTOM_OST"); e != nullptr && *e != '\0') {
-            return std::strcmp(e, "0") == 0 ? std::string() : std::string(e);
-        }
-        std::vector<std::string> candidates = {exe_dir() + "/custom-ost", exe_dir() + "/../Resources/custom-ost",
-                                               "custom-ost"};
-#if defined(VALKYRIE_ASSET_ROOT)
-        candidates.push_back(std::string(VALKYRIE_ASSET_ROOT) + "/../../custom-ost");
-#endif
-        for (const std::string &c : candidates) {
-            if (is_dir(c)) return c;
-        }
-        return std::string();
-    }();
+    static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_OST", "custom-ost");
     return dir;
 }
 
@@ -256,6 +244,34 @@ private:
 #endif
 
 }  // namespace
+
+std::string custom_audio_folder(const char *env, const char *name) {
+    if (const char *e = std::getenv(env); e != nullptr && *e != '\0') {
+        return std::strcmp(e, "0") == 0 ? std::string() : std::string(e);
+    }
+    const std::string n(name);
+    std::vector<std::string> candidates = {exe_dir() + "/" + n, exe_dir() + "/../Resources/" + n, n};
+#if defined(VALKYRIE_ASSET_ROOT)
+    candidates.push_back(std::string(VALKYRIE_ASSET_ROOT) + "/../../" + n);
+#endif
+    for (const std::string &c : candidates) {
+        if (is_dir(c)) return c;
+    }
+    return std::string();
+}
+
+bool custom_audio_is_file(const std::string &path) { return is_file(path); }
+
+std::shared_ptr<CustomPcm> custom_audio_decode(const std::string &path) {
+#if defined(VALKYRIE_HAVE_FFMPEG_AUDIO)
+    auto pcm = std::make_shared<FfmpegPcm>(path);
+    if (!pcm->open()) return nullptr;
+    return pcm;
+#else
+    (void)path;
+    return nullptr;
+#endif
+}
 
 int custom_ost_track_of_cpk_id(int cpk_id) {
     for (int i = 0; i < kTracks; ++i) {

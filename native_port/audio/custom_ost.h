@@ -36,4 +36,13 @@ std::string custom_ost_file(int track);
 // Starts decoding a file (or returns the one already decoded / decoding); null when it cannot be opened.
 std::shared_ptr<CustomPcm> custom_ost_open(const std::string &path);
 
+// Shared with custom_sfx.cpp:
+// the folder named by environment variable `env` ("0" = off), else the first `name` folder found next to the
+// executable, in the app bundle's Resources, in the working directory, or at the source tree's root; "" if none.
+std::string custom_audio_folder(const char *env, const char *name);
+// Starts decoding a file to 48 kHz stereo int16 on its own thread (no caching); null when it cannot be opened or the
+// build has no FFmpeg audio decoding.
+std::shared_ptr<CustomPcm> custom_audio_decode(const std::string &path);
+bool custom_audio_is_file(const std::string &path);
+
 }  // namespace valkyrie::audio

@@ -1,5 +1,6 @@
 #include "native_port/audio/sound_mixer.h"
 #include "native_port/audio/custom_ost.h"
+#include "native_port/audio/custom_sfx.h"
 #include "native_port/movie/movie_audio.h"
 #include "native_port/ps1/ps1_sounds.h"
 
@@ -57,10 +58,12 @@ public:
         return true;
     }
     bool replaced() const { return !pcm_.empty(); }
-    // A player-supplied track (custom_ost.h) plays instead of the HCA: 48 kHz stereo, looping the whole file.
-    void set_custom(std::shared_ptr<CustomPcm> custom) {
+    // A player-supplied file plays instead of the HCA: 48 kHz stereo. A soundtrack file (custom_ost.h) loops whole;
+    // a sound effect file (custom_sfx.h) plays once.
+    void set_custom(std::shared_ptr<CustomPcm> custom, bool loop = true) {
         custom_ = std::move(custom);
         custom_pos_ = 0;
+        custom_loop_ = loop;
     }
 
     int channels() const { return custom_ ? 2 : static_cast<int>(info_.channelCount); }
@@ -103,7 +106,7 @@ private:
                 l = r = 0.0f;
                 return !(finished && n == 0);
             }
-            if (loops_left_ == 0 || loops_left_ == -2) return false;
+            if (!custom_loop_ || loops_left_ == 0 || loops_left_ == -2) return false;
             if (loops_left_ > 0) --loops_left_;
             custom_pos_ = 0;
         }
@@ -163,6 +166,7 @@ private:
     std::vector<float> pcm_;  // an imported PS1 sound playing in place of the HCA, or empty
     std::shared_ptr<CustomPcm> custom_;  // a player-supplied track playing in place of the HCA, or null
     std::size_t custom_pos_ = 0;
+    bool custom_loop_ = true;
 };
 
 struct Voice {
@@ -375,6 +379,7 @@ void ensure_initialised(Mixer &m) {
     if (const int n = valkyrie::ps1::load_cache(valkyrie::ps1::default_cache_path()); n > 0) {
         std::fprintf(stderr, "[audio] %d PS1 sound effects imported from disc (VALKYRIE_PS1_SOUNDS=0 turns them off)\n", n);
     }
+    custom_sfx_preload();
     if (const char *path = std::getenv("VALKYRIE_AUDIO_DUMP")) {
         m.dump = std::fopen(path, "wb+");
         if (m.dump) write_wav_header(m.dump, 0);
@@ -418,7 +423,7 @@ Voice *voice_at(int id) {
 
 }  // namespace
 
-bool play(int id, const void *data, std::size_t size, float volume, float pan_deg, int music_track) {
+bool play(int id, const void *data, std::size_t size, float volume, float pan_deg, int music_track, int sfx_id) {
     Mixer &m = mixer();
     // Copy and parse outside the lock: the game may free its buffer as soon as this returns.
     auto stream = std::make_unique<HcaStream>();
@@ -431,6 +436,17 @@ bool play(int id, const void *data, std::size_t size, float volume, float pan_de
                 std::fprintf(stderr, "[audio] custom OST: track %d plays %s\n", music_track, path.c_str());
                 stream->set_custom(std::move(pcm));
             }
+        }
+    } else if (ok && sfx_id > 0) {
+        if (auto pcm = custom_sfx_open(sfx_id)) {
+            static std::mutex said_mu;
+            static bool said[4096];
+            std::lock_guard<std::mutex> said_lock(said_mu);
+            if (sfx_id < 4096 && !said[sfx_id]) {
+                said[sfx_id] = true;
+                std::fprintf(stderr, "[audio] custom SFX: soundData %d plays %s\n", sfx_id, custom_sfx_file(sfx_id).c_str());
+            }
+            stream->set_custom(std::move(pcm), false);
         }
     }
     std::lock_guard<std::mutex> lock(m.mu);

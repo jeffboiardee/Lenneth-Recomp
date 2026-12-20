@@ -46,6 +46,9 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 
 ## Change log
 
+- **2026-12-20 (custom sound effects):**
+  - `custom-sfx/se-<id>.wav` (or flac / ogg / mp3) plays instead of the game's sound effect with that soundData ID, ahead of an imported PS1 sound and the game's own; `custom-sfx/README.md`. Sounds are matched by content, so the menu sounds from loose asset files are covered too. Covered: the system sound effects (IDs 172-378).
+  - PS1 renders of 94 system sound effects, made by running the game's own sound driver on the disc data (`matching/ps1_disc/README.md`), fill the folder on this machine; they are not committed.
 - **2026-12-20 (more PS1 sounds, custom soundtrack):**
   - The PS1 import now also finds 329 sounds the file table does not map (mostly voices the game plays by number), by searching the discs for audio that matches each one. Most of those IDs turned out to hold byte-identical copies of sounds already covered, so few are new: 2221 distinct sounds (2647 of the 3241 non-music IDs) now come from the discs. The import stores each distinct sound once (74 MB). Content matches must also agree in spectrum: 29 earlier matches (including all 9 system sound effects) were wrong sounds and are dropped. The system sound effects (button highlight etc.) stay Android: the PS1 builds them in its sound driver from a resident sample bank. Music and most system sound effects stay Android: on the PS1 they are generated live by its sound driver, not stored as recordings. Any sound without a verified PS1 match plays the Android original.
   - Sound effects and voices (mono, below 44.1 kHz) are resampled with the PS1 sound chip's own Gaussian interpolation instead of linear, as on the console and in emulators: about 9 dB less aliasing (the harsh "fizz" on low-rate sounds). `VALKYRIE_LINEAR_RESAMPLE=1` brings back the old resampler.
