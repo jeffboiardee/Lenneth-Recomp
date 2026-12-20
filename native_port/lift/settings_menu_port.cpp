@@ -1,8 +1,9 @@
 // Settings screen (CMenuOptionEnv) additions for desktop play:
 //  - a scroll bar on its list (ScrollModule::addScrollBar, as the other scrolling menus call it);
 //  - keyboard/controller support, through hooks in lift/pad_nav_port.cpp:
-//      * a focused volume bar is held where its current value sits, and Left/Right move it 10% (the game reads the
-//        held touch like a finger on the bar, so it updates the bar, plays its tick and saves as usual);
+//      * Left/Right on a focused volume bar move it 1%: the bar is touched for a few frames where the new value sits
+//        (the game reads it like a finger on the bar, so it updates the bar, ticks and saves as usual). The bar is
+//        not touched otherwise, since the game ticks every 8 frames for as long as a finger stays on a bar;
 //      * focusing a row below or above the visible part of the list scrolls it into view.
 //
 // The constructor (ELF 0x33781c, generated/0x43781c.c) and the base destructor (ELF 0x337f54, generated/0x437f54.c)
@@ -40,7 +41,11 @@ namespace {
 
 constexpr float kBarHalfWidth = 350.0f;  // BindTouch(-350, -32, 350, 32)
 constexpr float kBarScale = 1.2f;
-constexpr int kVolumeStep = 10;
+constexpr int kVolumeStep = 1;
+// Cursor updates (two per frame) a bar stays touched after Left/Right.
+constexpr int kAdjustTouch = 6;
+// CMenuOptionEnv +0x2e0: counts the frames a bar is touched; SoundPlay(2) when it reaches a multiple of 8.
+constexpr unsigned long kTickCounter = 0x2e0;
 // The list's visible band (ScrollModule centre y 346, height 468), less a margin so a revealed row clears the edge.
 constexpr float kListTop = 346.0f - 234.0f;
 constexpr float kListBottom = 346.0f + 234.0f;
@@ -49,11 +54,23 @@ constexpr float kRevealMargin = 24.0f;
 // start at x 490, clear of the switch (x 345-467).
 constexpr float kDescriptionCentre = 588.0f;
 constexpr float kDescriptionLeft = 490.0f;
+// The Gamepad row (item 11 at y 804): its description, text part 1 ("Reverse Confirm/Cancel Buttons"), starts at
+// x 541 and runs behind the Classic button (items 12/13, Simple 436 / Classic 656, 190 wide). It is moved to start
+// right of Classic and scaled to end before the scroll bar.
+constexpr float kGamepadTextLeft = 541.0f;
+constexpr float kGamepadTextNewLeft = 760.0f;
+constexpr float kGamepadTextRight = 1172.0f;
 
 unsigned char *g_menu = nullptr;  // the live CMenuOptionEnv, or null
-int g_target[3] = {-1, -1, -1};   // value a focused bar is held at, per bar; -1 = not focused yet
+int g_target[3] = {-1, -1, -1};   // value a focused bar is set to, per bar; -1 = not focused yet
+int g_touch_left = 0;             // cursor updates the bar stays touched after Left/Right
 bool g_reveal_pending = false;    // a focused row waits to be scrolled into view, to this scroll value:
 float g_reveal_target = 0;
+
+template <typename T>
+void wr(unsigned char *p, unsigned long off, T v) {
+    std::memcpy(p + off, &v, sizeof v);
+}
 
 template <typename T>
 T rd(const unsigned char *p, unsigned long off) {
@@ -94,13 +111,17 @@ void trace_items() {
 
 // ---- hooks for lift/pad_nav_port.cpp -------------------------------------------------------------------------------
 
-// Where navigation holds its touch on a focused button: true with *x for a volume bar (its current value's position).
-bool settings_nav_hold_x(const void *ssae, float *x) {
+// Where navigation touches a focused button: 0 not a volume bar (its centre); 1 a volume bar, touched at *x (its
+// value's position); 2 a volume bar left untouched; 3 as 1, the first frame of the touch (touch-down).
+int settings_nav_hold_x(const void *ssae, float *x) {
     const int bar = bar_index(ssae);
-    if (bar < 0) return false;
+    if (bar < 0) return 0;
+    if (g_touch_left <= 0) return 2;
+    const bool first = g_touch_left == kAdjustTouch;
+    --g_touch_left;
     if (g_target[bar] < 0) g_target[bar] = bar_value(bar);
     *x = bar_x(static_cast<const unsigned char *>(ssae), g_target[bar]);
-    return true;
+    return first ? 3 : 1;
 }
 
 // Left (dir 3) / Right (dir 4) on a focused button: true when it was a volume bar and its value moved.
@@ -109,8 +130,13 @@ bool settings_nav_adjust(const void *ssae, int dir) {
     if (bar < 0 || (dir != 3 && dir != 4)) return false;
     if (g_target[bar] < 0) g_target[bar] = bar_value(bar);
     int v = g_target[bar] + (dir == 4 ? kVolumeStep : -kVolumeStep);
-    v = (v / kVolumeStep) * kVolumeStep;  // snap to the 10% steps
-    g_target[bar] = v < 0 ? 0 : v > 100 ? 100 : v;
+    v = v < 0 ? 0 : v > 100 ? 100 : v;
+    if (v == g_target[bar]) return true;  // already at the end: no touch, no tick
+    // A fresh press ticks on its first touched frame; held-key repeats keep the game's 8-frame cadence.
+    const bool fresh = g_touch_left <= 0;
+    if (fresh) wr<std::int32_t>(g_menu, kTickCounter, 7);
+    g_target[bar] = v;
+    g_touch_left = fresh ? kAdjustTouch : kAdjustTouch - 1;  // a repeat keeps the touch going
     return true;
 }
 
@@ -161,6 +187,10 @@ void settings_nav_tick(bool touch_free) {
         const float now = rd<float>(scroll, 0xdc);
         if (now != last) std::fprintf(stderr, "settings: scroll now %.1f (hold %d)\n", now, scroll[0xfe]);
         last = now;
+        static int last_tick = -1;
+        const int tick = rd<std::int32_t>(g_menu, kTickCounter);
+        if (tick != last_tick) std::fprintf(stderr, "settings: bar tick counter %d%s\n", tick, (tick & 7) == 0 ? " (click)" : "");
+        last_tick = tick;
     }
 }
 
@@ -170,6 +200,7 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
     CMenuOptionEnv_CMenuOptionEnv_generated(self);
     g_menu = reinterpret_cast<unsigned char *>(self);
     g_target[0] = g_target[1] = g_target[2] = -1;
+    g_touch_left = 0;
     g_reveal_pending = false;
     if (std::getenv("VALKYRIE_SETTINGS_NOBAR") == nullptr) {
         if (auto *scroll = rd<ScrollModule *>(g_menu, 0x270)) ScrollModule_addScrollBar(scroll, 0x271a, 0.0f);
@@ -187,7 +218,27 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
         const float left = kDescriptionCentre - FLabel_calcStringWidth(label) / 2;
         FLabel_addPosition(label, kDescriptionLeft - left, 0.0f);
     }
+    if (unsigned char *row = item(11)) {
+        if (auto *label = rd<FLabel *>(row, 0x8d8 + 0x50 * 1)) {
+            const float width = FLabel_calcStringWidth(label);
+            const float room = kGamepadTextRight - kGamepadTextNewLeft;
+            if (width > room) FLabel_setScale(label, room / width, room / width, false);
+            FLabel_addPosition(label, kGamepadTextNewLeft - kGamepadTextLeft, 0.0f);
+        }
+    }
     trace_items();
+    if (std::getenv("VALKYRIE_SETTINGS_TRACE") != nullptr) {
+        for (int i : {11, 12, 13}) {
+            unsigned char *row = item(i);
+            for (int part = 0; row != nullptr && part < 10; ++part) {
+                auto *label = rd<FLabel *>(row, 0x8d8 + 0x50 * part);
+                if (label == nullptr) continue;
+                const auto *l = reinterpret_cast<unsigned char *>(label);
+                std::fprintf(stderr, "settings: item %d part %d label at (%.1f, %.1f) width %.1f\n", i, part,
+                             rd<float>(l, 0x58), rd<float>(l, 0x5c), FLabel_calcStringWidth(label));
+            }
+        }
+    }
 }
 
 namespace {

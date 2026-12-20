@@ -23,6 +23,7 @@
 // lift/virtual_pad_update_port.cpp: feeds a cocos2d::Controller::Key press/release into the PS1 pad.
 void valkyrie_virtual_pad_controller_key(int key, bool pressed);
 bool valkyrie_pad_nav_action(int action);
+void valkyrie_pad_nav_key_up(int action);
 void valkyrie_pad_nav_touch();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -311,6 +312,7 @@ void dispatch_key(int key, bool pressed) {
         }
         if (!pressed && consumed[key & 0xff]) {
             consumed[key & 0xff] = false;
+            valkyrie_pad_nav_key_up(action);
             return;
         }
     }

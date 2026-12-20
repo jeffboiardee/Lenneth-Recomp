@@ -29,7 +29,7 @@
 #define PTR_s_pInstance_00bc1f68 LIFT_DATA_AT(0xac1f68)
 
 // Screen-specific behaviour (lift/settings_menu_port.cpp): volume bars and scrolling lists.
-bool settings_nav_hold_x(const void *ssae, float *x);
+int settings_nav_hold_x(const void *ssae, float *x);
 bool settings_nav_adjust(const void *ssae, int dir);
 bool settings_nav_reveal(const void *ssae, float cy, float h);
 void settings_nav_tick(bool touch_free);
@@ -222,6 +222,25 @@ const Button *step_direction(const Button &from, int dir) {
 // shown = count - 1 - played), which would run through the highlight a second time. Its played count is advanced so
 // the release starts from the frame it was held on.
 const void *g_blurred = nullptr;
+
+// The navigation key held down, for Left/Right repeating on a volume bar (host key repeats are not passed on).
+int g_held_action = 0;
+std::chrono::steady_clock::time_point g_held_since;
+int g_held_repeats = 0;
+constexpr int kRepeatDelayMs = 350;
+constexpr int kRepeatEveryMs = 40;
+
+// Left/Right still held on a volume bar past the repeat delay: one more step every kRepeatEveryMs.
+void repeat_held_adjust(const void *focus_ssae) {
+    if (g_held_action != 3 && g_held_action != 4) return;
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                                          g_held_since).count();
+    if (ms < kRepeatDelayMs) return;
+    const int due = 1 + static_cast<int>((ms - kRepeatDelayMs) / kRepeatEveryMs);
+    if (g_held_repeats >= due) return;
+    g_held_repeats = due;
+    settings_nav_adjust(focus_ssae, g_held_action);
+}
 float held_frame(const unsigned char *s);
 
 void continue_release_from_hold() {
@@ -278,9 +297,25 @@ void clear_other_slots(unsigned char *cursor) {
     }
 }
 
+void clear_slot0(unsigned char *cursor);
+
 void write_slot0(unsigned char *cursor, const Button &b, bool trig, bool push, bool release) {
     float hold_x = b.cx;
-    settings_nav_hold_x(b.ssae, &hold_x);  // a volume bar is held at its value
+    switch (settings_nav_hold_x(b.ssae, &hold_x)) {
+        case 2:  // a volume bar is touched only while Left/Right move it
+            clear_slot0(cursor);
+            return;
+        case 3:  // that touch starts
+            trig = push = true;
+            release = false;
+            break;
+        case 1:
+            trig = release = false;
+            push = true;
+            break;
+        default:
+            break;
+    }
     const std::int32_t x = static_cast<std::int32_t>(std::lround(hold_x));
     const std::int32_t y = static_cast<std::int32_t>(std::lround(b.cy));
     clear_other_slots(cursor);
@@ -367,6 +402,8 @@ void pad_nav_apply_cursor() {
         move_focus(step_order(*focus, action == 6));
     } else if (action == 5 && (g_nav.phase == Phase::Hold || g_nav.phase == Phase::Press)) {
         g_nav.phase = Phase::Release;
+    } else if (action == 0) {
+        repeat_held_adjust(focus->ssae);
     }
     focus = find(g_nav.focus);
     static const bool trace = std::getenv("VALKYRIE_NAV_TRACE") != nullptr;
@@ -441,9 +478,17 @@ bool valkyrie_pad_nav_action(int action) {
     if (action == last_action && now - last_time < std::chrono::milliseconds(80)) return true;
     last_action = action;
     last_time = now;
+    g_held_action = action;
+    g_held_since = now;
+    g_held_repeats = 0;
     g_nav.active = true;
     g_nav.pending = action;
     return true;
+}
+
+// A navigation key was let go (host input): stops its repeat.
+void valkyrie_pad_nav_key_up(int action) {
+    if (action == g_held_action) g_held_action = 0;
 }
 
 // A real touch or mouse click: touch input takes over again.
