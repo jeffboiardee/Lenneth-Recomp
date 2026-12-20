@@ -545,6 +545,21 @@ void c_change_bgm_volume(int slot, int a, int b) { change_bgm_volume(get_instanc
 static long cri_fader_work_size(...) { return 64; }
 static lift_fn_register lift_reg_cri_fader_work_size(0x66487cUL, reinterpret_cast<void *>(&cri_fader_work_size));
 
+// criAtomExPlayer_GetStatus / criAtomExPlayer_Stop (ELF 0x6664f0 / 0x668854, CRIWARE: not lifted). Menu code
+// (CMenuLibSound::changePlayState) calls them directly on the BGM player handle the sound manager holds; the handles
+// here are host voices (kHandleBase + voice), whose status numbering matches CRI's (stop, prep, playing, end, error).
+long cri_player_get_status(std::uint64_t handle) {
+    if (handle < kHandleBase || handle >= kHandleBase + valkyrie::audio::kVoiceCount) return valkyrie::audio::kStop;
+    return valkyrie::audio::status(static_cast<int>(handle - kHandleBase));
+}
+long cri_player_stop(std::uint64_t handle) {
+    if (handle >= kHandleBase && handle < kHandleBase + valkyrie::audio::kVoiceCount)
+        valkyrie::audio::stop(static_cast<int>(handle - kHandleBase));
+    return 0;
+}
+static lift_fn_register lift_reg_cri_player_get_status(0x6664f0UL, reinterpret_cast<void *>(&cri_player_get_status));
+static lift_fn_register lift_reg_cri_player_stop(0x668854UL, reinterpret_cast<void *>(&cri_player_stop));
+
 #define REG(vaddr, fn) static lift_fn_register lift_reg_##fn(vaddr##UL, reinterpret_cast<void *>(&fn))
 REG(0x2e09e4, get_instance);
 REG(0x2fedc8, init);
