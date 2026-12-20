@@ -323,6 +323,8 @@ set(LIFT_GAME_EXCLUDED
     0x4b5280 0x4b40c0
     # CMenuOptionEnv::update: compiled inside lift/settings_update_port.cpp (no click on the volume bars).
     0x4381d8
+    # FldMovieSubTitle::drawBody: compiled inside lift/movie_subtitle_port.cpp (once per presented frame).
+    0x5a30f4
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c

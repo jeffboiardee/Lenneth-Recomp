@@ -844,6 +844,7 @@ void run_movie_test() {
 // counting its calls played movies at double speed.
 }  // namespace
 void valkyrie_movie_frame() { ++g_frames; }
+long valkyrie_movie_frames() { return g_frames; }
 // True while a movie is playing (src/game_main.cpp turns Return / Start into a tap then, which skips it).
 bool valkyrie_movie_playing() { return backend().decoder != nullptr && backend().status == kPlaying; }
 namespace {
