@@ -35,6 +35,8 @@ int settings_nav_hold_x(const void *ssae, float *x);
 bool settings_nav_adjust(const void *ssae, int dir);
 bool settings_nav_reveal(const void *ssae, float cy, float h);
 bool scroll_nav_reveal(const void *ssae, float cy, float h);
+bool scroll_nav_first_visible_pending(const void *focus, float *top, float *bottom, float *left, float *right);
+bool scroll_nav_same_list(const void *a, const void *b);
 void settings_nav_tick(bool touch_free);
 void settings_nav_focus(const void *focus);
 bool movie_gallery_nav_is_tile(const void *ssae);
@@ -606,10 +608,23 @@ void pad_nav_apply_cursor() {
             g_nav.side_hold = action;
             if (g_nav.phase != Phase::Hold) g_nav.phase = Phase::Press;
         }
-    } else if (action >= 1 && action <= 4) {
-        move_focus(step_direction(*focus, action), action);
-    } else if (action == 6 || action == 7) {
-        move_focus(step_order(*focus, action == 6));
+    } else if ((action >= 1 && action <= 4) || action == 6 || action == 7) {
+        // The player scrolled the focused button's list out of view (wheel, stick, drag): the key focuses the first
+        // button in view (top row, then leftmost), so the list does not jump back.
+        float top, bottom, left, right;
+        const Button *visible = nullptr;
+        if (scroll_nav_first_visible_pending(focus->ssae, &top, &bottom, &left, &right) &&
+            !(focus->cy - focus->h / 2 >= top && focus->cy + focus->h / 2 <= bottom)) {
+            for (const Button &b : g_buttons) {
+                if (b.cy - b.h / 2 < top || b.cy + b.h / 2 > bottom || b.cx < left || b.cx > right) continue;
+                if (!scroll_nav_same_list(focus->ssae, b.ssae)) continue;
+                if (visible == nullptr || b.cy < visible->cy - 1 || (std::fabs(b.cy - visible->cy) <= 1 && b.cx < visible->cx))
+                    visible = &b;
+            }
+        }
+        if (visible != nullptr) move_focus(visible);
+        else if (action <= 4) move_focus(step_direction(*focus, action), action);
+        else move_focus(step_order(*focus, action == 6));
     } else if (action == 5) {
         confirm_focus();
     } else if (action == 0) {

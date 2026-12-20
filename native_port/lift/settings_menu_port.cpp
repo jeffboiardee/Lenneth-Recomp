@@ -168,6 +168,15 @@ void settings_nav_focus(const void *focus) {
     }
 }
 
+// The Settings list's ScrollModule when ssae is one of its rows, else null (lift/scroll_nav_port.cpp).
+const void *settings_nav_list_of(const void *ssae) {
+    if (g_menu == nullptr || ssae == nullptr) return nullptr;
+    for (int i = 0; i < 0x17; ++i) {
+        if (item(i) == ssae) return rd<unsigned char *>(g_menu, 0x270);
+    }
+    return nullptr;
+}
+
 // Focus moved to a button centred at cy (screen y, down): scrolls the Settings list so it is in view. True when the
 // button belongs to the list.
 bool settings_nav_reveal(const void *ssae, float cy, float h) {

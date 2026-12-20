@@ -1,7 +1,10 @@
 // Scrolling lists (ScrollModule) for desktop play:
 //  - keyboard/controller focus moving to a button of a list that lies outside the list's visible band scrolls the
 //    list so the button shows (lift/pad_nav_port.cpp calls scroll_nav_reveal);
-//  - the mouse wheel scrolls the list under the pointer (src/host_window.cpp -> valkyrie_scroll_wheel).
+//  - the mouse wheel scrolls the list under the pointer (src/host_window.cpp -> valkyrie_scroll_wheel), the right
+//    stick the first scrollable list (valkyrie_scroll_stick);
+//  - after the player scrolls a list (wheel, stick, touch drag), the next navigation key focuses the first button
+//    in view instead of stepping from one scrolled out of it (scroll_nav_first_visible_pending, from pad_nav).
 // The Settings list has its own reveal (lift/settings_menu_port.cpp); the wheel covers it too.
 //
 // ScrollModule::update (ELF 0x3b5280, generated/0x4b5280.c) and its destructor (ELF 0x3b40c0, generated/0x4b40c0.c)
@@ -45,7 +48,14 @@ struct List {
     unsigned char *self;
     bool reveal;  // a reveal waits to be applied, to this scroll value
     float reveal_to;
+    bool dragging = false;       // a touch drag (or its glide after release) is moving the list
+    bool user_scrolled = false;  // the player scrolled it since the last navigation key
 };
+
+}  // namespace
+const void *settings_nav_list_of(const void *ssae);
+namespace {
+const void *settings_nav_list_of_ext(const void *ssae) { return settings_nav_list_of(ssae); }
 std::vector<List> g_lists;  // lists updated at least once and not destroyed
 
 float g_wheel = 0;             // wheel notches waiting (positive: towards the end of the list)
@@ -117,13 +127,24 @@ void ScrollModule_update(ScrollModule *self) {
         if (g_wheel != 0 && rd<float>(s, 0xe0) > 0 && inside(s, g_wheel_x, g_wheel_y)) {
             scroll_to(s, rd<float>(s, 0xdc) + g_wheel * kWheelStep);
             g_wheel = 0;
+            l->user_scrolled = true;
         }
         if (g_stick != 0 && rd<float>(s, 0xe0) > 0) {
             scroll_to(s, rd<float>(s, 0xdc) + g_stick * kWheelStep);
             g_stick = 0;
+            l->user_scrolled = true;
         }
     }
+    const float before = rd<float>(s, 0xdc);
     ScrollModule_update_generated(self);
+    // A drag, and the glide after it, count as the player's scroll until the list comes to rest.
+    l = find(s);
+    if (l != nullptr) {
+        const bool moved = rd<float>(s, 0xdc) != before;
+        if (s[0xfe] != 0 && moved) l->dragging = true;
+        if (l->dragging && moved) l->user_scrolled = true;
+        if (s[0xfe] == 0 && !moved) l->dragging = false;
+    }
 }
 
 void ScrollModule_dtor(ScrollModule *self) {
@@ -151,6 +172,16 @@ lift_x01 scroll_nav_dtor(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uin
     return asm_3b40c0(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);
 }
 }  // namespace
+
+// The list holding ssae (its own buttons, or the Settings rows), or null.
+static List *list_of(const void *ssae) {
+    if (ssae == nullptr) return nullptr;
+    const void *settings = settings_nav_list_of_ext(ssae);
+    for (List &l : g_lists) {
+        if (l.self == settings || holds(l.self, ssae)) return &l;
+    }
+    return nullptr;
+}
 
 // Focus moved to ssae, drawn centred at screen y cy with height h: when a list holds it and it lies outside the list's
 // band, the list scrolls (at its next update) so it shows. True when a list holds it.
@@ -197,3 +228,27 @@ void valkyrie_scroll_frame() {
 static lift_fn_register lift_reg_scroll_nav_update(0x3b5280UL, reinterpret_cast<void *>(
                                                                     static_cast<void (*)(ScrollModule *)>(&ScrollModule_update)));
 static lift_fn_register lift_reg_scroll_nav_dtor(0x3b40c0UL, reinterpret_cast<void *>(&scroll_nav_dtor));
+
+// A navigation key is about to move the focus from `focus`: when the player has scrolled its list since the last
+// key, fills the list's visible band (screen units, y down, less the reveal margin) and returns true; the mark is
+// cleared either way. lift/pad_nav_port.cpp then focuses the first button inside the band if `focus` is outside it.
+bool scroll_nav_first_visible_pending(const void *focus, float *top, float *bottom, float *left, float *right) {
+    List *l = list_of(focus);
+    for (List &other : g_lists) {
+        if (&other != l) other.user_scrolled = false;
+    }
+    if (l == nullptr || !l->user_scrolled) return false;
+    l->user_scrolled = false;
+    const unsigned char *s = l->self;
+    *top = band_top(s) + kRevealMargin;
+    *bottom = band_bottom(s) - kRevealMargin;
+    *left = rd<float>(s, 0xbc) - rd<float>(s, 0xc4) / 2;
+    *right = rd<float>(s, 0xbc) + rd<float>(s, 0xc4) / 2;
+    return true;
+}
+
+// True when a and b belong to the same list.
+bool scroll_nav_same_list(const void *a, const void *b) {
+    const List *la = list_of(a);
+    return la != nullptr && la == list_of(b);
+}
