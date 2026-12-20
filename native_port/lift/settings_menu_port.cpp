@@ -130,32 +130,42 @@ bool settings_nav_adjust(const void *ssae, int dir) {
     return true;
 }
 
-// Every cursor update with the navigation's focus (null when none). A focused volume bar or on/off switch has no
-// press animation to show focus, so its opacity pulses (StInfoSSAE +0x6f alpha, as SetAlpha stores it) while focused.
+// Left (dir 3) / Right (dir 4) on a focused on/off switch (item 6 face display, +0x288; item 7 auto, +0x28c; non-zero
+// = on, the knob played forward): 1 when it must be pressed to reach off (Left) / on (Right), 2 when it already is,
+// 0 not a switch.
+int settings_nav_switch(const void *ssae, int dir) {
+    if (g_menu == nullptr || ssae == nullptr || (dir != 3 && dir != 4)) return 0;
+    for (int i : {6, 7}) {
+        if (item(i) != ssae) continue;
+        const bool on = rd<std::int32_t>(g_menu, i == 6 ? 0x288 : 0x28c) != 0;
+        return on == (dir == 4) ? 2 : 1;
+    }
+    return 0;
+}
+
+// Every cursor update with the navigation's focus (null when the keyboard/controller is not in use). A volume bar or
+// on/off switch has no press animation to show focus, so while navigating the focused one fades to full opacity and
+// the others to half (StInfoSSAE +0x6f alpha, as SetAlpha stores it); all are opaque again when navigation stops.
 namespace {
-unsigned char *g_pulsed = nullptr;  // the bar or switch whose opacity pulses (an item of g_menu), or null
-unsigned g_pulse_phase = 0;
+float g_fade[5] = {1, 1, 1, 1, 1};  // opacity of items 6-10
+constexpr float kFadeStep = 0.04f;  // per cursor update (two per frame): about 0.2 s from half to full
 }  // namespace
 
 void settings_nav_focus(const void *focus) {
-    unsigned char *&pulsed = g_pulsed;
-    unsigned &phase = g_pulse_phase;
-    unsigned char *now = nullptr;
-    if (g_menu != nullptr && focus != nullptr) {
-        for (int i : {6, 7, 8, 9, 10}) {
-            if (item(i) == focus) now = item(i);
-        }
+    if (g_menu == nullptr) return;
+    if (focus == nullptr) {  // not navigating: left to the game once all are opaque again
+        bool faded = false;
+        for (float a : g_fade) faded = faded || a < 1;
+        if (!faded) return;
     }
-    if (pulsed != nullptr && pulsed != now && g_menu != nullptr) pulsed[0x6f] = 0xff;  // blurred: opaque again
-    pulsed = now;
-    if (now == nullptr) {
-        phase = 0;
-        return;
+    for (int i = 6; i <= 10; ++i) {
+        unsigned char *b = item(i);
+        if (b == nullptr) continue;
+        const float target = focus == nullptr || b == focus ? 1.0f : 0.5f;
+        float &a = g_fade[i - 6];
+        a = a < target ? std::fmin(a + kFadeStep, target) : std::fmax(a - kFadeStep, target);
+        b[0x6f] = static_cast<unsigned char>(255.0f * a + 0.5f);
     }
-    // Two cursor updates per frame: a 1.2 s cycle, starting opaque.
-    constexpr float kPi = 3.14159265f;
-    const float wave = 0.5f + 0.5f * std::cos(2 * kPi * static_cast<float>(phase++ % 144) / 144.0f);
-    now[0x6f] = static_cast<unsigned char>(255.0f * (0.55f + 0.45f * wave));
 }
 
 // Focus moved to a button centred at cy (screen y, down): scrolls the Settings list so it is in view. True when the
@@ -229,7 +239,7 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
     g_menu = reinterpret_cast<unsigned char *>(self);
     g_target[0] = g_target[1] = g_target[2] = -1;
     g_touch_left = 0;
-    g_pulsed = nullptr;
+    for (float &a : g_fade) a = 1;
     g_reveal_pending = false;
     if (std::getenv("VALKYRIE_SETTINGS_NOBAR") == nullptr) {
         if (auto *scroll = rd<ScrollModule *>(g_menu, 0x270)) ScrollModule_addScrollBar(scroll, 0x271a, 0.0f);
@@ -265,7 +275,6 @@ lift_x01 settings_menu_dtor(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, 
                             double d7) {
     if (reinterpret_cast<unsigned char *>(a0) == g_menu) {
         g_menu = nullptr;
-        g_pulsed = nullptr;
     }
     return asm_337f54(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);
 }

@@ -36,6 +36,8 @@ bool settings_nav_adjust(const void *ssae, int dir);
 bool settings_nav_reveal(const void *ssae, float cy, float h);
 void settings_nav_tick(bool touch_free);
 void settings_nav_focus(const void *focus);
+int settings_nav_switch(const void *ssae, int dir);
+bool sound_mode_nav_arrow(const void *ssae, int dir);
 
 namespace {
 
@@ -79,6 +81,8 @@ struct Nav {
     Phase phase = Phase::Idle;
     int delay = 0;    // cursor updates left in Gap before the press
     bool chime = false;  // play the select sound when the press starts (a focus move, not a re-press after confirm)
+    bool parked = false;   // confirmed: focus kept for navigation, the button left unpressed (not highlighted)
+    bool confirm_after_press = false;  // a confirm (or Left/Right acting as one) waiting for its press to start
     int pending = 0;  // queued action: 1 up, 2 down, 3 left, 4 right, 5 confirm, 6 next, 7 previous
 } g_nav;
 // When the game last asked IsTouch / IsRelease / IsTrigger about a button (cursor update count). Only the active
@@ -327,6 +331,8 @@ void move_focus(const Button *to, int dir = 0) {
     g_nav.phase = Phase::Gap;  // no touch for a moment: the old button plays its release without acting on it
     g_nav.delay = kFocusDelay;
     g_nav.chime = true;
+    g_nav.parked = false;
+    g_nav.confirm_after_press = false;
     settings_nav_reveal(to->ssae, to->cy, to->h);
 }
 
@@ -433,6 +439,29 @@ bool CSprSSBP_StInfoSSAE_IsTrigger(StInfoSSAE *info) {
 static lift_fn_register lift_reg_stinfo_is_trigger(
     0x2e8044UL, reinterpret_cast<void *>(static_cast<bool (*)(StInfoSSAE *)>(&CSprSSBP_StInfoSSAE_IsTrigger)));
 
+namespace {
+// Confirm on the focused button: released now if it is held, else pressed first (after a previous confirm left it
+// unpressed, or when focus just arrived).
+void confirm_focus() {
+    if (g_nav.phase == Phase::Hold || g_nav.phase == Phase::Press) {
+        if (g_nav.phase == Phase::Press) g_nav.confirm_after_press = true;
+        else g_nav.phase = Phase::Release;
+        return;
+    }
+    g_nav.parked = false;
+    g_nav.chime = false;
+    g_nav.phase = Phase::Press;
+    g_nav.confirm_after_press = true;
+}
+
+// Left (3) / Right (4) acting on the focused button instead of moving: 1 press it, 2 nothing to do (already off/on),
+// 0 move the focus as usual.
+int nav_side_press(const void *ssae, int dir) {
+    if (const int r = settings_nav_switch(ssae, dir)) return r;
+    return sound_mode_nav_arrow(ssae, dir) ? 1 : 0;
+}
+}  // namespace
+
 // Called by Lib_SceneManager::update right after CCursor::Action.
 void pad_nav_apply_cursor() {
     // While navigation holds a press, some menus (Settings' scroll list) stop asking the other buttons isHit, so the
@@ -496,6 +525,7 @@ void pad_nav_apply_cursor() {
     }
     const int action = g_nav.pending;
     g_nav.pending = 0;
+    int side_press = 0;
     if (focus == nullptr) {
         if (g_nav.focus != nullptr && std::getenv("VALKYRIE_NAV_TRACE") != nullptr)
             std::fprintf(stderr, "nav: focus %p lost (%zu buttons, action %d)\n", g_nav.focus, g_buttons.size(), action);
@@ -506,12 +536,19 @@ void pad_nav_apply_cursor() {
         }
     } else if ((action == 3 || action == 4) && settings_nav_adjust(focus->ssae, action)) {
         // Left/Right changed a volume bar; the held touch follows (write_slot0).
+        if (g_nav.parked) {
+            g_nav.parked = false;
+            g_nav.phase = Phase::Hold;
+        }
+    } else if ((action == 3 || action == 4) && (side_press = nav_side_press(focus->ssae, action)) != 0) {
+        // Left/Right on a switch (off / on) or a Sound Mode track arrow (previous / next): pressed like a confirm.
+        if (side_press == 1) confirm_focus();
     } else if (action >= 1 && action <= 4) {
         move_focus(step_direction(*focus, action), action);
     } else if (action == 6 || action == 7) {
         move_focus(step_order(*focus, action == 6));
-    } else if (action == 5 && (g_nav.phase == Phase::Hold || g_nav.phase == Phase::Press)) {
-        g_nav.phase = Phase::Release;
+    } else if (action == 5) {
+        confirm_focus();
     } else if (action == 0) {
         repeat_held_adjust(focus->ssae);
     }
@@ -551,6 +588,7 @@ void pad_nav_apply_cursor() {
         case Phase::Idle:
         case Phase::Gap:
             clear_slot0(cursor);
+            if (g_nav.parked) break;  // after a confirm the button stays unpressed until the next key
             if (g_nav.phase == Phase::Gap && g_nav.delay > 0) {
                 --g_nav.delay;
                 break;
@@ -581,6 +619,12 @@ void pad_nav_apply_cursor() {
             g_nav.phase = Phase::Hold;
             break;
         case Phase::Hold:
+            if (g_nav.confirm_after_press) {
+                g_nav.confirm_after_press = false;
+                g_nav.phase = Phase::Release;
+                write_slot0(cursor, *focus, false, true, false);
+                break;
+            }
             if (locked_choice(static_cast<const unsigned char *>(focus->ssae))) {
                 clear_slot0(cursor);
                 break;
@@ -591,8 +635,9 @@ void pad_nav_apply_cursor() {
         case Phase::Release:
             write_slot0(cursor, *focus, false, false, true);
             g_trigger_ok = focus->ssae;  // buttons that act on touch-down (IsTrigger) act now, on confirm
-            g_nav.phase = Phase::Gap;  // the screen may change; press the focused button again if it stays
-            g_nav.delay = kFocusDelay;
+            // Not pressed again: a clicked button is left un-highlighted (it stays so when its screen comes back).
+            g_nav.phase = Phase::Idle;
+            g_nav.parked = true;
             break;
     }
 }
