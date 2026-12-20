@@ -113,7 +113,7 @@ L_454594:;
   { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)(0x1ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((fn != fv)) goto L_45469c;
   x[10] = (uint32_t)((uint64_t)(int64_t)(int16_t)(uint32_t)x[8]);
-  x[8] = (uint32_t)((uint64_t)(((int64_t)((uint32_t)x[8] << 48)) >> 48) << 8);
+  x[8] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[8] << 48)) >> 48) << 8);
   x[8] = (uint32_t)((uint32_t)x[8] - (uint32_t)x[10]);
   x[0] = (uint32_t)(((uint32_t)x[9]) ? (uint64_t)((int32_t)(uint32_t)x[8] / (int32_t)(uint32_t)x[9]) : 0);
   goto L_4546a0;

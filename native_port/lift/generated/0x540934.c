@@ -133,7 +133,7 @@ L_440a90:;
   { double a = lift_f32(v[0]), b = 0.0; if (a != a || b != b) { fn = 0; fz = 0; fc = 1; fv = 1; } else { fn = a < b; fz = a == b; fc = a >= b; fv = 0; } }
   if ((!fc || fz)) goto L_4409f0;
   { uint32_t t = 0; memcpy(&t, (const void *)((x[8] + (28))), 4); x[11] = (uint64_t)t; }
-  x[12] = (uint32_t)((uint64_t)(((int64_t)((uint32_t)x[9] << 42)) >> 63));
+  x[12] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[9] << 42)) >> 63));
   x[12] = (uint32_t)((uint32_t)x[12] & 0x600ULL);
   x[10] = (uint32_t)((uint32_t)x[12] + (uint32_t)x[10]);
   { uint32_t a = (uint32_t)((uint32_t)x[10]), b = (uint32_t)((uint32_t)x[11]), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }

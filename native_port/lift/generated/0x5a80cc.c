@@ -61,7 +61,7 @@ L_4a810c:;
   if ((((uint32_t)x[9] >> 2) & 1) == 0) goto L_4a813c;
   { uint8_t t = 0; memcpy(&t, (const void *)(x[20]), 1); x[9] = (uint64_t)t; }
   if ((((uint32_t)x[9] >> 3) & 1) == 0) goto L_4a813c;
-  x[9] = (uint32_t)((uint64_t)(((int64_t)((uint32_t)x[10] << 48)) >> 48) << 8);
+  x[9] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[10] << 48)) >> 48) << 8);
   x[11] = (uint32_t)((uint32_t)x[8] << 8);
   v[0] = lift_fbits((float)((int32_t)(uint32_t)x[9]));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[11]));

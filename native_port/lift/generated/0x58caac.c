@@ -144,7 +144,7 @@ L_48cc34:;
   { uint16_t t = (uint16_t)((uint32_t)x[14]); memcpy((void *)(x[12]), &t, 2); }
 L_48cc40:;
   x[15] = (uint32_t)(0x30ULL);
-  x[14] = (uint32_t)((uint64_t)(((int64_t)((uint32_t)x[2] << 48)) >> 48) << 8);
+  x[14] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[2] << 48)) >> 48) << 8);
   x[15] = x[11] + x[10] * x[15];
   { uint32_t t = (uint32_t)((uint32_t)x[14]); memcpy((void *)((x[15] + (16))), &t, 4); }
   { uint8_t t = 0; memcpy(&t, (const void *)(x[13]), 1); x[14] = (uint64_t)t; }

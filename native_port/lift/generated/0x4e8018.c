@@ -576,7 +576,7 @@ L_3e8720:;
   x[13] = (uint32_t)((uint32_t)x[20] & 0xffffULL);
   x[11] = (x[11] & ~0xffff00000000ULL) | ((x[13] << 32) & 0xffff00000000ULL);
   x[14] = x[9] & 0xffffULL;
-  x[10] = (uint32_t)((uint64_t)(((int64_t)((uint32_t)x[9] << 48)) >> 48) << 10);
+  x[10] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[9] << 48)) >> 48) << 10);
   x[11] = (x[11] & ~0xffff0000ULL) | ((x[14] << 16) & 0xffff0000ULL);
   x[13] = x[16] + ((uint64_t)(uint32_t)(uint32_t)x[10] << 1);
   x[11] = (x[11] & ~0xffffULL) | ((x[7] >> 0) & 0xffffULL);

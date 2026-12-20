@@ -622,12 +622,12 @@ def translate(vaddr, size, lines, byname, callees=None):
         if op in ('ubfiz', 'sbfiz'):
             lsb, w = int(p[2][1:], 0), int(p[3][1:], 0)
             if op == 'ubfiz': wr(p[0], '(%s & 0x%xULL) << %d' % (rd(p[1]), (1 << w) - 1, lsb))
-            else: wr(p[0], '(uint64_t)(((int64_t)(%s << %d)) >> %d) << %d' % (rd(p[1]), 64 - w, 64 - w, lsb))
+            else: wr(p[0], '(uint64_t)(((int64_t)((uint64_t)%s << %d)) >> %d) << %d' % (rd(p[1]), 64 - w, 64 - w, lsb))  # widen first: w-register reads are uint32_t
             continue
         if op in ('ubfx', 'sbfx'):
             lsb, w = int(p[2][1:], 0), int(p[3][1:], 0)
             if op == 'ubfx': wr(p[0], '(%s >> %d) & 0x%xULL' % (rd(p[1]), lsb, (1 << w) - 1))
-            else: wr(p[0], '(uint64_t)(((int64_t)(%s << %d)) >> %d)' % (rd(p[1]), 64 - lsb - w, 64 - w))
+            else: wr(p[0], '(uint64_t)(((int64_t)((uint64_t)%s << %d)) >> %d)' % (rd(p[1]), 64 - lsb - w, 64 - w))
             continue
         if op == 'cnt' and p[0].endswith('.8b'):
             n, m2 = int(p[0][1:].split('.')[0]), int(p[1][1:].split('.')[0])

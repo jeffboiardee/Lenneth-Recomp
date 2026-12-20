@@ -370,7 +370,7 @@ L_4471f8:;
   x[0] = (uint32_t)((uint32_t)x[15] + (15));
   { uint32_t a = (uint32_t)((uint32_t)x[15]), b = (uint32_t)(0x0ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   x[15] = (uint32_t)(((fn != fv)) ? (uint64_t)(uint32_t)x[0] : (uint64_t)((uint32_t)x[15]));
-  x[17] = (uint32_t)((uint64_t)(((int64_t)((uint32_t)x[17] << 48)) >> 52));
+  x[17] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[17] << 48)) >> 52));
   x[15] = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[15] >> 4));
   { uint32_t a = (uint32_t)((uint32_t)x[15]), b = (uint32_t)((uint32_t)x[17]), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; x[0] = (uint64_t)r; }
   x[0] = (uint32_t)x[0];

@@ -1151,7 +1151,7 @@ L_4982c0:;
   x[9] = (uint32_t)((uint32_t)x[9] << 16);
 L_49835c:;
   x[9] = (uint32_t)((uint64_t)((int32_t)(uint32_t)x[9] >> 8));
-  x[8] = (uint32_t)((uint64_t)(((int64_t)((uint32_t)x[8] << 48)) >> 48) << 8);
+  x[8] = (uint32_t)((uint64_t)(((int64_t)((uint64_t)(uint32_t)x[8] << 48)) >> 48) << 8);
   v[0] = lift_fbits((float)((int32_t)(uint32_t)x[9]));
   v[1] = lift_fbits((float)((int32_t)(uint32_t)x[8]));
   { uint32_t t = (uint32_t)((uint64_t)(v[0] & 0xffffffffULL)); memcpy((void *)(((x[20] + (152))) + 0), &t, 4); }
