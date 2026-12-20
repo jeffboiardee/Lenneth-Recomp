@@ -48,6 +48,7 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 
 - **2026-12-20 (more PS1 sounds, custom soundtrack):**
   - The PS1 import now also finds 329 sounds the file table does not map (mostly voices the game plays by number), by searching the discs for audio that matches each one. Most of those IDs turned out to hold byte-identical copies of sounds already covered, so 21 sounds are new: 2233 distinct sounds (2659 of the 3241 non-music IDs) now come from the discs. The import stores each distinct sound once (75 MB). Music and most system sound effects stay Android: on the PS1 they are generated live by its sound driver, not stored as recordings. Any sound without a verified PS1 match plays the Android original.
+  - Sound effects and voices (mono, below 44.1 kHz) are resampled with the PS1 sound chip's own Gaussian interpolation instead of linear, as on the console and in emulators: about 9 dB less aliasing (the harsh "fizz" on low-rate sounds). `VALKYRIE_LINEAR_RESAMPLE=1` brings back the old resampler.
   - Custom soundtrack: mp3 / wav / flac / ogg files in `custom-ost/` play instead of the game's music, by Sound Mode track number (a JSON map, or `bgm-01.flac` ...); `custom-ost/README.md`. Tracks without a file play the game's music.
 
 - **2026-12-20 (Tips, 1080p):**

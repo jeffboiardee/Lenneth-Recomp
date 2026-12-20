@@ -179,11 +179,14 @@ struct Voice {
     float fade_step = 0.0f;
     bool releasing = false;  // fading out after stop(); the stream is dropped when the gain reaches 0
     int loop_limit = -1;
-    // Linear resampler state.
+    // Resampler state: f0 / f1 the two source frames around the output position (linear), h the last four source
+    // frames, oldest first (Gaussian, the PS1 SPU's interpolation, for mono sounds below 44.1 kHz).
     double step = 1.0;
     double frac = 0.0;
     float f0[2] = {0, 0};
     float f1[2] = {0, 0};
+    bool gauss = false;
+    float h[4][2] = {};
     bool src_done = false;
     std::uint64_t out_frames = 0;
 };
@@ -199,6 +202,19 @@ struct Mixer {
     double movie_frac = 1.0;
     float movie_f0[2] = {0, 0}, movie_f1[2] = {0, 0};
 };
+
+// The PS1 SPU's Gaussian interpolation table (spu_gauss.inc), scaled to 1.0 = 0x8000.
+const float *spu_gauss() {
+    static const float *table = [] {
+        static const short raw[512] = {
+#include "native_port/audio/spu_gauss.inc"
+        };
+        static float t[512];
+        for (int i = 0; i < 512; ++i) t[i] = raw[i] / 32768.0f;
+        return t;
+    }();
+    return table;
+}
 
 // Adds the playing movie's soundtrack (if any) to out. Caller holds the mutex.
 void mix_movie_locked(Mixer &m, float *out, int frames) {
@@ -283,8 +299,17 @@ void render_locked(Mixer &m, float *out, int frames) {
         for (int i = 0; i < frames; ++i) {
             if (v.src_done && v.frac >= 1.0) break;
             const float t = static_cast<float>(v.frac);
-            float l = v.f0[0] + (v.f1[0] - v.f0[0]) * t;
-            float r = v.f0[1] + (v.f1[1] - v.f0[1]) * t;
+            float l, r;
+            if (v.gauss) {
+                // The SPU's 4-point Gaussian: softer than linear, with far less aliasing ("fizz") on low-rate sounds.
+                const float *g = spu_gauss();
+                const int p = std::min(static_cast<int>(t * 256.0f), 255);
+                l = g[255 - p] * v.h[0][0] + g[511 - p] * v.h[1][0] + g[256 + p] * v.h[2][0] + g[p] * v.h[3][0];
+                r = l;
+            } else {
+                l = v.f0[0] + (v.f1[0] - v.f0[0]) * t;
+                r = v.f0[1] + (v.f1[1] - v.f0[1]) * t;
+            }
             if (v.fade_step != 0.0f) {
                 v.fade_gain += v.fade_step;
                 if (v.fade_gain >= 1.0f) { v.fade_gain = 1.0f; v.fade_step = 0.0f; }
@@ -303,6 +328,9 @@ void render_locked(Mixer &m, float *out, int frames) {
                     v.f1[0] = v.f1[1] = 0.0f;
                     v.src_done = true;
                 }
+                std::memmove(v.h[0], v.h[1], sizeof v.h[0] * 3);
+                v.h[3][0] = v.f1[0];
+                v.h[3][1] = v.f1[1];
             }
         }
         if (v.releasing && v.fade_gain <= 0.0f) {
@@ -415,6 +443,10 @@ bool play(int id, const void *data, std::size_t size, float volume, float pan_de
     if (!stream->next(v->f1[0], v->f1[1])) v->src_done = true;
     v->f0[0] = v->f1[0];
     v->f0[1] = v->f1[1];
+    v->gauss = stream->channels() == 1 && stream->rate() < 44100 && std::getenv("VALKYRIE_LINEAR_RESAMPLE") == nullptr;
+    std::memset(v->h, 0, sizeof v->h);
+    v->h[3][0] = v->f1[0];
+    v->h[3][1] = v->f1[1];
     v->stream = std::move(stream);
     v->volume = volume;
     v->pan_deg = pan_deg;
