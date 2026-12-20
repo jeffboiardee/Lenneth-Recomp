@@ -102,8 +102,8 @@ void trace_items() {
     for (int i = 0; i < 25; ++i) {
         const unsigned char *b = item(i);
         if (b == nullptr) continue;
-        std::fprintf(stderr, "settings: item %2d pos (%.0f, %.0f) touch %d drawn %d\n", i, rd<float>(b, 0x48),
-                     rd<float>(b, 0x4c), b[5], b[0xa1]);
+        std::fprintf(stderr, "settings: item %2d pos (%.0f, %.0f) touch %d drawn %d auto %d count %d\n", i, rd<float>(b, 0x48),
+                     rd<float>(b, 0x4c), b[5], b[0xa1], b[0x1c], rd<std::int32_t>(b, 0x94));
     }
 }
 
@@ -138,6 +138,34 @@ bool settings_nav_adjust(const void *ssae, int dir) {
     g_target[bar] = v;
     g_touch_left = fresh ? kAdjustTouch : kAdjustTouch - 1;  // a repeat keeps the touch going
     return true;
+}
+
+// Every cursor update with the navigation's focus (null when none). A focused volume bar or on/off switch has no
+// press animation to show focus, so its opacity pulses (StInfoSSAE +0x6f alpha, as SetAlpha stores it) while focused.
+namespace {
+unsigned char *g_pulsed = nullptr;  // the bar or switch whose opacity pulses (an item of g_menu), or null
+unsigned g_pulse_phase = 0;
+}  // namespace
+
+void settings_nav_focus(const void *focus) {
+    unsigned char *&pulsed = g_pulsed;
+    unsigned &phase = g_pulse_phase;
+    unsigned char *now = nullptr;
+    if (g_menu != nullptr && focus != nullptr) {
+        for (int i : {6, 7, 8, 9, 10}) {
+            if (item(i) == focus) now = item(i);
+        }
+    }
+    if (pulsed != nullptr && pulsed != now && g_menu != nullptr) pulsed[0x6f] = 0xff;  // blurred: opaque again
+    pulsed = now;
+    if (now == nullptr) {
+        phase = 0;
+        return;
+    }
+    // Two cursor updates per frame: a 1.2 s cycle, starting opaque.
+    constexpr float kPi = 3.14159265f;
+    const float wave = 0.5f + 0.5f * std::cos(2 * kPi * static_cast<float>(phase++ % 144) / 144.0f);
+    now[0x6f] = static_cast<unsigned char>(255.0f * (0.55f + 0.45f * wave));
 }
 
 // Focus moved to a button centred at cy (screen y, down): scrolls the Settings list so it is in view. True when the
@@ -187,6 +215,16 @@ void settings_nav_tick(bool touch_free) {
         const float now = rd<float>(scroll, 0xdc);
         if (now != last) std::fprintf(stderr, "settings: scroll now %.1f (hold %d)\n", now, scroll[0xfe]);
         last = now;
+        static char last_speed[256] = "";
+        char speed[256];
+        int n = 0;
+        for (int i = 2; i <= 5; ++i) {
+            const unsigned char *b = item(i);
+            n += std::snprintf(speed + n, sizeof speed - n, " [%d: %.1f/%d play %d a2 %d a3 %d]", i, rd<float>(b, 0x98),
+                               rd<std::int32_t>(b, 0x94), b[0xa0], b[0xa2], b[0xa3]);
+        }
+        if (std::strcmp(speed, last_speed) != 0) std::fprintf(stderr, "settings: speed%s\n", speed);
+        std::memcpy(last_speed, speed, sizeof speed);
         static int last_tick = -1;
         const int tick = rd<std::int32_t>(g_menu, kTickCounter);
         if (tick != last_tick) std::fprintf(stderr, "settings: bar tick counter %d%s\n", tick, (tick & 7) == 0 ? " (click)" : "");
@@ -201,6 +239,7 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
     g_menu = reinterpret_cast<unsigned char *>(self);
     g_target[0] = g_target[1] = g_target[2] = -1;
     g_touch_left = 0;
+    g_pulsed = nullptr;
     g_reveal_pending = false;
     if (std::getenv("VALKYRIE_SETTINGS_NOBAR") == nullptr) {
         if (auto *scroll = rd<ScrollModule *>(g_menu, 0x270)) ScrollModule_addScrollBar(scroll, 0x271a, 0.0f);
@@ -246,7 +285,10 @@ namespace {
 lift_x01 settings_menu_dtor(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6,
                             uint64_t a7, double d0, double d1, double d2, double d3, double d4, double d5, double d6,
                             double d7) {
-    if (reinterpret_cast<unsigned char *>(a0) == g_menu) g_menu = nullptr;
+    if (reinterpret_cast<unsigned char *>(a0) == g_menu) {
+        g_menu = nullptr;
+        g_pulsed = nullptr;
+    }
     return asm_337f54(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);
 }
 

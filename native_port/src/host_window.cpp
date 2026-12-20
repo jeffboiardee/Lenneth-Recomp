@@ -119,6 +119,9 @@ void to_surface(int wx, int wy, float *x, float *y) {
 }  // namespace
 
 bool host_window_open(const char *title, int width, int height, void **native_window) {
+    // Controller buttons by position, not by label: BUTTON_A is always the south button and BUTTON_B the east one
+    // (Nintendo pads otherwise swap them to match their printed letters). East = cancel / Back in the menus.
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return false;

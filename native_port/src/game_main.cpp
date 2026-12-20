@@ -24,6 +24,7 @@
 void valkyrie_virtual_pad_controller_key(int key, bool pressed);
 bool valkyrie_pad_nav_action(int action);
 void valkyrie_pad_nav_key_up(int action);
+bool valkyrie_pad_nav_has_buttons();
 void valkyrie_pad_nav_touch();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -300,6 +301,17 @@ int nav_action_for(int key) {
 }
 
 void dispatch_key(int key, bool pressed) {
+    // Controller B (the east button: Xbox B, PlayStation circle, Nintendo A) and z cancel in the touch menus: sent as
+    // BACK, like Escape / Backspace. During gameplay (no touch buttons) they stay the pad's B button.
+    if (key == 149) {
+        static bool as_back = false;
+        if (pressed) as_back = valkyrie_pad_nav_has_buttons();
+        if (as_back) {
+            if (!pressed) as_back = false;
+            dispatch_key(6, pressed);
+            return;
+        }
+    }
     static bool shift_down = false;
     if (key == 12 || key == 13) shift_down = pressed;
     if (const int nav = nav_action_for(key)) {

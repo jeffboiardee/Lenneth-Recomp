@@ -33,6 +33,7 @@ int settings_nav_hold_x(const void *ssae, float *x);
 bool settings_nav_adjust(const void *ssae, int dir);
 bool settings_nav_reveal(const void *ssae, float cy, float h);
 void settings_nav_tick(bool touch_free);
+void settings_nav_focus(const void *focus);
 
 namespace {
 
@@ -222,6 +223,15 @@ const Button *step_direction(const Button &from, int dir) {
 // shown = count - 1 - played), which would run through the highlight a second time. Its played count is advanced so
 // the release starts from the frame it was held on.
 const void *g_blurred = nullptr;
+int g_blurred_wait = 0;  // cursor updates since the blur without the release starting
+// A button's animation state just before navigation pressed it (+0x98 frames played, +0xa3 reverse), to put back on
+// blur: Settings shows the chosen text speed as a press animation held at its end.
+struct Rest {
+    const void *ssae = nullptr;
+    float played = 0;
+    unsigned char reverse = 1;
+};
+Rest g_focus_rest, g_blurred_rest;
 
 // The navigation key held down, for Left/Right repeating on a volume bar (host key repeats are not passed on).
 int g_held_action = 0;
@@ -250,15 +260,38 @@ void continue_release_from_hold() {
         return;
     }
     auto *s = static_cast<unsigned char *>(const_cast<void *>(g_blurred));
-    if (s[0xa3] == 0 || s[0xa0] == 0) return;  // release not started yet
+    if (s[0x1c] == 0) {  // no automatic press animation (see hold_press_animation): left to the game
+        g_blurred = nullptr;
+        return;
+    }
     const float skip = (rd<std::int32_t>(s, 0x94) - 1) - held_frame(s);
+    if (s[0xa3] == 0 || s[0xa0] == 0) {  // release not started yet
+        // Buttons that act on touch-down (Settings' text speed) never start their release by themselves: after a
+        // few updates it is started here, backwards from the held frame.
+        if (++g_blurred_wait < 6 || held_frame(s) < 0) return;
+        if (g_blurred_rest.ssae == g_blurred && g_blurred_rest.reverse == 0 && g_blurred_rest.played > 0) {
+            wr<float>(s, 0x98, g_blurred_rest.played);  // it was shown pressed (selected): back to that
+            s[0xa3] = 0;
+            s[0xa0] = 0;
+        } else {
+            s[0xa3] = 1;
+            s[0xa0] = 1;
+            wr<float>(s, 0x98, skip);
+        }
+        g_blurred = nullptr;
+        return;
+    }
     if (held_frame(s) >= 0 && rd<float>(s, 0x98) < skip) wr<float>(s, 0x98, skip);
     g_blurred = nullptr;
 }
 
 void move_focus(const Button *to, int dir = 0) {
     if (to == nullptr || to->ssae == g_nav.focus) return;
-    if (g_nav.focus != nullptr && g_nav.phase == Phase::Hold) g_blurred = g_nav.focus;
+    if (g_nav.focus != nullptr && g_nav.phase == Phase::Hold) {
+        g_blurred = g_nav.focus;
+        g_blurred_wait = 0;
+        g_blurred_rest = g_focus_rest;
+    }
     g_nav.came_from = g_nav.focus;
     g_nav.came_dir = dir;
     g_nav.focus = to->ssae;
@@ -279,6 +312,7 @@ float held_frame(const unsigned char *s) {
 // played (float), +0xa0 playing.
 void hold_press_animation(const void *ssae) {
     auto *s = static_cast<unsigned char *>(const_cast<void *>(ssae));
+    if (s[0x1c] == 0) return;  // no automatic press animation: its animation shows something else (a switch's knob)
     const float at = held_frame(s);
     if (at < 0) return;
     if (rd<float>(s, 0x98) >= at) {
@@ -380,15 +414,29 @@ void pad_nav_apply_cursor() {
     g_seen.clear();
     g_trigger_ok = nullptr;
     settings_nav_tick(g_nav.active && (g_nav.phase == Phase::Gap || g_nav.phase == Phase::Idle));
-    if (!g_nav.active) return;
+    if (!g_nav.active) {
+        settings_nav_focus(nullptr);
+        return;
+    }
     auto *cursor = *reinterpret_cast<unsigned char **>(lift_load(&PTR_s_pInstance_00bc1f68, 0, 8));
     if (cursor == nullptr) return;
     continue_release_from_hold();
 
     const Button *focus = find(g_nav.focus);
+    // A frame with no buttons at all (the game skipped its hit tests) keeps the focus where it was; it is dropped
+    // only when other buttons show and it is not among them (the screen changed).
+    static Button last_focus{};
+    static int empty_updates = 0;
+    empty_updates = g_buttons.empty() ? empty_updates + 1 : 0;
+    if (focus == nullptr && g_nav.focus != nullptr && empty_updates <= 8 && last_focus.ssae == g_nav.focus) {
+        g_buttons.push_back(last_focus);  // up to 8 cursor updates (4 frames); a longer gap means the buttons left
+        focus = &g_buttons.back();
+    }
     const int action = g_nav.pending;
     g_nav.pending = 0;
     if (focus == nullptr) {
+        if (g_nav.focus != nullptr && std::getenv("VALKYRIE_NAV_TRACE") != nullptr)
+            std::fprintf(stderr, "nav: focus %p lost (%zu buttons, action %d)\n", g_nav.focus, g_buttons.size(), action);
         g_nav.focus = nullptr;
         if (action != 0) {
             move_focus(first_button());  // the first key press focuses the first button
@@ -406,6 +454,8 @@ void pad_nav_apply_cursor() {
         repeat_held_adjust(focus->ssae);
     }
     focus = find(g_nav.focus);
+    if (focus != nullptr) last_focus = *focus;
+    settings_nav_focus(focus != nullptr ? focus->ssae : nullptr);
     static const bool trace = std::getenv("VALKYRIE_NAV_TRACE") != nullptr;
     if (trace && action != 0) {
         std::fprintf(stderr, "nav: action %d, %zu buttons, focus %p\n", action, g_buttons.size(), g_nav.focus);
@@ -450,6 +500,10 @@ void pad_nav_apply_cursor() {
                 lift_fcall(kMenuSoundPlay, 2);
                 g_nav.chime = false;
             }
+            {
+                const auto *s = static_cast<const unsigned char *>(focus->ssae);
+                g_focus_rest = Rest{focus->ssae, rd<float>(s, 0x98), s[0xa3]};
+            }
             write_slot0(cursor, *focus, true, true, false);
             g_nav.phase = Phase::Hold;
             break;
@@ -485,6 +539,9 @@ bool valkyrie_pad_nav_action(int action) {
     g_nav.pending = action;
     return true;
 }
+
+// True while the screen has touch buttons (the menus), so controller B is used as Back.
+bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty(); }
 
 // A navigation key was let go (host input): stops its repeat.
 void valkyrie_pad_nav_key_up(int action) {
