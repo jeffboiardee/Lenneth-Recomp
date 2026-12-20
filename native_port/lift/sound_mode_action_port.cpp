@@ -29,10 +29,24 @@ struct Arrow {
 constexpr Arrow kArrows[2] = {{0x118, 0x128, 0x12c}, {0x120, 0x130, 0x134}};
 int g_hold[2] = {0, 0};
 
+// The panel's text labels (StInfoSSAE at menu +0xc0): 1 is the track title between the arrows, 2 the title of the song
+// playing, in the lower panel, which repeats it. Label 2 is kept at opacity 0: CSprSSBP::drawSprites multiplies every
+// label's alpha by the top byte of the label's own ARGB each frame (entries of 0x50 bytes from +0x8d8, ARGB at +0x30).
+void hide_playing_title(const unsigned char *menu) {
+    constexpr int kPlayingTitle = 2;
+    unsigned char *panel;
+    std::memcpy(&panel, menu + 0xc0, sizeof panel);
+    if (panel == nullptr) return;
+    std::int32_t labels;
+    std::memcpy(&labels, panel + 0x30d0, sizeof labels);
+    if (labels > kPlayingTitle) panel[0x8d8 + kPlayingTitle * 0x50 + 0x33] = 0;
+}
+
 lift_x01 sound_mode_action(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6,
                            uint64_t a7, double d0, double d1, double d2, double d3, double d4, double d5, double d6,
                            double d7) {
     auto *m = reinterpret_cast<unsigned char *>(a0);
+    hide_playing_title(m);
     for (int k = 0; k < 2; ++k) {
         unsigned char *s;
         std::memcpy(&s, m + kArrows[k].ssae, sizeof s);

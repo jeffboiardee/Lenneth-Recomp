@@ -62,6 +62,7 @@ Each worker has its own git worktree and branch, and the main worker merges the 
 - **2026-12-19 (crash fixes, menus):**
   - Crashes fixed: Sound Mode play (`changePlayMode`, a hand-ported `%d` formatter), Movie Gallery movies 5, 7, 9, 12 (`FldMovieSubTitle::drawBody`), the Prologue run a second time (`pspAt3*`, `pspAt3SetDecodeBuf` hand-ported), opening a Voice Collection card (`CMenuLibVoicePlay`), and "Close the app?" -> Yes (`AndroidManager::appTerminate` now closes the window).
   - Sound Mode: a track arrow while a song plays switches to the new track from its start.
+  - Sound Mode: the title of the song playing in the lower panel, a repeat of the one between the arrows, is kept at opacity 0 (`sound_mode_action_port.cpp`).
   - Movie subtitles advance once per presented frame (they ran at double speed in the gallery).
   - Settings: no click while changing BGM / SE / Voice volume. The New Game jingle follows the BGM setting (the original plays it at SE volume).
   - Navigation: held Up/Down moves through a list (after 0.4 s, every 0.12 s, stopping at the end); the controller's right stick scrolls lists like the mouse wheel.
