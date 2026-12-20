@@ -196,6 +196,17 @@ bool host_window_pump(const HostInputSink &sink) {
                 if (sink.touch) sink.touch(1, 0, x, y);
                 break;
             }
+            case SDL_MOUSEWHEEL: {
+                if (e.wheel.which == SDL_TOUCH_MOUSEID || !sink.wheel) break;
+                float dy = e.wheel.preciseY;
+                if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) dy = -dy;
+                int mx = 0, my = 0, ww = 1, wh = 1;
+                SDL_GetMouseState(&mx, &my);
+                SDL_GetWindowSize(SDL_GetWindowFromID(e.wheel.windowID), &ww, &wh);
+                // SDL: positive y = away from the user (scroll up); the sink wants positive = down the list.
+                sink.wheel(static_cast<float>(mx) / ww, static_cast<float>(my) / wh, -dy);
+                break;
+            }
             case SDL_FINGERDOWN:
             case SDL_FINGERMOTION:
             case SDL_FINGERUP: {

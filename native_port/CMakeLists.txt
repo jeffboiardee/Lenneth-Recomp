@@ -311,6 +311,10 @@ set(LIFT_GAME_EXCLUDED
     0x43781c 0x437f54
     # CMenuLibSound ctor and D2: compiled inside lift/sound_mode_nav_port.cpp / sound_mode_nav_dtor_port.cpp.
     0x428d60 0x4296c4
+    # CMenuLibMovie ctor and D2: compiled inside lift/movie_gallery_nav_port.cpp / movie_gallery_nav_dtor_port.cpp.
+    0x42fd40 0x430190
+    # ScrollModule::update and dtor: compiled inside lift/scroll_nav_port.cpp (focus reveal, mouse wheel).
+    0x4b5280 0x4b40c0
     # Lib_MultiInput::initMultiTouch: byte-wide DAT_ reads truncate the bind member pointers; hand-ported in
     # lift/lib_multi_input_init_port.cpp.
     0x40254c

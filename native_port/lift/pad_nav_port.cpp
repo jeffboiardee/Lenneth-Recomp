@@ -34,8 +34,10 @@
 int settings_nav_hold_x(const void *ssae, float *x);
 bool settings_nav_adjust(const void *ssae, int dir);
 bool settings_nav_reveal(const void *ssae, float cy, float h);
+bool scroll_nav_reveal(const void *ssae, float cy, float h);
 void settings_nav_tick(bool touch_free);
 void settings_nav_focus(const void *focus);
+void movie_gallery_nav_focus(const void *focus);
 int settings_nav_switch(const void *ssae, int dir);
 bool sound_mode_nav_arrow(const void *ssae, int dir);
 
@@ -333,7 +335,7 @@ void move_focus(const Button *to, int dir = 0) {
     g_nav.chime = true;
     g_nav.parked = false;
     g_nav.confirm_after_press = false;
-    settings_nav_reveal(to->ssae, to->cy, to->h);
+    if (!settings_nav_reveal(to->ssae, to->cy, to->h)) scroll_nav_reveal(to->ssae, to->cy, to->h);
 }
 
 // The frame the press animation is held on (see kHoldShare), or -1 when the animation is too short.
@@ -507,6 +509,7 @@ void pad_nav_apply_cursor() {
     settings_nav_tick(g_nav.active && (g_nav.phase == Phase::Gap || g_nav.phase == Phase::Idle));
     if (!g_nav.active) {
         settings_nav_focus(nullptr);
+        movie_gallery_nav_focus(nullptr);
         return;
     }
     auto *cursor = *reinterpret_cast<unsigned char **>(lift_load(&PTR_s_pInstance_00bc1f68, 0, 8));
@@ -555,6 +558,7 @@ void pad_nav_apply_cursor() {
     focus = find(g_nav.focus);
     if (focus != nullptr) last_focus = *focus;
     settings_nav_focus(focus != nullptr ? focus->ssae : nullptr);
+    movie_gallery_nav_focus(focus != nullptr ? focus->ssae : nullptr);
     static const bool trace = std::getenv("VALKYRIE_NAV_TRACE") != nullptr;
     if (trace && action != 0) {
         std::fprintf(stderr, "nav: action %d, %zu buttons, focus %p\n", action, g_buttons.size(), g_nav.focus);

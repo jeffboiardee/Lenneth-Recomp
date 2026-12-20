@@ -10,6 +10,9 @@ struct HostInputSink {
     std::function<void(int phase, int id, float x, float y)> touch;
     // key: cocos2d::EventKeyboard::KeyCode value.
     std::function<void(int key, bool pressed)> key;
+    // Mouse wheel: notches (positive = turned down / towards the end of a list) with the pointer at (x, y), fractions
+    // of the window (0..1, origin top-left).
+    std::function<void(float x, float y, float notches)> wheel;
 };
 
 // Opens a window whose drawable is width x height pixels. On success *native_window is the EGLNativeWindowType

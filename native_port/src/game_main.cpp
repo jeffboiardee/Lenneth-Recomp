@@ -25,6 +25,8 @@ void valkyrie_virtual_pad_controller_key(int key, bool pressed);
 bool valkyrie_pad_nav_action(int action);
 void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
+void valkyrie_scroll_wheel(float x, float y, float notches);
+void valkyrie_scroll_frame();
 void valkyrie_pad_nav_touch();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -346,6 +348,7 @@ void dispatch_key(int key, bool pressed) {
 struct ScriptedInput {
     int frame;
     bool is_key;
+    bool is_wheel;  // <frame>:wheel:<notches>,<y>: the mouse wheel turned at screen (640, y), positive = down
     int key;
     float x, y;
 };
@@ -368,6 +371,7 @@ std::vector<ScriptedInput> scripted_input_from_env() {
         char kind[8] = {};
         if (std::sscanf(item.c_str(), "%d:%7[a-z]:%f,%f", &in.frame, kind, &in.x, &in.y) >= 3) {
             in.is_key = std::string(kind) == "key";
+            in.is_wheel = std::string(kind) == "wheel";
             in.key = static_cast<int>(in.x);
             out.push_back(in);
         } else {
@@ -417,7 +421,9 @@ void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
         }
         std::fprintf(stderr, "scripted input: frame %d %s %s\n", frame + 1, in.is_key ? "key" : "tap",
                      down ? "down" : "up");
-        if (in.is_key) {
+        if (in.is_wheel) {
+            if (down) valkyrie_scroll_wheel(0.5f, in.y / 720.0f, in.x);
+        } else if (in.is_key) {
             dispatch_key(in.key, down);
         } else {
             dispatch_touch(down ? 0 : 2, 0, in.x, in.y);
@@ -545,7 +551,7 @@ int main(int argc, char** argv) {
     // VALKYRIE_FRAMES, if set), presenting each frame. Both are paced to 60 Hz: the game logic is frame-based.
     const char* frames_env = std::getenv("VALKYRIE_FRAMES");
     const int frame_count = windowed && (frames_env == nullptr || *frames_env == '\0') ? -1 : frame_count_from_env();
-    const HostInputSink sink{dispatch_touch, dispatch_key};
+    const HostInputSink sink{dispatch_touch, dispatch_key, valkyrie_scroll_wheel};
     const std::vector<ScriptedInput> script = scripted_input_from_env();
     using Clock = std::chrono::steady_clock;
     auto next_frame = Clock::now();
@@ -559,6 +565,7 @@ int main(int argc, char** argv) {
             dump_node(dir != nullptr ? *reinterpret_cast<unsigned char**>(dir + 0x140) : nullptr, 0);
         }
         native_render();
+        valkyrie_scroll_frame();
         if (windowed) {
             eglSwapBuffers(g_display, g_surface);
         } else {
