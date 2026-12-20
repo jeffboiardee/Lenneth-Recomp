@@ -929,7 +929,10 @@ def translate(vaddr, size, lines, byname, callees=None):
                     continue
                 if va is None: raise Unsupported('call target ' + name)
                 if callees is not None: callees.add(va)
-                emit_call('0x%xUL' % va, float_params(name), fret_kind(a_), name, stack_args(name))
+                # FUN_ targets (local helpers) have no signature: pass d0-d7 whole, as a typed direct call, so float
+                # arguments arrive (subGuDrawArray's UV scale helper FUN_3db09c takes s0/s1)
+                nf_ = 'dddddddd' if name.startswith('FUN_') else float_params(name)
+                emit_call('0x%xUL' % va, nf_, fret_kind(a_), name, stack_args(name))
             if tail: out.append('  return RET;')
             continue
         if op == 'ret':

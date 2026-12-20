@@ -17,7 +17,7 @@
 //     38 -> block C (0x3fc944)   flags 9
 //     54 -> return (0x3fc984)    flags 4..7
 // All paths locate the pixel descriptor (x, y, w, h as halfwords at +8..+0xb of `d`), reject dimensions
-// above 0x800, optionally fill in a missing size word, shift the header up by 3 bytes and set flags = 0x10.
+// above 0x800, optionally fill in a missing size word, shift the header up by 4 bytes and set flags = 0x10.
 
 namespace {
 
@@ -106,9 +106,11 @@ void VtxCheck_changeToTim(VtxCheck *self_) {
         const std::int32_t h = rd<std::int16_t>(self + 0xe);
         wr<std::uint32_t>(self + 4, static_cast<std::uint32_t>(w * h * 2 + 0xc));
     }
-    const long shift = header - self;  // bytes moved up by 3 (backwards byte copy in the original)
+    // 0x3fc910: a backwards byte copy, self[k + 3] = self[k - 1] for k = shift .. 1, i.e. the first
+    // `shift` bytes move up by 4 (over the 0x30 marker word), then flags becomes the TIM id 0x10.
+    const long shift = header - self;
     if (shift >= 1) {
-        std::memmove(self + 3, self, static_cast<std::size_t>(shift));
+        std::memmove(self + 4, self, static_cast<std::size_t>(shift));
     }
     wr<std::uint32_t>(self, 0x10);
 }

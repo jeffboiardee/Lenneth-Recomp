@@ -488,7 +488,7 @@ LAB_0099e52c:
           do {
             *(int *)(lVar80 + lVar75 * 4) =
                  (int)((long)(int)(uint)*(ushort *)(*pauVar76 + lVar75 * 2) *
-                       (long)(int)(short)(&DAT_00a6ae50)[lVar75] + 0x800 >> 0xc);
+                       (long)(int)((const short *)&DAT_00a6ae50)[lVar75] + 0x800 >> 0xc);
             lVar75 = lVar75 + 1;
           } while (lVar75 != 0x40);
         }

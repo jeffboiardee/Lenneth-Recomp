@@ -156,13 +156,13 @@ L_3e5454:;
   if ((uint32_t)x[8] == 0) goto L_3e5474;
   { uint8_t t = 0; memcpy(&t, (const void *)((x[19] + (92))), 1); x[1] = (uint64_t)t; }
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3e62f0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // FUN_3e62f0
+  { lift_x01 r_ = ((lift_x01 (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, double, double, double, double, double, double, double, double))lift_resolve((unsigned long)(0x3e62f0UL)))(x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7])); x[0] = r_.a; x[1] = r_.b; }  // FUN_3e62f0
   goto L_3e5480;
 L_3e5474:;
   { uint8_t t = 0; memcpy(&t, (const void *)((x[19] + (92))), 1); x[1] = (uint64_t)t; }
   { uint16_t t = 0; memcpy(&t, (const void *)((x[21] + (36))), 2); x[0] = (uint64_t)t; }
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3e6258UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // FUN_3e6258
+  { lift_x01 r_ = ((lift_x01 (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, double, double, double, double, double, double, double, double))lift_resolve((unsigned long)(0x3e6258UL)))(x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7])); x[0] = r_.a; x[1] = r_.b; }  // FUN_3e6258
 L_3e5480:;
   { uint8_t t = 0; memcpy(&t, (const void *)((x[19] + (93))), 1); x[8] = (uint64_t)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)((x[20] + (12))), 4); x[24] = (uint64_t)t; }
@@ -344,7 +344,7 @@ L_3e5620:;
   { uint32_t t = 0; memcpy(&t, (const void *)(((x[19] + (124))) + 0), 4); v[0] = (u128)t; }
   { uint32_t t = 0; memcpy(&t, (const void *)(((x[19] + (124))) + 4), 4); v[1] = (u128)t; }
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3db09cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // FUN_3db09c
+  { lift_x01 r_ = ((lift_x01 (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, double, double, double, double, double, double, double, double))lift_resolve((unsigned long)(0x3db09cUL)))(x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f64(v[0]), lift_f64(v[1]), lift_f64(v[2]), lift_f64(v[3]), lift_f64(v[4]), lift_f64(v[5]), lift_f64(v[6]), lift_f64(v[7])); x[0] = r_.a; x[1] = r_.b; }  // FUN_3db09c
   { uint64_t t = 0; memcpy(&t, (const void *)(x[23]), 8); x[0] = (uint64_t)t; }
   x[1] = (uint32_t)(0x5ULL);
   x[2] = (uint32_t)(0x4ULL);
