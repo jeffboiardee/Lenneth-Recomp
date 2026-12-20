@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "native_port/audio/custom_ost.h"
 #include "native_port/audio/sound_mixer.h"
 #include "native_port/lift/data_image.h"
 #include "native_port/lift/fn_table.h"
@@ -29,6 +30,8 @@
 // picks the first SE player that is STOP or PLAYEND; volumes/pans are computed with the original formulas.
 // Deviations: stop() reports STOP at once instead of pumping criAtomEx_ExecuteMain; data buffers that
 // the original hands to LazyFreeManager are freed at once (the mixer keeps its own copy).
+
+int valkyrie_cpk_id_of_buffer(const void *buffer, std::size_t size);  // lib_cpk_manager_load_file_id_port.cpp
 
 namespace {
 
@@ -170,7 +173,10 @@ int play_bgm(void *self, int slot, void *data, int size, int pan, float volume) 
     if (v < 0) return slot;
     valkyrie::audio::stop(v);
     valkyrie::audio::set_pause(v, false);
-    valkyrie::audio::play(v, data, static_cast<std::size_t>(size), clamp01(volume * 0x1p-15f), pan_angle(pan));
+    // Which Sound Mode track this is (by the soundData.cpk ID the buffer was loaded from), for a custom soundtrack.
+    const int track = valkyrie::audio::custom_ost_track_of_cpk_id(
+        valkyrie_cpk_id_of_buffer(data, static_cast<std::size_t>(size)));
+    valkyrie::audio::play(v, data, static_cast<std::size_t>(size), clamp01(volume * 0x1p-15f), pan_angle(pan), track);
     return slot;
 }
 

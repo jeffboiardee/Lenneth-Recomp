@@ -420,7 +420,17 @@ endif()
 # clHCA (third_party/clhca, ISC licence, from vgmstream) and SDL2 audio output. No CRI code is used.
 add_library(valkyrie_clhca STATIC third_party/clhca/clhca.c)
 target_link_libraries(valkyrie_game PRIVATE valkyrie_clhca)
-target_sources(valkyrie_game PRIVATE audio/sound_mixer.cpp)
+target_sources(valkyrie_game PRIVATE audio/sound_mixer.cpp audio/custom_ost.cpp)
+# Custom soundtrack files (audio/custom_ost.cpp): FFmpeg's libavformat / libswresample decode mp3, wav, flac, ogg.
+if(PKG_CONFIG_FOUND)
+    pkg_check_modules(VALKYRIE_FFMPEG_AUDIO IMPORTED_TARGET libavformat libavcodec libavutil libswresample)
+endif()
+if(VALKYRIE_FFMPEG_AUDIO_FOUND)
+    target_link_libraries(valkyrie_game PRIVATE PkgConfig::VALKYRIE_FFMPEG_AUDIO)
+    set_source_files_properties(audio/custom_ost.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG_AUDIO=1)
+else()
+    message(WARNING "FFmpeg (libavformat, libswresample) not found: custom soundtrack files will not play")
+endif()
 # Optional PS1 sound effects imported from the player's own discs (ps1/ps1_sounds.h).
 target_sources(valkyrie_game PRIVATE ps1/disc_image.cpp ps1/ps1_sounds.cpp)
 if(APPLE)

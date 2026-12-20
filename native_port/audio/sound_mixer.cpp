@@ -1,4 +1,5 @@
 #include "native_port/audio/sound_mixer.h"
+#include "native_port/audio/custom_ost.h"
 #include "native_port/movie/movie_audio.h"
 #include "native_port/ps1/ps1_sounds.h"
 
@@ -56,13 +57,19 @@ public:
         return true;
     }
     bool replaced() const { return !pcm_.empty(); }
+    // A player-supplied track (custom_ost.h) plays instead of the HCA: 48 kHz stereo, looping the whole file.
+    void set_custom(std::shared_ptr<CustomPcm> custom) {
+        custom_ = std::move(custom);
+        custom_pos_ = 0;
+    }
 
-    int channels() const { return static_cast<int>(info_.channelCount); }
-    int rate() const { return static_cast<int>(info_.samplingRate); }
+    int channels() const { return custom_ ? 2 : static_cast<int>(info_.channelCount); }
+    int rate() const { return custom_ ? kOutputRate : static_cast<int>(info_.samplingRate); }
     void set_loop_limit(int count) { loops_left_ = count; }
 
     // Writes one source frame as stereo. Returns false at the end of the stream.
     bool next(float &l, float &r) {
+        if (custom_) return next_custom(l, r);
         const bool loop = info_.loopEnabled && loops_left_ != -2 && loops_left_ != 0;
         const unsigned end = loop ? info_.loopEndSample : info_.sampleCount;
         if (pos_ >= end) {
@@ -88,6 +95,25 @@ public:
     }
 
 private:
+    bool next_custom(float &l, float &r) {
+        bool finished = false;
+        std::size_t n = custom_->available(&finished);
+        if (custom_pos_ >= n) {
+            if (!finished || n == 0) {  // still decoding (or nothing yet): silence until the frames arrive
+                l = r = 0.0f;
+                return !(finished && n == 0);
+            }
+            if (loops_left_ == 0 || loops_left_ == -2) return false;
+            if (loops_left_ > 0) --loops_left_;
+            custom_pos_ = 0;
+        }
+        const std::int16_t *f = custom_->frames() + custom_pos_ * 2;
+        l = f[0] / 32768.0f;
+        r = f[1] / 32768.0f;
+        ++custom_pos_;
+        return true;
+    }
+
     struct Deleter {
         void operator()(clHCA *p) const { clHCA_delete(p); }
     };
@@ -135,6 +161,8 @@ private:
     unsigned pos_ = 0;  // samples produced, after the encoder delay
     int loops_left_ = -1;
     std::vector<float> pcm_;  // an imported PS1 sound playing in place of the HCA, or empty
+    std::shared_ptr<CustomPcm> custom_;  // a player-supplied track playing in place of the HCA, or null
+    std::size_t custom_pos_ = 0;
 };
 
 struct Voice {
@@ -351,13 +379,21 @@ Voice *voice_at(int id) {
 
 }  // namespace
 
-bool play(int id, const void *data, std::size_t size, float volume, float pan_deg) {
+bool play(int id, const void *data, std::size_t size, float volume, float pan_deg, int music_track) {
     Mixer &m = mixer();
     // Copy and parse outside the lock: the game may free its buffer as soon as this returns.
     auto stream = std::make_unique<HcaStream>();
     const bool ok = data != nullptr && size != 0 &&
                     stream->open(std::vector<unsigned char>(static_cast<const unsigned char *>(data),
                                                             static_cast<const unsigned char *>(data) + size));
+    if (ok && music_track > 0) {
+        if (const std::string path = custom_ost_file(music_track); !path.empty()) {
+            if (auto pcm = custom_ost_open(path)) {
+                std::fprintf(stderr, "[audio] custom OST: track %d plays %s\n", music_track, path.c_str());
+                stream->set_custom(std::move(pcm));
+            }
+        }
+    }
     std::lock_guard<std::mutex> lock(m.mu);
     ensure_initialised(m);
     Voice *v = voice_at(id);

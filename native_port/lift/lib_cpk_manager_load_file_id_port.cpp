@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 #include "native_port/lift/cpk_archive.h"
@@ -18,6 +19,27 @@
 //
 // Layout (from the decompile): self+0x58 = file size (written, returned as int), self+0x88 = loader
 // handle (left 0 here: no loader exists), self+0x90 = loader status (left untouched).
+
+// The soundData.cpk IDs of the music buffers handed out (HCA files over 64 KiB), by address and size, so the sound
+// manager can tell which track it is asked to play (custom soundtrack, audio/custom_ost.h).
+namespace {
+std::mutex g_loaded_mu;
+struct Loaded {
+    const void *buffer;
+    std::size_t size;
+    int id;
+};
+Loaded g_loaded[8];
+unsigned g_loaded_next = 0;
+}  // namespace
+
+int valkyrie_cpk_id_of_buffer(const void *buffer, std::size_t size) {
+    std::lock_guard<std::mutex> lock(g_loaded_mu);
+    for (const Loaded &l : g_loaded) {
+        if (l.buffer == buffer && l.size == size) return l.id;
+    }
+    return -1;
+}
 
 undefined4 fine_lib_Lib_CPKManager_loadFileIDsub(Lib_CPKManager *self, int archive_index, int file_id, void **out, bool /*async*/) {
     auto *base = reinterpret_cast<unsigned char *>(self);
@@ -52,6 +74,10 @@ undefined4 fine_lib_Lib_CPKManager_loadFileIDsub(Lib_CPKManager *self, int archi
     }
     std::memcpy(buffer, bytes.data(), bytes.size());
     *out = buffer;
+    if (bytes.size() > 0x10000 && std::memcmp(bytes.data(), "HCA", 3) == 0) {
+        std::lock_guard<std::mutex> lock(g_loaded_mu);
+        g_loaded[g_loaded_next++ % 8] = Loaded{buffer, bytes.size(), file_id};
+    }
     if (std::getenv("VALKYRIE_TRACE_CPK")) {
         std::fprintf(stderr, "[valkyrie] loadFileIDsub archive=%d id=%d size=%zu comp=%u first=%02x%02x%02x%02x %02x%02x%02x%02x\n", archive_index, file_id, bytes.size(), entry->compressed_size, bytes[0], bytes.size() > 1 ? bytes[1] : 0, bytes.size() > 2 ? bytes[2] : 0, bytes.size() > 3 ? bytes[3] : 0, bytes.size() > 4 ? bytes[4] : 0, bytes.size() > 5 ? bytes[5] : 0, bytes.size() > 6 ? bytes[6] : 0, bytes.size() > 7 ? bytes[7] : 0);
     }

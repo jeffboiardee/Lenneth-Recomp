@@ -28,7 +28,9 @@ enum Status : int { kStop = 0, kPrep = 1, kPlaying = 2, kPlayEnd = 3, kError = 4
 
 // Starts `voice` on a copy of the HCA file at data[0..size). volume is linear 0..1, pan_deg the CRI 3D pan angle
 // (-90 = left, 0 = centre, +90 = right). Returns false (voice left stopped) if the data is not decodable HCA.
-bool play(int voice, const void *data, std::size_t size, float volume, float pan_deg);
+// music_track: the Sound Mode track (1-based) this HCA is, or 0; a player-supplied file for that track
+// (audio/custom_ost.h) then plays instead, from its start, looping the whole file.
+bool play(int voice, const void *data, std::size_t size, float volume, float pan_deg, int music_track = 0);
 // Stops the voice (fading out over the fade-out time if a fader is attached). Its status becomes kStop.
 void stop(int voice);
 int status(int voice);
