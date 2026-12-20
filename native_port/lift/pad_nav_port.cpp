@@ -749,6 +749,21 @@ bool valkyrie_pad_nav_action(int action) {
 // True while the screen has touch buttons (the menus), so controller B is used as Back.
 bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty(); }
 
+// The floating previous (side -1) / next (side 1) page arrow at the screen's left / right edge, vertically centred
+// (the Voice Collection play page): its centre in surface pixels, for PageUp / PageDown and L1 / R1 to tap.
+bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y) {
+    const Button *best = nullptr;
+    for (const Button &b : g_buttons) {
+        const bool at_edge = side < 0 ? b.cx < view_w * 0.1f : b.cx > view_w * 0.9f;
+        if (!at_edge || std::fabs(b.cy - view_h / 2.0f) > view_h / 6.0f) continue;
+        if (best == nullptr || std::fabs(b.cy - view_h / 2.0f) < std::fabs(best->cy - view_h / 2.0f)) best = &b;
+    }
+    if (best == nullptr) return false;
+    *x = best->cx;
+    *y = best->cy;
+    return true;
+}
+
 // A navigation key was let go (host input): stops its repeat.
 void valkyrie_pad_nav_key_up(int action) {
     if (action == g_held_action) g_held_action = 0;

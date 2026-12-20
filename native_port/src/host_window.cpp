@@ -21,7 +21,7 @@
 // setting); SPACE = START; ALT = SELECT; SHIFT/RSHIFT = L1/R1; CTRL/RCTRL = L2/R2; TAB ESC F1 F2 BACKSPACE = menus.
 namespace keycode {
 constexpr int kEscape = 6, kTab = 8, kReturn = 10, kShift = 12, kRightShift = 13, kCtrl = 14,
-              kRightCtrl = 15, kAlt = 16, kRightAlt = 17, kLeft = 26, kRight = 27, kUp = 28, kDown = 29, kF1 = 47,
+              kRightCtrl = 15, kAlt = 16, kRightAlt = 17, kPageUp = 22, kPageDown = 25, kLeft = 26, kRight = 27, kUp = 28, kDown = 29, kF1 = 47,
               kSpace = 59, kDigit0 = 76, kLetterA = 124;
 }  // namespace keycode
 
@@ -48,6 +48,8 @@ int cocos_key(SDL_Keycode k) {
         case SDLK_RSHIFT: return kRightShift;
         case SDLK_LCTRL: return kCtrl;
         case SDLK_RCTRL: return kRightCtrl;
+        case SDLK_PAGEUP: return kPageUp;      // previous page (side arrow), else L1 (game_main.cpp)
+        case SDLK_PAGEDOWN: return kPageDown;  // next page (side arrow), else R1
         case SDLK_LALT: return kAlt;
         case SDLK_RALT: return kRightAlt;
         case SDLK_LEFT: return kLeft;
@@ -75,8 +77,8 @@ int pad_key(Uint8 button) {
         case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return kDown;
         case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return kLeft;
         case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return kRight;
-        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return kShift;
-        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return kRightShift;
+        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return kPageUp;     // L1 / LB: previous page, or the pad's L1
+        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return kPageDown;  // R1 / RB: next page, or the pad's R1
         case SDL_CONTROLLER_BUTTON_START: return kSpace;
         case SDL_CONTROLLER_BUTTON_BACK: return kAlt;
         default: return -1;

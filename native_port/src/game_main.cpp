@@ -28,6 +28,7 @@ void valkyrie_virtual_pad_controller_key(int key, bool pressed);
 bool valkyrie_pad_nav_action(int action);
 void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
+bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y);
 void valkyrie_scroll_wheel(float x, float y, float notches);
 void valkyrie_scroll_stick(float notches);
 bool valkyrie_app_terminate_requested();
@@ -287,6 +288,8 @@ int controller_key_for(int key) {
         case 142: return 1008;           // s: BUTTON_Y
         case 12: return 1015;            // Shift: LEFT_SHOULDER
         case 13: return 1016;            // right Shift: RIGHT_SHOULDER
+        case 22: return 1015;            // PageUp (controller L1 / LB): LEFT_SHOULDER
+        case 25: return 1016;            // PageDown (controller R1 / RB): RIGHT_SHOULDER
         case 14: return 1017;            // Ctrl: LEFT_TRIGGER
         case 15: return 1018;            // right Ctrl: RIGHT_TRIGGER
         default: return 0;
@@ -324,6 +327,38 @@ void dispatch_key(int key, bool pressed) {
         if (!pressed && as_tap[key]) {
             as_tap[key] = false;
             dispatch_touch(2, 0, g_view_width / 2.0f, g_view_height / 2.0f);
+            return;
+        }
+    }
+    // Back (controller B / z, Escape / Backspace) while a movie plays: a tap in the middle of the screen too, so it
+    // does what a tap does (the Movie Gallery's movies end on a tap) instead of reaching the menu underneath.
+    if (key == 149 || key == 6) {
+        static bool as_tap[256] = {};
+        if (pressed && valkyrie_movie_playing()) {
+            as_tap[key] = true;
+            dispatch_touch(0, 0, g_view_width / 2.0f, g_view_height / 2.0f);
+            return;
+        }
+        if (!pressed && as_tap[key]) {
+            as_tap[key] = false;
+            dispatch_touch(2, 0, g_view_width / 2.0f, g_view_height / 2.0f);
+            return;
+        }
+    }
+    // PageUp / PageDown (controller L1 / R1) on a screen with floating previous / next page arrows at its sides (the
+    // Voice Collection play page): a tap on the arrow. Elsewhere they are the pad's L1 / R1.
+    if (key == 22 || key == 25) {
+        static bool tapped[2] = {};
+        static float tap_x[2], tap_y[2];
+        const int i = key == 25;
+        if (pressed && valkyrie_pad_nav_side_arrow(i ? 1 : -1, g_view_width, g_view_height, &tap_x[i], &tap_y[i])) {
+            tapped[i] = true;
+            dispatch_touch(0, 0, tap_x[i], tap_y[i]);
+            return;
+        }
+        if (!pressed && tapped[i]) {
+            tapped[i] = false;
+            dispatch_touch(2, 0, tap_x[i], tap_y[i]);
             return;
         }
     }

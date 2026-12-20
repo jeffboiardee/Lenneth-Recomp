@@ -57,7 +57,8 @@ Each worker has its own git worktree and branch, and the main worker merges the 
   - Movie subtitles advance once per presented frame (they ran at double speed in the gallery).
   - Settings: no click while changing BGM / SE / Voice volume. The New Game jingle follows the BGM setting (the original plays it at SE volume).
   - Navigation: held Up/Down moves through a list (after 0.4 s, every 0.12 s, stopping at the end); the controller's right stick scrolls lists like the mouse wheel.
-  - Open: Back during a gallery movie (reported as acting like confirm; not reproduced headless).
+  - Back (controller B / Escape / Backspace) during a movie is a tap in the middle of the screen (ends a gallery movie).
+  - Voice Collection: leaving the voice page no longer crashes (`CMenuLibVoicePlay` destructors). PageUp / PageDown and controller L1 / R1 tap the floating previous / next arrows (outside such screens they stay the pad's L1 / R1).
 
 - **2026-12-19 (aspect ratios):**
   - The picture can take other shapes than 16:9, as in the original: Auto (the screen's shape, the default), 4:3, 16:10, 16:9, 21:9, 32:9. F10 or Cmd+Ctrl+A asks for one (saved in `display.cfg`, used from the next start); `./play.sh --aspect 21:9` sets it for one run. Headless runs stay 16:9 unless told otherwise.
