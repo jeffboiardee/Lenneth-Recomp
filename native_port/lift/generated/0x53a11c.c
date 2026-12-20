@@ -61,7 +61,7 @@ L_43a170:;
   { uint64_t t = 0; memcpy(&t, (const void *)((x[10] + (464))), 8); x[10] = (uint64_t)t; }
 L_43a178:;
   x[10] = x[10] + x[11];
-  { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)((0x20ULL << 12)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[9]), b = (uint32_t)(0x20000ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if ((((uint32_t)x[1] >> 19) & 1) != 0) goto L_43a1a4;
   if (fz) goto L_43a1c0;
   if ((uint32_t)x[9] != 0) goto L_43a214;

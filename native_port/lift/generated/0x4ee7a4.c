@@ -159,8 +159,8 @@ L_3ee920:;
   v[7] = lift_vshift(v[3], 0, 32, 4, 16);  // shl
   v[4] = lift_vshift(v[2], 1, 32, 4, 16);  // ushr
   v[5] = lift_vshift(v[3], 1, 32, 4, 16);  // ushr
-  v[2] = v[2] & ~ ((((u128)0xff00ff00ff00ffULL) << 64) | (u128)0xff00ff00ff00ffULL);
-  v[3] = v[3] & ~ ((((u128)0xff00ff00ff00ffULL) << 64) | (u128)0xff00ff00ff00ffULL);
+  v[2] = (v[2] & ~ ((((u128)0xff00ff00ff00ffULL) << 64) | (u128)0xff00ff00ff00ffULL));
+  v[3] = (v[3] & ~ ((((u128)0xff00ff00ff00ffULL) << 64) | (u128)0xff00ff00ff00ffULL));
   v[6] = (v[6] & v[0]);
   v[7] = (v[7] & v[0]);
   v[4] = (v[4] & v[1]);

@@ -63,7 +63,7 @@ L_4524e4:;
   { uint8_t t = 0; memcpy(&t, (const void *)(x[9]), 1); x[9] = (uint64_t)t; }
   x[12] = (uint32_t)((fz) ? 1ULL : 0ULL);
   x[9] = (uint32_t)((uint32_t)x[9] & 0x10ULL);
-  { uint32_t r = (uint32_t)((uint32_t)x[12]) & (uint32_t)((uint32_t)x[9]); fn = (int32_t)r < 0; fz = r == 0; fc = 0; fv = 0; }
+  { uint32_t r = (uint32_t)((uint32_t)x[12]) & (uint32_t)((uint64_t)(uint32_t)((uint32_t)x[9] >> 4)); fn = (int32_t)r < 0; fz = r == 0; fc = 0; fv = 0; }
   x[0] = (uint32_t)((!fz) ? (uint64_t)(uint32_t)x[8] : (uint64_t)(0ULL));
   { uint32_t a = (uint32_t)((uint32_t)x[11]), b = (uint32_t)(0x5ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (!fz) goto L_452594;

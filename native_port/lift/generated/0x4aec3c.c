@@ -206,7 +206,7 @@ L_3aee3c:;
   v[14] = (u128)(uint64_t)((uint32_t)x[9]);
   { uint64_t t = 0; memcpy(&t, (const void *)((x[8] + (144))), 8); x[8] = (uint64_t)t; }
   x[9] = (uint32_t)(0x3d800000ULL);
-  v[0] = lift_fbits(__builtin_fmax(lift_f32(v[0]), lift_f32(v[14])));
+  v[0] = lift_fbits(({ __typeof__(lift_f32(v[0])) a_ = lift_f32(v[0]), b_ = lift_f32(v[14]); (a_ != a_ || b_ != b_) ? a_ + b_ : __builtin_fmax(a_, b_); }));
   v[1] = (u128)(uint64_t)((uint32_t)x[9]);
   v[8] = lift_fbits((lift_f32(v[0]) * lift_f32(v[1])));
   v[1] = (u128)(uint64_t)(0x3f800000ULL);
@@ -256,7 +256,7 @@ L_3aeef8:;
   v[0] = lift_fbits((lift_f32(v[12]) - lift_f32(v[11])));
   x[9] = (uint32_t)(0x3d800000ULL);
   { uint64_t t = 0; memcpy(&t, (const void *)(x[19]), 8); x[8] = (uint64_t)t; }
-  v[0] = lift_fbits(__builtin_fmax(lift_f32(v[0]), lift_f32(v[14])));
+  v[0] = lift_fbits(({ __typeof__(lift_f32(v[0])) a_ = lift_f32(v[0]), b_ = lift_f32(v[14]); (a_ != a_ || b_ != b_) ? a_ + b_ : __builtin_fmax(a_, b_); }));
   v[1] = (u128)(uint64_t)((uint32_t)x[9]);
   v[8] = lift_fbits((lift_f32(v[0]) * lift_f32(v[1])));
   { uint64_t t = 0; memcpy(&t, (const void *)((x[8] + (144))), 8); x[8] = (uint64_t)t; }

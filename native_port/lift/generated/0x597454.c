@@ -429,7 +429,7 @@ L_497988:;
   lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x4002c8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _Z6Randomv
   x[8] = (uint32_t)(((uint32_t)x[0] & 0x1ffULL) << 8);
-  { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x10ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; x[8] = (uint64_t)r; }
+  { uint32_t a = (uint32_t)((uint32_t)x[8]), b = (uint32_t)(0x10000ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; x[8] = (uint64_t)r; }
   x[8] = (uint32_t)x[8];
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)((x[19] + (24))), &t, 4); }
   if (!fn) goto L_497554;

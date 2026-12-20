@@ -365,6 +365,27 @@ def translate(vaddr, size, lines, byname, callees=None):
         if pre: return '%s + (%d)' % (b, off), (base, '%s + (%d)' % (b, off))
         return '(%s + (%d))' % (b, off) if off else b, None
 
+    def shop(src, mod):  # second operand with its shift or extend: "#imm[, lsl #12]" or "reg[, lsl|lsr|asr|ror|uxt?|sxt? #n]"
+        if src.startswith('#'):
+            imm = int(src[1:], 0)
+            if mod and mod.strip() == 'lsl #12': imm <<= 12
+            elif mod: raise Unsupported('immediate modifier ' + mod)
+            return '0x%xULL' % imm
+        r = rd(src)
+        if not mod: return r
+        m = re.match(r'(lsl|lsr|asr|ror|uxtb|uxth|uxtw|sxtb|sxth|sxtw|uxtx|sxtx)(?: #(\d+))?$', mod.strip())
+        if not m: raise Unsupported('operand modifier ' + mod)
+        sh = int(m.group(2) or '0'); w = reg(src)[2]
+        ext = {'uxtb': '(uint64_t)(uint8_t)%s', 'uxth': '(uint64_t)(uint16_t)%s', 'uxtw': '(uint64_t)(uint32_t)%s',
+               'sxtb': '(uint64_t)(int64_t)(int8_t)%s', 'sxth': '(uint64_t)(int64_t)(int16_t)%s',
+               'sxtw': '(uint64_t)(int64_t)(int32_t)%s', 'uxtx': '%s', 'sxtx': '%s'}
+        if m.group(1) in ext: return '(%s << %d)' % (ext[m.group(1)] % r, sh)
+        if m.group(1) == 'lsl': e = '(%s << %d)' % (r, sh)
+        elif m.group(1) == 'lsr': e = '(%s >> %d)' % (r, sh)
+        elif m.group(1) == 'asr': e = '(uint64_t)((int%d_t)%s >> %d)' % (w, r, sh)
+        else: e = '(uint64_t)((uint%d_t)%s >> %d | (uint%d_t)%s << %d)' % (w, r, sh, w, r, (w - sh) % w)
+        return '(uint64_t)(uint32_t)%s' % e if w == 32 else e
+
     def split_args(s):
         parts, depth, cur = [], 0, ''
         for ch in s:
@@ -469,6 +490,8 @@ def translate(vaddr, size, lines, byname, callees=None):
             out.append('  v[%d] = (u128)0x%xULL;' % (reg(p[0])[1], int(p[1][1:], 0))); continue
         if op == 'movi' and ('.4s' in p[0] or '.2s' in p[0]):
             imm = int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)
+            msl = re.search(r'msl #(\d+)', args)  # shifting ones in
+            if msl: imm = (int(p[1][1:], 0) << int(msl.group(1))) | ((1 << int(msl.group(1))) - 1)
             lane = imm & 0xffffffff; q = lane * 0x0000000100000001
             out.append('  v[%d] = ((u128)0x%xULL << 64) | 0x%xULL;' % (int(p[0][1:].split('.')[0]), q if '.4s' in p[0] else 0, q)); continue
         if op == 'movi' and re.search(r'\.(16b|8b)$', p[0]) and p[1].startswith('#'):
@@ -491,7 +514,7 @@ def translate(vaddr, size, lines, byname, callees=None):
             if op.startswith('ld'):
                 t = 'u128' if nbytes == 16 else 'uint%d_t' % b
                 out.append('  { %s t = 0; memcpy(&t, (const void *)(%s), %d); ' % (t, ad, nbytes))
-                out[-1] += ('x[%d] = (uint64_t)t; }' % n if k == 'x' else 'v[%d] = (u128)t; }' % n)
+                out[-1] += ('x[%d] = (uint64_t)t; }' % n if k == 'x' else '(void)t; }' if k == 'zr' else 'v[%d] = (u128)t; }' % n)  # a zr load only touches memory
                 track.pop(n, None) if k == 'x' else None
             else:
                 t = 'u128' if nbytes == 16 else 'uint%d_t' % b
@@ -563,7 +586,7 @@ def translate(vaddr, size, lines, byname, callees=None):
             c = {'orr': '|', 'and': '&', 'eor': '^', 'bic': '&', 'orn': '|', 'eon': '^'}[op]
             wr(p[0], '%s %s %s' % (rd(p[1]), c, rhs)); continue
         if op in ('subs', 'adds'):
-            rhs = '0x%xULL' % int(p[2][1:], 0) if p[2].startswith('#') else rd(p[2])
+            rhs = shop(p[2], p[3] if len(p) > 3 else None)
             d = reg(p[0]); dest = d[1] if d[0] == 'x' else None
             (set_sub_flags if op == 'subs' else set_add_flags)(rd(p[1]), rhs, reg(p[1])[2], dest)
             if d[0] == 'x' and d[2] == 32: out.append('  x[%d] = (uint32_t)x[%d];' % (dest, dest))
@@ -572,16 +595,7 @@ def translate(vaddr, size, lines, byname, callees=None):
             bit = int(p[1][1:], 0); t = int(re.search(r'0x([0-9a-f]+)', p[2]).group(1), 16)
             flush(); out.append('  if (((%s >> %d) & 1) %s 0) goto L_%x;' % (rd(p[0]), bit, '==' if op == 'tbz' else '!=', t)); continue
         if op in ('cmp', 'cmn'):
-            rhs = '0x%xULL' % int(p[1][1:], 0) if p[1].startswith('#') else rd(p[1])
-            if len(p) == 3:
-                m = re.match(r'(lsl|lsr|asr|uxtb|uxth|uxtw|sxtb|sxth|sxtw|uxtx|sxtx)(?: #(\d+))?$', p[2])
-                if not m: raise Unsupported('%s %s' % (op, args))
-                sh = m.group(2) or '0'
-                ext = {'uxtb': '(uint64_t)(uint8_t)%s', 'uxth': '(uint64_t)(uint16_t)%s', 'uxtw': '(uint64_t)(uint32_t)%s',
-                       'sxtb': '(uint64_t)(int64_t)(int8_t)%s', 'sxth': '(uint64_t)(int64_t)(int16_t)%s',
-                       'sxtw': '(uint64_t)(int64_t)(int32_t)%s', 'uxtx': '%s', 'sxtx': '%s'}
-                if m.group(1) in ext: rhs = '(%s << %s)' % (ext[m.group(1)] % rhs, sh)
-                else: rhs = {'lsl': '(%s << %s)', 'lsr': '(%s >> %s)', 'asr': '(uint64_t)((%s)%%s >> %%s)' % ('int32_t' if p[1].strip().startswith('w') else 'int64_t')}[m.group(1)] % (rhs, sh)  # a w operand shifts as 32-bit signed
+            rhs = shop(p[1], p[2] if len(p) > 2 else None)
             (set_sub_flags if op == 'cmp' else set_add_flags)(rd(p[0]), rhs, reg(p[0])[2]); continue
         if op == 'bics' and len(p) == 3 and not p[2].startswith('#'):  # flags from a & ~b; zr destination discards
             bits = reg(p[1])[2]; t, st = ('uint64_t', 'int64_t') if bits == 64 else ('uint32_t', 'int32_t')
@@ -592,7 +606,7 @@ def translate(vaddr, size, lines, byname, callees=None):
             continue
         if op in ('tst', 'ands'):
             q = p if op == 'tst' else p[1:]
-            rhs = '0x%xULL' % int(q[1][1:], 0) if q[1].startswith('#') else rd(q[1])
+            rhs = shop(q[1], q[2] if len(q) > 2 else None)
             bits = reg(q[0])[2]; t, st = ('uint64_t', 'int64_t') if bits == 64 else ('uint32_t', 'int32_t')
             out.append('  { %s r = (%s)(%s) & (%s)(%s); fn = (%s)r < 0; fz = r == 0; fc = 0; fv = 0;%s }' % (t, t, rd(q[0]), t, rhs, st,
                        (' x[%d] = (uint64_t)r;' % reg(p[0])[1]) if op == 'ands' else ''))
@@ -701,7 +715,8 @@ def translate(vaddr, size, lines, byname, callees=None):
             imm_ = int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)
             mask = 0
             for i_ in range(lanes): mask |= (imm_ & ((1 << ew) - 1)) << (ew * i_)
-            out.append('  v[%s] = v[%s] %s ((((u128)0x%xULL) << 64) | (u128)0x%xULL);' % (n_, n_, '& ~' if op == 'bic' else '|', mask >> 64, mask & 0xffffffffffffffff)); continue
+            out.append('  v[%s] = (v[%s] %s ((((u128)0x%xULL) << 64) | (u128)0x%xULL))%s;' % (n_, n_, '& ~' if op == 'bic' else '|', mask >> 64, mask & 0xffffffffffffffff,
+                       ' & (u128)0xffffffffffffffffULL' if lanes * ew == 64 else '')); continue  # a 64-bit form clears the upper half
         if op in ('smaddl', 'umaddl', 'smsubl', 'umsubl'):
             sg = op[0] == 's'; t = 'int32_t' if sg else 'uint32_t'; t64 = 'int64_t' if sg else 'uint64_t'
             wr(p[0], '%s %s (uint64_t)((%s)(%s)%s * (%s)(%s)%s)' % (rd(p[3]), '+' if 'add' in op else '-', t64, t, rd(p[1]), t64, t, rd(p[2]))); continue
@@ -719,6 +734,8 @@ def translate(vaddr, size, lines, byname, callees=None):
             fset(p[0], f); continue
         if op in ('fmin', 'fmax', 'fminnm', 'fmaxnm') and len(p) == 3 and '.' not in p[0]:
             f = '__builtin_fmin' if 'min' in op else '__builtin_fmax'
+            if op in ('fmin', 'fmax'):  # fmin/fmax return NaN when either operand is NaN (fminnm/fmaxnm return the number)
+                fset(p[0], '({ __typeof__(%s) a_ = %s, b_ = %s; (a_ != a_ || b_ != b_) ? a_ + b_ : %s(a_, b_); })' % (fval(p[1]), fval(p[1]), fval(p[2]), f)); continue
             fset(p[0], '%s(%s, %s)' % (f, fval(p[1]), fval(p[2]))); continue
         if op == 'fcvt':
             fset(p[0], '(%s)%s' % ('float' if reg(p[0])[2] == 32 else 'double', fval(p[1]))); continue
@@ -810,6 +827,10 @@ def translate(vaddr, size, lines, byname, callees=None):
             cast = '(uint32_t)(int32_t)(int16_t)' if op == 'sshll' else '(uint32_t)'
             out.append('  { u128 r = 0; for (int i = 0; i < 4; ++i) { uint16_t h = (uint16_t)(v[%s] >> (16 * i)); r |= (u128)(uint32_t)(%sh << %d) << (32 * i); } v[%s] = r; }' % (sn, cast, sh, d)); continue
         vm = re.match(r'v(\d+)\.(2s|4s)$', p[0]) if p else None
+        if vm and op in ('fmin', 'fmax') and len(p) == 3:  # NaN-propagating, unlike lift_vf's fminf/fmaxf
+            lanes = 2 if vm.group(2) == '2s' else 4
+            out.append('  { u128 r_ = 0; for (int i = 0; i < %d; ++i) { float a_ = lift_lane(v[%s], i), b_ = lift_lane(v[%s], i); r_ = lift_setlane(r_, i, (a_ != a_ || b_ != b_) ? a_ + b_ : __builtin_%sf(a_, b_)); } v[%s] = r_; }'
+                       % (lanes, p[1][1:].split('.')[0], p[2][1:].split('.')[0], op, vm.group(1))); continue
         if vm and op in ('fdiv', 'fmul', 'fadd', 'fsub', 'fmin', 'fmax', 'fminnm', 'fmaxnm') and len(p) == 3:
             lanes = 2 if vm.group(2) == '2s' else 4
             o = {'fdiv': 0, 'fmul': 1, 'fadd': 2, 'fsub': 3, 'fmin': 4, 'fminnm': 4, 'fmax': 5, 'fmaxnm': 5}[op]
@@ -885,7 +906,7 @@ def translate(vaddr, size, lines, byname, callees=None):
                 t = int(re.search(r'0x([0-9a-f]+)', args).group(1), 16)
                 flush()
                 if callees is not None: callees.add(t)
-                emit_call('0x%xUL' % t, 0, fret_kind(a), 'FUN_%x' % t)
+                emit_call('0x%xUL' % t, 'dddddddd', fret_kind(a), 'FUN_%x' % t)  # no signature: pass d0-d7 whole, as for FUN_ names
                 if tail: out.append('  return RET;')
                 continue
             flush()

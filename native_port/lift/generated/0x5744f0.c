@@ -155,7 +155,7 @@ L_47466c:;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x43205cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN5Field24vppspFieldSetScreenWidthEi
   x[9] = (uint32_t)(0x7fffULL);
   x[8] = (uint32_t)(((uint32_t)x[20] >> 1) & 0x7fffULL);
-  { uint32_t r = (uint32_t)((uint32_t)x[9]) & (uint32_t)((uint32_t)x[20]); fn = (int32_t)r < 0; fz = r == 0; fc = 0; fv = 0; }
+  { uint32_t r = (uint32_t)((uint32_t)x[9]) & (uint32_t)((uint64_t)(uint32_t)((uint32_t)x[20] >> 1)); fn = (int32_t)r < 0; fz = r == 0; fc = 0; fv = 0; }
   x[10] = (uint32_t)(0x10000ULL);
   x[23] = (uint32_t)((!fz) ? (uint64_t)(uint32_t)x[8] : (uint64_t)(0ULL + 1));
   x[21] = (uint32_t)((uint32_t)x[0]);
