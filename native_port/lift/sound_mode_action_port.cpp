@@ -63,12 +63,3 @@ lift_x01 sound_mode_action(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
 
 static lift_fn_register lift_reg_sound_mode_action(0x329848UL, reinterpret_cast<void *>(&sound_mode_action));
 
-// Local helper at ELF 0x32a0f4 (inside CMenuLibSound::Draw's range, called by Action): formats its 4th argument
-// with "%d" into the 16-byte buffer x0 (__vsprintf_chk(x0, 0, 16, "%d", ...) with the variadic part from x3).
-// Hand-ported: asm2c does not translate variadic __vsprintf_chk calls.
-namespace {
-void sound_mode_format_int(char *dst, uint64_t, uint64_t, uint64_t value) {
-    std::snprintf(dst, 16, "%d", static_cast<int>(value));
-}
-}  // namespace
-static lift_fn_register lift_reg_sound_mode_format_int(0x32a0f4UL, reinterpret_cast<void *>(&sound_mode_format_int));
