@@ -76,7 +76,7 @@ enum class Phase { Idle, Gap, Press, Hold, Release };
 
 // Cursor updates (two per rendered frame at 60 fps) between a focus change and the new button's press, so the old
 // button's release animation plays first and quick moves across a row do not ripple.
-constexpr int kFocusDelay = 16;
+constexpr int kFocusDelay = 6;
 // The press animation is held at this share of its length while the button is focused: the shrink is (nearly) done
 // and the highlight has just passed its peak (light background, darker text). Blurring lets the game play the rest.
 constexpr float kHoldShare = 0.56f;
@@ -315,8 +315,8 @@ void repeat_held_adjust(const void *focus_ssae) {
 }
 // Up/Down still held past kMoveDelayMs: the focus moves on every kMoveEveryMs (through a list, scrolling it to follow),
 // as Sound Mode's track arrows repeat. Returns the direction to move (1 up, 2 down), or 0.
-constexpr int kMoveDelayMs = 400;
-constexpr int kMoveEveryMs = 120;
+constexpr int kMoveDelayMs = 300;
+constexpr int kMoveEveryMs = 90;
 int repeat_held_move() {
     if (g_held_action != 1 && g_held_action != 2) return 0;
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -

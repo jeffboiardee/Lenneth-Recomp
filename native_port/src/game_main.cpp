@@ -759,9 +759,10 @@ void dispatch_key(int key, bool pressed) {
     // PageUp / PageDown (controller L1 / R1) on a screen with floating previous / next page arrows at its sides (the
     // Voice Collection play page): one short tap on the arrow, however long the button is held. Elsewhere they are the
     // pad's L1 / R1.
-    if (key == 22 || key == 25) {
+    // L2 / R2 (Ctrl / right Ctrl) do the same outside pad scenes.
+    if (key == 22 || key == 25 || ((key == 14 || key == 15) && !pad_scene)) {
         static bool tapped[2] = {};
-        const int i = key == 25;
+        const int i = key == 25 || key == 15;
         float x = 0, y = 0;
         if (pressed && !pad_scene && valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &x, &y)) {
             // The arrow is placed in the 1280x720 game area, which sits at gameViewOffsetX / gameViewOffsetYForRev
@@ -1564,6 +1565,19 @@ int main(int argc, char** argv) {
         run_scripted_input(script, frame);
         update_pad_button_fade();
         update_battle_controller_ui();
+        // VALKYRIE_TEST_AUTOSAVE=<frame> (headless tests): sets the autosave flag at that frame, as Field::MapChange does;
+        // Field::CampCheck then saves to slot 0 (VP_SaveDataHead_00 / VP_SaveDataMain_00) when camping is allowed. With
+        // VALKYRIE_TEST_AUTOSAVE_NOW=1 CVPDataBase::AutoSave is called at once instead.
+        if (static const int autosave_at = std::getenv("VALKYRIE_TEST_AUTOSAVE") ? std::atoi(std::getenv("VALKYRIE_TEST_AUTOSAVE")) : -1;
+            frame == autosave_at && vp_database() != nullptr) {
+            if (std::getenv("VALKYRIE_TEST_AUTOSAVE_NOW") != nullptr) {
+                reinterpret_cast<void (*)(void*)>(lift_resolve(0x3220c4UL))(vp_database());  // CVPDataBase::AutoSave
+                std::fprintf(stderr, "autosave called at frame %d\n", frame);
+            } else {
+                vp_database()[0x9f8] = 1;
+                std::fprintf(stderr, "autosave flag set at frame %d\n", frame);
+            }
+        }
         trace_pad_alpha(frame);
         trace_script(frame);
         update_ps1_title(windowed);
