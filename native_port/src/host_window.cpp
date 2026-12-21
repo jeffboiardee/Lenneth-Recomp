@@ -25,6 +25,8 @@ constexpr int kEscape = 6, kTab = 8, kReturn = 10, kShift = 12, kRightShift = 13
               kSpace = 59, kDigit0 = 76, kLetterA = 124;
 }  // namespace keycode
 
+bool host_window_key_from_pad = std::getenv("VALKYRIE_FAKE_CONTROLLER") != nullptr;
+
 namespace {
 
 SDL_Window *g_window = nullptr;
@@ -90,6 +92,7 @@ int pad_key(Uint8 button) {
 // Analog triggers as L2/R2 and the left stick as the D-pad, with press/release edges.
 void pump_axes(const HostInputSink &sink) {
     if (g_pad == nullptr || !sink.key) return;
+    host_window_key_from_pad = true;
     struct AxisKey { SDL_GameControllerAxis axis; bool negative; int key; bool down; };
     static AxisKey keys[] = {
         {SDL_CONTROLLER_AXIS_TRIGGERLEFT, false, keycode::kCtrl, false},
@@ -546,6 +549,7 @@ bool host_window_pump(const HostInputSink &sink) {
                     break;
                 }
                 const int k = cocos_key(e.key.keysym.sym);
+                host_window_key_from_pad = false;
                 if (k >= 0 && sink.key) sink.key(k, e.type == SDL_KEYDOWN);
                 break;
             }
@@ -603,6 +607,7 @@ bool host_window_pump(const HostInputSink &sink) {
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP: {
                 const int k = pad_key(e.cbutton.button);
+                host_window_key_from_pad = true;
                 if (k >= 0 && sink.key) sink.key(k, e.type == SDL_CONTROLLERBUTTONDOWN);
                 break;
             }

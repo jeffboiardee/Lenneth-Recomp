@@ -25,6 +25,9 @@ struct lift_fn_register {
 // Aborts on unknown targets: the vaddr is printed so the missing function can be lifted or ported.
 // Values above 4 GiB cannot be original vaddrs; they are host code addresses (lift_code_addr labels)
 // stored at runtime, so they are returned unchanged.
+// The last fatal message, also written into crash.log by the host's crash handler (src/game_main.cpp).
+extern "C" char lift_fatal_note[256];
+
 static inline void *lift_resolve(unsigned long vaddr) {
     auto &table = lift_fn_table();
     auto it = table.find(vaddr);
@@ -36,5 +39,6 @@ static inline void *lift_resolve(unsigned long vaddr) {
     }
     std::fflush(stdout);
     std::fprintf(stderr, "lift: no host function registered for vaddr 0x%lx\n", vaddr);
+    std::snprintf(lift_fatal_note, sizeof lift_fatal_note, "lift: no host function registered for vaddr 0x%lx", vaddr);
     std::abort();
 }

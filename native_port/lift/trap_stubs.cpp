@@ -4,8 +4,10 @@
 #include <cstdio>
 #include <cstdlib>
 
+extern "C" char lift_fatal_note[256];
 extern "C" void lift_trap_report(const char* name) {
     std::fprintf(stderr, "LIFT-TRAP: unported symbol called: %s\n", name);
+    std::snprintf(lift_fatal_note, sizeof lift_fatal_note, "LIFT-TRAP: unported symbol called: %s", name);
     std::abort();
 }
 

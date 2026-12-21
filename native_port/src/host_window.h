@@ -54,6 +54,10 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
 bool host_window_is_fullscreen();
 void host_window_set_fullscreen(bool on);
 
+// True while the sink's key callback runs for a controller button or stick (false for the keyboard): tells keyboard
+// use apart from controller use (on-screen buttons show for the keyboard and mouse only).
+extern bool host_window_key_from_pad;
+
 // Drains pending events into the sink. Returns false once the window was closed.
 bool host_window_pump(const HostInputSink &sink);
 
