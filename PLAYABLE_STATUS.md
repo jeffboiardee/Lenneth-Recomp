@@ -6,10 +6,25 @@
 
 ## Size of the build
 
-- **Converted code:** the build has 2,833 automatically converted functions plus about 308 hand-written replacements ("hand ports").
-- **Left out:** 76 converted functions don't compile yet and aren't in the build.
-- **Missing:** about 135 functions not converted yet are placeholders that stop the game, naming the function, if they are ever called.
-- **Temporary stand-ins:** 13 files still hold placeholders (marked TEMP) that stand in for a whole part of the game.
+- **Converted code:** 9,536 converted functions. 7,958 are instruction-by-instruction translations (asm2c); 1,578 are still Ghidra decompiles, which is where most remaining bugs come from. About 276 hand-written replacements ("hand ports").
+- **Left out:** 98 functions use instructions asm2c doesn't handle yet; 5 more are excluded pending a fix.
+- **Missing:** about 120 placeholder functions stop the game, naming the function, if they are ever called; 72 more call targets have no address, all in code the game doesn't reach (deep cocos2d, CRIWARE, JNI, HTTP).
+- **Temporary stand-ins:** 9 files still hold placeholders (marked TEMP).
+
+## What's left (2026-12-21)
+
+| Area | What remains | Size |
+|---|---|---|
+| Crashes | Crash after a Technical Arts attack (not reproduced; `crash.log` now written) | Unknown until reproduced |
+| Game coverage | Tested so far: Prologue, New Game opening, first dungeon, its battles, camp, save / load, world map start. The rest of the game (later chapters, other dungeons, towns, recruitment, Sending to Valhalla, the ending, the Seraphic Gate) has not been played | Large |
+| Code quality | 1,578 Ghidra decompiles to re-translate with asm2c; 98 functions with unsupported instructions; about 120 placeholders | Large, mostly mechanical |
+| Frame pacing | World map animations | Small to medium |
+| Looks | Bold battle attack names; soft (filtered) sprites | Small |
+| Menus | Display Settings button in Options; Tips screen buttons by keyboard / controller | Small |
+| Audio | Custom soundtrack in game to be checked by ear; PS1 music from the discs (later) | Small / large |
+| Later ideas | Controller button icons; PS1 disc sprites; savestates; F12 report | Optional |
+| Platforms | Windows and Linux builds (skipped for now) | Medium |
+| Cleanup | Temporary crash handler and the other TEMP placeholders | Small |
 
 ## Status by step
 
@@ -41,6 +56,7 @@
 - **Sprite filtering:** pixel-art sprites look soft, probably bilinear filtering of the PS1 picture; nearest-neighbour (or a sharp-bilinear shader) to try. A later idea: sprites from the player's own PS1 disc in place of the Android ones (nothing from the discs is shipped).
 - **Battle attack names** ("Fire Storm") look bolder than other text, as if drawn twice or with an extra shadow; battle only. Drawn by the PS1 battle code through `GFontManager` (`BtlMessageOutSmartPhone`); not looked into yet.
 - **World map animation pacing:** reported as the main remaining frame-pacing problem; the windowed loop already runs the game's ticks at Android's rate, so it needs a look in a window.
+- **Church movie:** plays through in a window (checked by the player).
 - **Technical Arts crash:** reported after a Technical Arts attack; not reproduced yet (the test battle ends before the gauge fills). Crashes now leave `crash.log` beside the saves.
 
 ## Workers
