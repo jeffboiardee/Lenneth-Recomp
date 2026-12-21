@@ -223,8 +223,6 @@ extern "C" void lift_trap_121(void) __asm__("_Title_CValkyrieTitleApp_TitleWindo
 extern "C" void lift_trap_121(void) { lift_trap_report("_Title_CValkyrieTitleApp_TitleWindowOut"); }
 extern "C" void lift_trap_122(void) __asm__("_Title_DemoCheck");
 extern "C" void lift_trap_122(void) { lift_trap_report("_Title_DemoCheck"); }
-extern "C" void lift_trap_125(void) __asm__("__Z10CursolMainv");
-extern "C" void lift_trap_125(void) { lift_trap_report("__Z10CursolMainv"); }
 extern "C" void lift_trap_133(void) __asm__("__Z27CMenuCampMain_CMenuCampMainP13CMenuCampMain");
 extern "C" void lift_trap_133(void) { lift_trap_report("__Z27CMenuCampMain_CMenuCampMainP13CMenuCampMain"); }
 extern "C" void lift_trap_134(void) __asm__("__Z33fine_lib_Lib_CRIMovieManager_initP19Lib_CRIMovieManagerPviffffP4Nodei");

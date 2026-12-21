@@ -32,6 +32,13 @@ LIBC = {
     'strncmp': 'strncmp((const char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcpy': 'strcpy((char *)x[0], (const char *)x[1])',
     'strncpy': 'strncpy((char *)x[0], (const char *)x[1], (size_t)x[2])', 'strcat': 'strcat((char *)x[0], (const char *)x[1])',
     'strchr': 'strchr((const char *)x[0], (int)x[1])', 'strstr': 'strstr((const char *)x[0], (const char *)x[1])',
+    # fortified (_FORTIFY_SOURCE) forms: the size argument is only a check, so the plain call does the same work
+    '__strcat_chk': 'strcat((char *)x[0], (const char *)x[1])', '__strcpy_chk': 'strcpy((char *)x[0], (const char *)x[1])',
+    '__strncat_chk': 'strncat((char *)x[0], (const char *)x[1], (size_t)x[2])', '__strncpy_chk': 'strncpy((char *)x[0], (const char *)x[1], (size_t)x[2])',
+    '__memcpy_chk': 'memcpy((void *)x[0], (const void *)x[1], (size_t)x[2])', '__memmove_chk': 'memmove((void *)x[0], (const void *)x[1], (size_t)x[2])',
+    '__memset_chk': 'memset((void *)x[0], (int)x[1], (size_t)x[2])', '__strlen_chk': 'strlen((const char *)x[0])',
+    'strcasecmp': 'strcasecmp((const char *)x[0], (const char *)x[1])', 'strncasecmp': 'strncasecmp((const char *)x[0], (const char *)x[1], (size_t)x[2])',
+    'strrchr': 'strrchr((const char *)x[0], (int)x[1])',
     'atoi': 'atoi((const char *)x[0])', '__android_log_print': '0 /* logcat output dropped */', 'time': 'time((time_t *)x[0])', 'localtime': 'localtime((const time_t *)x[0])', 'abs': 'abs((int)x[0])', 'rand': 'rand()', 'srand': '(srand((unsigned)x[0]), 0)', 'sincos': '(*(double *)x[0] = sin(lift_f64(v[0])), *(double *)x[1] = cos(lift_f64(v[0])), 0)', 'sincosf': '(*(float *)x[0] = sinf(lift_f32(v[0])), *(float *)x[1] = cosf(lift_f32(v[0])), 0)',
 }
 
@@ -139,7 +146,7 @@ def find_jump_tables(ins):
         breg, ereg = q[1], q[2]
         sh = int(re.search(r'#(\d+)', q[3]).group(1)) if len(q) > 3 and '#' in q[3] else 0
         adr = next((gg for aa, oo, gg in reversed(win) if oo == 'adr' and gg.split(',')[0].strip() == breg), None)
-        ld = next(((oo, gg) for aa, oo, gg in reversed(win) if oo in ('ldrb', 'ldrh', 'ldrsw', 'ldr', 'ldrsb', 'ldrsh')
+        ld = next(((oo, gg, aa) for aa, oo, gg in reversed(win) if oo in ('ldrb', 'ldrh', 'ldrsw', 'ldr', 'ldrsb', 'ldrsh')
                    and gg.split(',')[0].strip().lstrip('wx') == ereg.lstrip('wx')), None)
         if not adr or not ld: continue
         base = int(re.search(r'0x([0-9a-f]+)', adr).group(1), 16)
@@ -147,15 +154,18 @@ def find_jump_tables(ins):
         if not mm: continue
         treg, ireg = mm.group(1), mm.group(2).lstrip('wx')
         # table address: adrp treg + add treg, treg, #lo
+        # the table address and the bound are set up before the table load: registers reused between the load and
+        # the br (ActionValkyrieSub reloads x9 and x8 from the GOT there) say nothing about the table
+        kl = next(j for j in range(k - 1, -1, -1) if ins[j][0] == ld[2])
         tab = None; lo = 0
-        for aa, oo, gg in reversed(ins[:k]):
+        for aa, oo, gg in reversed(ins[:kl]):
             g = [t.strip() for t in gg.split(',')]
             if oo == 'add' and g[0] == treg and g[1] == treg and g[2].startswith('#'): lo = int(g[2][1:], 0)
             elif oo == 'adrp' and g[0] == treg:
                 tab = int(re.search(r'0x([0-9a-f]+)', g[1]).group(1), 16) + lo; break
         if tab is None: continue
         cnt = None; iregs = {ireg}
-        for aa, oo, gg in reversed(ins[max(0, k - 40):k]):
+        for aa, oo, gg in reversed(ins[max(0, kl - 40):kl]):
             g = [t.strip() for t in gg.split(',')]
             if g and g[0].lstrip('wx') in iregs and ((oo == 'mov' and len(g) == 2) or (oo == 'and' and len(g) == 3 and g[2] in ('#0xffffffff', '#4294967295'))):
                 iregs.add(g[1].lstrip('wx')); continue
@@ -429,6 +439,24 @@ def translate(vaddr, size, lines, byname, callees=None):
             n, lane = int(m.group(1)), int(m.group(2))
             out.append('  v[%d] = (v[%d] & ~((u128)0xffffffffULL << %d)) | ((u128)(uint32_t)%s << %d);' % (n, n, 32 * lane, rd(p[1]), 32 * lane))
             continue
+        m = re.match(r'v(\d+)\.(2d|4s|2s|8h|4h|16b|8b)$', p[0]) if op in ('usra', 'ssra') and len(p) == 3 and p[2].startswith('#') else None
+        if m:  # shift each lane right (unsigned / signed) and add it to the destination lane
+            n = int(m.group(1)); src = int(p[1].strip()[1:].split('.')[0]); sh = int(p[2][1:], 0)
+            ew, cnt = {'2d': (64, 2), '4s': (32, 4), '2s': (32, 2), '8h': (16, 8), '4h': (16, 4), '16b': (8, 16), '8b': (8, 8)}[m.group(2)]
+            mk = 0xffffffffffffffff if ew == 64 else (1 << ew) - 1
+            sx = '(uint64_t)((int64_t)e >> %d)' % sh if ew == 64 else '(uint64_t)((int64_t)(int%d_t)e >> %d)' % (ew, sh)
+            o = ('(%s >= 64 ? 0 : e >> %d)' % (sh, sh)) if op == 'usra' else sx
+            out.append('  { u128 a_ = v[%d], d_ = v[%d], r_ = 0; for (int i = 0; i < %d; ++i) { uint64_t e = (uint64_t)(a_ >> (%d * i)) & 0x%xULL; uint64_t dd = (uint64_t)(d_ >> (%d * i)) & 0x%xULL; uint64_t o = dd + %s; r_ |= (u128)(o & 0x%xULL) << (%d * i); } v[%d] = r_; }  // %s'
+                       % (src, n, cnt, ew, mk, ew, mk, o, mk, ew, n, op))
+            continue
+        m = re.match(r'v(\d+)\.(8h|4h|16b|8b)$', p[0]) if op in ('shl', 'ushr', 'sshr') and len(p) == 3 and p[2].startswith('#') else None
+        if m:  # 8/16-bit lanes
+            n = int(m.group(1)); src = int(p[1].strip()[1:].split('.')[0]); sh = int(p[2][1:], 0)
+            ew, cnt = {'8h': (16, 8), '4h': (16, 4), '16b': (8, 16), '8b': (8, 8)}[m.group(2)]
+            o = {'shl': 'e << %d' % sh, 'ushr': 'e >> %d' % sh, 'sshr': '(uint64_t)((int64_t)(int%d_t)e >> %d)' % (ew, sh)}[op]
+            out.append('  { u128 a_ = v[%d], r_ = 0; for (int i = 0; i < %d; ++i) { uint64_t e = (uint64_t)(a_ >> (%d * i)) & 0x%xULL; uint64_t o = %s; r_ |= (u128)(o & 0x%xULL) << (%d * i); } v[%d] = r_; }  // %s'
+                       % (src, cnt, ew, (1 << ew) - 1, o, (1 << ew) - 1, ew, n, op))
+            continue
         m = re.match(r'v(\d+)\.(2s|4s|2d)$', p[0]) if op in ('shl', 'ushr', 'sshr') and len(p) == 3 and p[2].startswith('#') else None
         if m:
             n = int(m.group(1)); src = int(p[1].strip()[1:].split('.')[0]); sh = int(p[2][1:], 0)
@@ -496,6 +524,10 @@ def translate(vaddr, size, lines, byname, callees=None):
             if msl: imm = (int(p[1][1:], 0) << int(msl.group(1))) | ((1 << int(msl.group(1))) - 1)
             lane = imm & 0xffffffff; q = lane * 0x0000000100000001
             out.append('  v[%d] = ((u128)0x%xULL << 64) | 0x%xULL;' % (int(p[0][1:].split('.')[0]), q if '.4s' in p[0] else 0, q)); continue
+        if op == 'movi' and re.search(r'\.(8h|4h)$', p[0]) and p[1].startswith('#'):  # 16-bit lanes, optional lsl #8
+            lane = (int(p[1][1:], 0) << (int(re.search(r'lsl #(\d+)', args).group(1)) if 'lsl' in args else 0)) & 0xffff
+            q = lane * 0x0001000100010001
+            out.append('  v[%d] = ((u128)0x%xULL << 64) | 0x%xULL;' % (int(p[0][1:].split('.')[0]), q if '.8h' in p[0] else 0, q)); continue
         if op == 'movi' and re.search(r'\.(16b|8b)$', p[0]) and p[1].startswith('#'):
             q = (int(p[1][1:], 0) & 0xff) * 0x0101010101010101
             hi = q if '.16b' in p[0] else 0
@@ -572,7 +604,7 @@ def translate(vaddr, size, lines, byname, callees=None):
         if op in ('orr', 'and', 'eor') and p[2].startswith('#'):
             c = {'orr': '|', 'and': '&', 'eor': '^'}[op]
             wr(p[0], '%s %s 0x%xULL' % (rd(p[1]), c, int(p[2][1:], 0))); continue
-        if op in ('orr', 'and', 'eor') and len(p) == 3:
+        if op in ('orr', 'and', 'eor') and len(p) == 3 and not p[1].startswith('#'):
             c = {'orr': '|', 'and': '&', 'eor': '^'}[op]
             wr(p[0], '%s %s %s' % (rd(p[1]), c, rd(p[2]))); continue
         if op in ('orr', 'and', 'eor', 'bic', 'orn', 'eon') and len(p) == 4 and not p[2].startswith('#'):
@@ -761,6 +793,18 @@ def translate(vaddr, size, lines, byname, callees=None):
             rep = sum(1 << (ew * i) for i in range(64 // ew))
             out.append('  { uint64_t q = (uint64_t)(%s & 0x%xULL) * 0x%xULL; v[%s] = %s; }' % (rd(p[1]), (1 << ew) - 1, rep, md.group(1), '((u128)q << 64) | q' if tot == 128 else '(u128)q'))
             continue
+        mz = re.match(r'v(\d+)\.(8b|16b|4h|8h|2s|4s|2d)$', p[0]) if op in ('cmeq', 'cmhs', 'cmge', 'cmgt') and len(p) == 3 and p[2].strip() in ('#0', '#0x0') else None
+        if mz:  # compare each lane with zero
+            ew, n = {'8b': (8, 8), '16b': (8, 16), '4h': (16, 4), '8h': (16, 8), '2s': (32, 2), '4s': (32, 4), '2d': (64, 2)}[mz.group(2)]
+            out.append('  v[%s] = lift_vi(%d, v[%s], 0, %d, %d);' % (mz.group(1), {'cmeq': 3, 'cmhs': 6, 'cmge': 7, 'cmgt': 5}[op], p[1].strip()[1:].split('.')[0], ew, n)); continue
+        ml = re.match(r'v(\d+)\.([bh])\[(\d+)\]$', p[1].strip()) if op in ('umov', 'mov') and len(p) == 2 and re.match(r'[wx]\d+$', p[0].strip()) else None
+        if ml:  # byte / halfword lane to a general register
+            ew = 8 if ml.group(2) == 'b' else 16
+            wr(p[0], '(uint64_t)((v[%s] >> %d) & 0x%xULL)' % (ml.group(1), ew * int(ml.group(3)), (1 << ew) - 1)); continue
+        ml = re.match(r'v(\d+)\.([bh])\[(\d+)\]$', p[0].strip()) if op in ('mov', 'ins') and len(p) == 2 and re.match(r'[wx]\d+$', p[1].strip()) else None
+        if ml:  # general register into a byte / halfword lane
+            ew = 8 if ml.group(2) == 'b' else 16; sh = ew * int(ml.group(3)); n_ = ml.group(1)
+            out.append('  v[%s] = (v[%s] & ~((u128)0x%xULL << %d)) | ((u128)(%s & 0x%xULL) << %d);' % (n_, n_, (1 << ew) - 1, sh, rd(p[1]), (1 << ew) - 1, sh)); continue
         mi = re.match(r'v(\d+)\.(8b|16b|4h|8h|2s|4s|2d)$', p[0]) if op in ('add', 'sub', 'mul', 'cmeq', 'cmhi', 'cmgt', 'cmhs', 'cmge', 'ushl', 'sshl') and len(p) == 3 and re.match(r'v\d+\.', p[1].strip()) and re.match(r'v\d+\.', p[2].strip()) else None
         if mi:  # integer lanes
             ew = {'8b': 8, '16b': 8, '4h': 16, '8h': 16, '2s': 32, '4s': 32, '2d': 64}[mi.group(2)]
@@ -1140,6 +1184,47 @@ def by_name_forwarder(path, fn):
     return ['', '// The generated name, kept for callers that link to it by name.'] + decls + [head, '{', body, '}', '']
 
 _CALLS = None
+# Functions returning a float that no direct call site shows (reached through vtables or only by Ghidra-decompiled
+# callers): each leaves s0 written right before ret and never x0.
+FRET_FORCE = {0x326a40, 0x3a8e38, 0x3b2ae8, 0x3b2c5c}
+
+_LIDX = None
+def writes_s0(va, size, lines):
+    """True if, before some ret, the last instruction touching s0/d0/v0 writes it (the function leaves a float result)."""
+    global _LIDX
+    if _LIDX is None:
+        _LIDX = {}
+        for k, l in enumerate(lines):
+            m = re.match(r'\s+([0-9a-f]+):', l)
+            if m: _LIDX[int(m.group(1), 16)] = k
+    def parse(a):
+        k = _LIDX.get(a)
+        m = re.match(r'\s*[0-9a-f]+:\s+(\S+)\s*(.*)$', lines[k]) if k is not None else None
+        return (m.group(1), m.group(2).split('//')[0]) if m else (None, '')
+    for a in range(va, va + size, 4):
+        if parse(a)[0] != 'ret': continue
+        b = a - 4
+        while b >= va:
+            op, args = parse(b)
+            if op is None or op in ('ret', 'b', 'br', 'bl', 'blr'): break
+            if re.search(r'\b[bhsdqv]0\b', args):
+                first = args.split(',')[0].strip()
+                if not op.startswith(('st', 'fcmp', 'fccmp')) and re.match(r'[sdv]0\b', first): return True
+                break
+            b -= 4
+    return False
+
+_PLT = None
+def plt_stubs(lines):
+    """Exported symbol name -> addresses of its PLT stubs (elf_symbols.txt has no @plt entries; the disassembly does)."""
+    global _PLT
+    if _PLT is None:
+        _PLT = {}
+        for l in lines:
+            m = re.match(r'([0-9a-f]+) <(.+)@plt>:', l)
+            if m: _PLT.setdefault(m.group(2), []).append(int(m.group(1), 16))
+    return _PLT
+
 def callers_read_float(va, lines):
     """True if some call site of `va` reads s0/d0 after the call before writing it (the function returns a float)."""
     global _CALLS
@@ -1184,8 +1269,8 @@ def main_fn(vaddrs):
         gpath = R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)
         gsrc = open(gpath).read() if _os.path.exists(gpath) else ''
         mg = re.search(r'^(?:extern "C" )?(float|double)\s', gsrc, re.M) if 'asm2c' not in gsrc else None
-        plt = [a2 for n2, a2 in byname.items() if a2 != va and rev.get(va) and n2 == rev.get(va) + '@plt']
-        fret = bool(mg) or bool(re.search(r'^static float asm_', gsrc, re.M)) or callers_read_float(va, lines) or any(callers_read_float(a2, lines) for a2 in plt)
+        plt = [a2 for n2, a2 in byname.items() if a2 != va and rev.get(va) and n2 == rev.get(va) + '@plt'] + (plt_stubs(lines).get(rev.get(va), []) if writes_s0(va, sz[va], lines) else [])
+        fret = va in FRET_FORCE or bool(mg) or bool(re.search(r'^static float asm_', gsrc, re.M)) or callers_read_float(va, lines) or any(callers_read_float(a2, lines) for a2 in plt)
         ret_expr = 'lift_f32(v[0])' if fret else 'lift_x01{x[0], x[1]}'
         try:
             body = [l.replace('return RET;', 'return %s;' % ret_expr) for l in translate(va, sz[va], lines, byname)]

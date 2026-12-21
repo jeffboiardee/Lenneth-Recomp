@@ -365,7 +365,22 @@ void update_arrow_tap() {
     if (g_arrow_tap.frames > 0 && --g_arrow_tap.frames == 0) dispatch_touch(2, 0, g_arrow_tap.x, g_arrow_tap.y);
 }
 
+// True while the field (and battles started from it), the world map or the minimap runs: VirtualPad's pad-control
+// flag (+0x15d, VirtualPad::setEnablePadCtrl(0, on), ELF 0x3d7fb8) is set by FieldScene, WldMapScene and MiniMapScene
+// init and cleared by the title, camp menu, staff roll, download and logo screens. Those pad scenes take game
+// controllers natively on Android (VirtualPad::GameControllerEventStateSend), so their buttons go straight to the pad.
+// Menu navigation (focus moving, B as BACK, page arrows) applies only on the other screens.
+bool pad_scene_active() {
+    if ((LIFT_DATA_AT(0xb1d670) & 1) == 0) return false;  // VirtualPad not constructed yet
+    return LIFT_DATA_AT(0xb1d4f8 + 0x15d) != 0;
+}
+
 void dispatch_key(int key, bool pressed) {
+    // Entering a pad scene ends any menu navigation in progress, so no stale focus keeps pressing a touch button.
+    static bool was_pad_scene = false;
+    const bool pad_scene = pad_scene_active();
+    if (pad_scene && !was_pad_scene) valkyrie_pad_nav_touch();
+    was_pad_scene = pad_scene;
     // Return / controller Start while a movie plays: a tap in the middle of the screen, as on the phone (it skips
     // movies that can be skipped). The release goes to the same place.
     if (key == 10 || key == 59) {
@@ -403,7 +418,7 @@ void dispatch_key(int key, bool pressed) {
         static bool tapped[2] = {};
         const int i = key == 25;
         float x = 0, y = 0;
-        if (pressed && valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &x, &y)) {
+        if (pressed && !pad_scene && valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &x, &y)) {
             // The arrow is placed in the 1280x720 game area, which sits at gameViewOffsetX / gameViewOffsetYForRev
             // (from the top) of the layout: to surface pixels.
             const auto f32 = [](unsigned long vaddr) { return *reinterpret_cast<const float*>(&LIFT_DATA_AT(vaddr)); };
@@ -417,10 +432,11 @@ void dispatch_key(int key, bool pressed) {
         }
     }
     // Controller B (the east button: Xbox B, PlayStation circle, Nintendo A) and z cancel in the touch menus: sent as
-    // BACK, like Escape / Backspace. During gameplay (no touch buttons) they stay the pad's B button.
+    // BACK, like Escape / Backspace. In pad scenes (field, battle) and screens without touch buttons they stay the pad's
+    // B button.
     if (key == 149) {
         static bool as_back = false;
-        if (pressed) as_back = valkyrie_pad_nav_has_buttons();
+        if (pressed) as_back = !pad_scene && valkyrie_pad_nav_has_buttons();
         if (as_back) {
             if (!pressed) as_back = false;
             dispatch_key(6, pressed);
@@ -437,7 +453,7 @@ void dispatch_key(int key, bool pressed) {
         if (nav == 1 || nav == 2) {
             static bool scrolling[3] = {};
             const int dir = nav == 1 ? -1 : 1;
-            if (pressed && valkyrie_scroll_page_press(dir)) {
+            if (pressed && !pad_scene && valkyrie_scroll_page_press(dir)) {
                 scrolling[nav] = true;
                 return;
             }
@@ -447,7 +463,7 @@ void dispatch_key(int key, bool pressed) {
                 return;
             }
         }
-        if (pressed && valkyrie_pad_nav_action(action)) {
+        if (pressed && !pad_scene && valkyrie_pad_nav_action(action)) {
             consumed[key & 0xff] = true;
             return;
         }
