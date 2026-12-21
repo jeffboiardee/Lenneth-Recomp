@@ -83,7 +83,7 @@ L_3b4b04:;
   { uint64_t t = 0; memcpy(&t, (const void *)((x[8] + (x[23] << 3))), 8); x[21] = (uint64_t)t; }
   x[0] = x[21];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3a8ef0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN7FSprite12getPositionXEv
+  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3a8ef0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]));  // _ZN7FSprite12getPositionXEv (float result)
   { uint64_t t = 0; memcpy(&t, (const void *)(((x[19] + (96))) + 0), 8); x[8] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)(((x[19] + (96))) + 8), 8); x[9] = (uint64_t)t; }
   x[9] = x[9] - x[8];

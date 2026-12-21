@@ -100,11 +100,51 @@ bool inside(const unsigned char *s, float x, float y) {
     return x >= cx - w / 2 && x <= cx + w / 2 && y >= band_top(s) && y <= band_bottom(s);
 }
 
+// A list of recycled rows (the camp item lists): ScrollModule +0xa0 is its LoopScrollAttachment (ELF 0x3b4f2c
+// createLoopScrollAttachment), which keeps the scroll itself: +0x8 / +0x10 its row buttons (vector<StInfoSSAE*>,
+// addButton 0x3b6104), +0x20 the row pitch, +0x38 the maximum scroll (int; +0x8c is added past it when it is 1 or
+// more), +0x50 the scroll value (LoopScrollAttachment::update, 0x3b5b4c, adds the frame's delta and recycles rows).
+unsigned char *loop_of(const unsigned char *s) { return rd<unsigned char *>(s, 0xa0); }
+
+float loop_max(const unsigned char *a) {
+    const int m = rd<int>(a, 0x38);
+    return m < 1 ? 0.0f : static_cast<float>(m) + rd<float>(a, 0x8c);
+}
+
+bool scrollable(const unsigned char *s) {
+    const unsigned char *a = loop_of(s);
+    return a != nullptr ? loop_max(a) > 0 : rd<float>(s, 0xe0) > 0;
+}
+
+// Moves a recycled-row list by delta (clamped), from inside its ScrollModule's update; false when it cannot move.
+bool loop_scroll(unsigned char *s, float delta) {
+    unsigned char *a = loop_of(s);
+    if (a == nullptr) return false;
+    const float now = rd<float>(a, 0x50), max = loop_max(a);
+    float to = now + delta;
+    to = to < 0 ? 0 : to > max ? max : to;
+    if (to == now) return false;
+    if (trace()) std::fprintf(stderr, "scroll: loop %p %.1f -> %.1f (max %.1f)\n", static_cast<void *>(a), now, to, max);
+    // As ScrollModule::update applies a drag: the attachment takes the delta (and recycles its rows), then moveFunc
+    // moves the sprites.
+    const float d = to - now;
+    reinterpret_cast<void (*)(void *, float)>(lift_resolve(0x3b5b4cUL))(a, d);
+    ScrollModule_moveFunc(reinterpret_cast<ScrollModule *>(s), d);
+    return true;
+}
+
 bool holds(const unsigned char *s, const void *ssae) {
     auto *const *b = rd<void *const *>(s, 0x48);
     auto *const *e = rd<void *const *>(s, 0x50);
     for (; b != nullptr && b < e; ++b) {
         if (*b == ssae) return true;
+    }
+    if (const unsigned char *a = loop_of(s)) {
+        b = rd<void *const *>(a, 0x8);
+        e = rd<void *const *>(a, 0x10);
+        for (; b != nullptr && b < e; ++b) {
+            if (*b == ssae) return true;
+        }
     }
     return false;
 }
@@ -145,17 +185,21 @@ void ScrollModule_update(ScrollModule *self) {
             g_page_moved = true;
             l->user_scrolled = true;
         }
+        const bool loop = loop_of(s) != nullptr;
         if (l->reveal) {
             l->reveal = false;
-            scroll_to(s, l->reveal_to);
+            if (loop) loop_scroll(s, l->reveal_to);  // a delta for recycled rows
+            else scroll_to(s, l->reveal_to);
         }
-        if (g_wheel != 0 && rd<float>(s, 0xe0) > 0 && inside(s, g_wheel_x, g_wheel_y)) {
-            scroll_to(s, rd<float>(s, 0xdc) + g_wheel * kWheelStep);
+        if (g_wheel != 0 && scrollable(s) && inside(s, g_wheel_x, g_wheel_y)) {
+            if (loop) loop_scroll(s, g_wheel * kWheelStep);
+            else scroll_to(s, rd<float>(s, 0xdc) + g_wheel * kWheelStep);
             g_wheel = 0;
             l->user_scrolled = true;
         }
-        if (g_stick != 0 && rd<float>(s, 0xe0) > 0) {
-            scroll_to(s, rd<float>(s, 0xdc) + g_stick * kWheelStep);
+        if (g_stick != 0 && scrollable(s)) {
+            if (loop) loop_scroll(s, g_stick * kWheelStep);
+            else scroll_to(s, rd<float>(s, 0xdc) + g_stick * kWheelStep);
             g_stick = 0;
             l->user_scrolled = true;
         }
@@ -218,7 +262,7 @@ bool scroll_nav_reveal(const void *ssae, float cy, float h) {
         if (cy + h / 2 > bottom) delta = cy + h / 2 - bottom;
         if (cy - h / 2 < top) delta = cy - h / 2 - top;
         if (delta != 0) {
-            l.reveal_to = rd<float>(l.self, 0xdc) + delta;
+            l.reveal_to = loop_of(l.self) != nullptr ? delta : rd<float>(l.self, 0xdc) + delta;
             l.reveal = true;
             if (trace()) std::fprintf(stderr, "scroll: reveal cy %.0f h %.0f by %.0f\n", cy, h, delta);
         }
@@ -302,4 +346,22 @@ bool scroll_nav_first_visible_pending(const void *focus, float *top, float *bott
 bool scroll_nav_same_list(const void *a, const void *b) {
     const List *la = list_of(a);
     return la != nullptr && la == list_of(b);
+}
+
+// Up (-1) / Down (1) found no button past `ssae` in its list: a list of recycled rows (LoopScrollAttachment) that can
+// still scroll that way moves one row at its next update, so the row beyond gets a button. True when it will;
+// lift/pad_nav_port.cpp then tries the move again.
+bool scroll_nav_loop_step(const void *ssae, int dir, float h) {
+    List *l = list_of(ssae);
+    if (l == nullptr) return false;
+    const unsigned char *a = loop_of(l->self);
+    if (a == nullptr) return false;
+    const float now = rd<float>(a, 0x50);
+    if (dir > 0 ? now >= loop_max(a) : now <= 0) return false;
+    float pitch = rd<float>(a, 0x20);
+    if (!(pitch > 8.0f && pitch < 400.0f)) pitch = h;
+    l->reveal = true;
+    l->reveal_to = dir * pitch;
+    if (trace()) std::fprintf(stderr, "scroll: loop step %d by %.0f\n", dir, pitch);
+    return true;
 }

@@ -479,11 +479,14 @@ static inline R lift_call_args(unsigned long target, A... args) {
         fn = reinterpret_cast<void *>(&lift_x8_tramp);
     }
 #endif
-    lift_stack_spill_guard spill_guard_;
-    lift_stack_spill(spill_guard_, args...);
     // asm2c call sites (the 16-byte x0:x1 result) pass d0-d7 as raw register bits (lift_f64 of the emulated v
     // register: a float argument is its low 32 bits), never as double values: no demotion there.
     constexpr bool raw_ = std::is_class<R>::value && std::is_trivially_copyable<R>::value && sizeof(R) == 16;
+    // An asm2c call site has already pointed lift_sp_pass at its whole emulated stack. Its explicit arguments past the
+    // eighth are only the slots asm2c guessed, and the callee may read more (vector<BUTTON_DATA>::
+    // __emplace_back_slow_path, ELF 0x3b044c, reads three where two are passed), so the stack is not replaced then.
+    lift_stack_spill_guard spill_guard_;
+    if (!raw_ || lift_sp_pass == 0) lift_stack_spill(spill_guard_, args...);
     if constexpr (!raw_ && (std::is_same<A, double>::value || ...)) {
         if (!lift_takes_double(target)) {
             return reinterpret_cast<R (*)(typename lift_demote<A>::type...)>(fn)(

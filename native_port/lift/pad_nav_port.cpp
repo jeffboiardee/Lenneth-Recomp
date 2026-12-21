@@ -35,6 +35,7 @@ int settings_nav_hold_x(const void *ssae, float *x);
 bool settings_nav_adjust(const void *ssae, int dir);
 bool settings_nav_reveal(const void *ssae, float cy, float h);
 bool scroll_nav_reveal(const void *ssae, float cy, float h);
+bool scroll_nav_loop_step(const void *ssae, int dir, float h);
 bool scroll_nav_first_visible_pending(const void *focus, float *top, float *bottom, float *left, float *right);
 bool scroll_nav_same_list(const void *a, const void *b);
 void settings_nav_tick(bool touch_free);
@@ -76,7 +77,7 @@ enum class Phase { Idle, Gap, Press, Hold, Release };
 
 // Cursor updates (two per rendered frame at 60 fps) between a focus change and the new button's press, so the old
 // button's release animation plays first and quick moves across a row do not ripple.
-constexpr int kFocusDelay = 6;
+constexpr int kFocusDelay = 3;
 // The press animation is held at this share of its length while the button is focused: the shrink is (nearly) done
 // and the highlight has just passed its peak (light background, darker text). Blurring lets the game play the rest.
 constexpr float kHoldShare = 0.56f;
@@ -114,6 +115,14 @@ bool back_by_controller() { return g_controller && !g_show_back; }
 // Buttons focused on screens that were left (a confirm opened another screen): when one shows again (Back), it is
 // focused again, highlighted, as it was. Most recent last.
 std::vector<const void *> g_focus_stack;
+// The host allows focusing a new screen's first choice by itself: menu navigation applies and the last input was a key
+// or controller (not a touch / click). See valkyrie_pad_nav_set_auto_focus.
+bool g_auto_focus = false;
+int g_settled = 0;
+constexpr int kAutoFocusUpdates = 12;  // 6 frames
+// Up / Down scrolled a recycled-row list a row (scroll_nav_loop_step): the move, tried again after this many updates.
+int g_loop_retry = 0;
+int g_loop_retry_wait = 0;
 constexpr std::size_t kFocusStackMax = 8;
 
 void record_button(const unsigned char *self) {
@@ -315,8 +324,8 @@ void repeat_held_adjust(const void *focus_ssae) {
 }
 // Up/Down still held past kMoveDelayMs: the focus moves on every kMoveEveryMs (through a list, scrolling it to follow),
 // as Sound Mode's track arrows repeat. Returns the direction to move (1 up, 2 down), or 0.
-constexpr int kMoveDelayMs = 300;
-constexpr int kMoveEveryMs = 90;
+constexpr int kMoveDelayMs = 250;
+constexpr int kMoveEveryMs = 75;
 int repeat_held_move() {
     if (g_held_action != 1 && g_held_action != 2) return 0;
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
@@ -673,8 +682,26 @@ void pad_nav_apply_cursor() {
         g_buttons.push_back(last_focus);  // up to 8 cursor updates (4 frames); a longer gap means the buttons left
         focus = &g_buttons.back();
     }
-    const int action = g_nav.pending;
+    // Cursor updates the same buttons have been on screen (positions settled), for the auto focus.
+    {
+        static std::vector<const void *> last;
+        static std::vector<float> last_pos;
+        std::vector<const void *> now;
+        std::vector<float> pos;
+        for (const Button &b : g_buttons) {
+            now.push_back(b.ssae);
+            pos.push_back(b.cx + 1000.0f * b.cy);
+        }
+        g_settled = !now.empty() && now == last && pos == last_pos ? g_settled + 1 : 0;
+        last.swap(now);
+        last_pos.swap(pos);
+    }
+    int action = g_nav.pending;
     g_nav.pending = 0;
+    if (action == 0 && g_loop_retry != 0 && --g_loop_retry_wait <= 0) {
+        action = g_loop_retry;
+        g_loop_retry = 0;
+    }
     int side_press = 0;
     if (focus == nullptr) {
         if (g_nav.focus != nullptr && std::getenv("VALKYRIE_NAV_TRACE") != nullptr)
@@ -699,6 +726,17 @@ void pad_nav_apply_cursor() {
         if (focus == nullptr && action != 0) {
             move_focus(first_button());  // the first key press focuses the first button
             focus = find(g_nav.focus);
+        }
+        // A screen or dialog that opens while the keys / controller are in use (Data, a Yes / No confirmation) gets
+        // its first choice focused once its buttons have settled (kAutoFocusUpdates), when it has two or more.
+        if (focus == nullptr && action == 0 && g_auto_focus && g_nav.active && g_settled >= kAutoFocusUpdates) {
+            int choices = 0;
+            for (const Button &b : g_buttons) choices += navigable(b) && !is_back_button(b) ? 1 : 0;
+            if (choices >= 2) {
+                move_focus(first_button());
+                g_nav.chime = false;
+                focus = find(g_nav.focus);
+            }
         }
     } else if ((action == 3 || action == 4) && settings_nav_adjust(focus->ssae, action)) {
         // Left/Right changed a volume bar; the held touch follows (write_slot0).
@@ -730,8 +768,17 @@ void pad_nav_apply_cursor() {
                     visible = &b;
             }
         }
-        if (visible != nullptr) move_focus(visible);
-        else if (action <= 4) move_focus(step_direction(*focus, action), action);
+        const Button *to = visible == nullptr && action <= 4 ? step_direction(*focus, action) : nullptr;
+        // Up / Down with no further row of a recycled-row list in view: the list moves a row and the move is tried
+        // again once it has (the rows are laid out again at its next update).
+        const bool onward = to != nullptr && scroll_nav_same_list(focus->ssae, to->ssae) &&
+                            (action == 2 ? to->cy > focus->cy + 1 : to->cy < focus->cy - 1);
+        if (visible == nullptr && (action == 1 || action == 2) && !onward &&
+            scroll_nav_loop_step(focus->ssae, action == 2 ? 1 : -1, focus->h)) {
+            g_loop_retry = action;
+            g_loop_retry_wait = 4;
+        } else if (visible != nullptr) move_focus(visible);
+        else if (action <= 4) move_focus(to, action);
         else move_focus(step_order(*focus, action == 6));
     } else if (action == 5) {
         confirm_focus();
@@ -862,6 +909,7 @@ void valkyrie_pad_nav_set_onscreen_only(bool on) { g_onscreen_only = on; }
 
 // Set every frame by the host: whether a game controller is connected (see g_controller).
 void valkyrie_pad_nav_set_controller(bool on) { g_controller = on; }
+void valkyrie_pad_nav_set_auto_focus(bool on) { g_auto_focus = on; }
 // Set by the host on every key, click or touch: whether it came from a game controller (see g_show_back).
 void valkyrie_pad_nav_input_from_controller(bool controller) { g_show_back = !controller; }
 
@@ -878,6 +926,89 @@ bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, flo
     *x = best->cx;
     *y = best->cy;
     return true;
+}
+
+// A row of tab buttons near the top of the screen (the camp Use Item menu: Usable Items / Equipment / Artifacts): two
+// or more buttons of the same height on one line, evenly spaced. The selected tab is not a button (the game does not
+// hit-test it), so it shows as the gap in the row. Slots seen are remembered per row (by its height and line), so the
+// gap is found when the selected tab is at either end too; before that an end slot that would not fit on the screen
+// is not taken. Side -1 / 1: the centre of the tab before / after the selected one, for L1 / L2 and R1 / R2 to tap.
+bool valkyrie_pad_nav_tab(int side, int view_w, float *x, float *y) {
+    std::vector<const Button *> row;
+    for (const Button &b : g_buttons) {
+        if (b.cy > 200.0f || b.cy < 60.0f || b.h > 80.0f || b.w < 120.0f || is_back_button(b)) continue;
+        if (!row.empty() && (std::fabs(b.cy - row[0]->cy) > 4.0f || std::fabs(b.h - row[0]->h) > 4.0f)) continue;
+        row.push_back(&b);
+    }
+    if (row.size() < 2) return false;
+    std::sort(row.begin(), row.end(), [](const Button *a, const Button *b) { return a->cx < b->cx; });
+    float pitch = 1e9f;
+    for (std::size_t i = 1; i < row.size(); ++i) pitch = std::min(pitch, row[i]->cx - row[i - 1]->cx);
+    // The tabs sit edge to edge, so the pitch is about a tab's width: two tabs a pitch apart for two widths have the
+    // selected one between them.
+    float wmin = 1e9f, wmax = 0.0f;
+    for (const Button *b : row) {
+        wmin = std::min(wmin, b->w);
+        wmax = std::max(wmax, b->w);
+    }
+    if (pitch > 1.6f * wmax) pitch /= 2;
+    if (pitch < wmin * 0.85f || pitch > wmax * 1.3f) return false;
+    // Every gap must be one or two pitches (one missing tab at most).
+    int gaps = 0;
+    for (std::size_t i = 1; i < row.size(); ++i) {
+        const float n = (row[i]->cx - row[i - 1]->cx) / pitch;
+        if (std::fabs(n - 1.0f) < 0.1f) continue;
+        if (std::fabs(n - 2.0f) < 0.1f && ++gaps == 1) continue;
+        return false;
+    }
+    struct Strip { float cy, h; std::vector<float> slots; };
+    static std::vector<Strip> strips;
+    Strip *strip = nullptr;
+    for (Strip &st : strips) {
+        if (std::fabs(st.cy - row[0]->cy) < 4.0f && std::fabs(st.h - row[0]->h) < 4.0f) strip = &st;
+    }
+    if (strip == nullptr) {
+        strips.push_back(Strip{row[0]->cy, row[0]->h, {}});
+        strip = &strips.back();
+    }
+    const auto add_slot = [&](float cx) {
+        for (float s : strip->slots) {
+            if (std::fabs(s - cx) < pitch * 0.25f) return;
+        }
+        strip->slots.push_back(cx);
+    };
+    for (const Button *b : row) add_slot(b->cx);
+    if (gaps == 1) {
+        for (std::size_t i = 1; i < row.size(); ++i) {
+            if ((row[i]->cx - row[i - 1]->cx) / pitch > 1.5f) add_slot((row[i]->cx + row[i - 1]->cx) / 2);
+        }
+    }
+    std::sort(strip->slots.begin(), strip->slots.end());
+    // The selected slot: a remembered slot with no button now.
+    float selected = -1e9f;
+    for (float s : strip->slots) {
+        bool has = false;
+        for (const Button *b : row) has = has || std::fabs(b->cx - s) < pitch * 0.25f;
+        if (!has) selected = s;
+    }
+    if (selected < -1e8f) {
+        // Not seen yet: the end slot that fits on the screen (the first one when both do).
+        const float half = row[0]->w / 2, left = row.front()->cx - pitch, right = row.back()->cx + pitch;
+        if (left - half >= 0.0f) selected = left;
+        else if (right + half <= view_w) selected = right;
+        else return false;
+        add_slot(selected);
+        std::sort(strip->slots.begin(), strip->slots.end());
+    }
+    const float target = selected + side * pitch;
+    for (const Button *b : row) {
+        if (std::fabs(b->cx - target) < pitch * 0.25f) {
+            *x = b->cx;
+            *y = b->cy;
+            return true;
+        }
+    }
+    return false;  // already the first / last tab
 }
 
 // The touch button nearest the bottom-right corner of the view_w x view_h game area, if one is in its lower-right
