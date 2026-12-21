@@ -733,17 +733,18 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
-    // Controller Y / Triangle (s) in a menu: a long tap on the focused button, as "tap and hold" (item details in Use
-    // Item and the battle item list). The release is swallowed too.
-    if (key == 142) {
-        static bool held = false;
+    // Controller Y / Triangle (s) and X / Square (a) in a menu: a long tap on the focused button, as "tap and hold"
+    // (item details in Use Item and the battle item list). The release is swallowed too.
+    if (key == 142 || key == 124) {
+        static bool held[2] = {};
+        const int hi = key == 124;
         const bool menu_nav = !pad_scene_active() || g_prompt_nav || battle_menu_open();
         if (pressed && menu_nav && valkyrie_pad_nav_long_tap()) {
-            held = true;
+            held[hi] = true;
             return;
         }
-        if (!pressed && held) {
-            held = false;
+        if (!pressed && held[hi]) {
+            held[hi] = false;
             return;
         }
     }

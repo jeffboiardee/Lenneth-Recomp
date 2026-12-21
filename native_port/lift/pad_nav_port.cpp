@@ -688,12 +688,48 @@ void pad_nav_apply_cursor() {
     // A frame with no buttons at all (the game skipped its hit tests) keeps the focus where it was; it is dropped
     // only when other buttons show and it is not among them (the screen changed).
     static Button last_focus{};
+    static std::vector<const void *> focus_screen;  // the buttons on screen while the focus was last seen
     static int empty_updates = 0;
     empty_updates = g_buttons.empty() ? empty_updates + 1 : 0;
     if (focus == nullptr && g_nav.focus != nullptr && empty_updates > 0 && empty_updates <= 8 &&
         last_focus.ssae == g_nav.focus) {
         g_buttons.push_back(last_focus);  // up to 8 cursor updates (4 frames); a longer gap means the buttons left
         focus = &g_buttons.back();
+    }
+    // The focused button alone stopped being hit-tested while the rest of the screen stayed (the selected Movie
+    // Gallery tile is not hit-tested while it is selected): the focus is kept as long as every other button is
+    // unchanged, instead of being dropped (which let the screen's first button take it, so the highlight jumped back).
+    if (focus == nullptr && g_nav.focus != nullptr && !g_buttons.empty() && last_focus.ssae == g_nav.focus &&
+        g_buttons.size() + 1 >= focus_screen.size()) {
+        bool same = true;
+        for (const Button &b : g_buttons) {
+            same = same && std::find(focus_screen.begin(), focus_screen.end(), b.ssae) != focus_screen.end();
+        }
+        if (same) {
+            g_buttons.push_back(last_focus);
+            focus = &g_buttons.back();
+        }
+    }
+    // Another button took the focused one's place (same centre and size: the Movie Gallery's selection frame over
+    // the tile just selected): the focus moves to it, so it does not fall back to the screen's first button.
+    int kept = 0;
+    for (const Button &b : g_buttons) {
+        kept += std::find(focus_screen.begin(), focus_screen.end(), b.ssae) != focus_screen.end() ? 1 : 0;
+    }
+    if (focus == nullptr && g_nav.focus != nullptr && last_focus.ssae == g_nav.focus &&
+        kept * 4 >= static_cast<int>(g_buttons.size()) * 3) {  // the rest of the screen stayed
+        for (const Button &b : g_buttons) {
+            if (std::fabs(b.cx - last_focus.cx) < 2.0f && std::fabs(b.cy - last_focus.cy) < 2.0f &&
+                std::fabs(b.w - last_focus.w) < 2.0f && std::fabs(b.h - last_focus.h) < 2.0f && navigable(b)) {
+                g_nav.focus = b.ssae;
+                focus = &b;
+                break;
+            }
+        }
+    }
+    if (focus != nullptr && focus->ssae == g_nav.focus) {
+        focus_screen.clear();
+        for (const Button &b : g_buttons) focus_screen.push_back(b.ssae);
     }
     // Cursor updates the same buttons have been on screen (positions settled), for the auto focus.
     {
