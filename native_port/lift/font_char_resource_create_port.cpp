@@ -9,6 +9,10 @@
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
 
+// fullPathForFilename (FileUtils slot 0x40) with host strings: its table entry takes the game's layout
+// (file_utils_path_port.cpp), so host code calls the host port by name.
+std::string valkyrie_file_utils_full_path(const void *self, const std::string &filename);
+
 // Hand ports of FontCharResource::create (ELF 0x3b6ce0; decompile analysis/font_res_decomp/0x4b6ce0.c) and
 // fine_lib::Lib_FileManager::loadBinaryMalloc (ELF 0x2f60d8; analysis/fileman_decomp/0x3f60d8.c).
 //
@@ -86,7 +90,7 @@ DataReturn r_file_name_load_static(const std::string &path, bool raw) {
         resolved = path;
     } else {
         using FullPathFn = std::string (*)(const void *, const std::string &);
-        resolved = reinterpret_cast<FullPathFn>(vtable_fn(fileUtils, kFullPathForFilenameSlot))(fileUtils, path);
+        resolved = valkyrie_file_utils_full_path(fileUtils, path);
     }
     // Game-side string arguments are NDK libc++ blobs (lift_string), not host std::string (Apple's libc++ uses the
     // alternate short-string layout).

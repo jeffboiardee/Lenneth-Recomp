@@ -23,12 +23,12 @@
 std::string lift_string_to_std(const void *blob);
 // lift/file_utils_path_port.cpp: FileUtils::writeDataToFile with a host std::string path.
 bool valkyrie_file_utils_write_data_to_file(const void *self, const void *data, const std::string &path);
+std::string valkyrie_file_utils_full_path(const void *self, const std::string &filename);
 
 namespace {
 
 constexpr unsigned long kFileUtilsGetInstance = 0x5f4210UL;
 constexpr unsigned long kGetSavePathStaticVaddr = 0x301be8UL;
-constexpr unsigned long kFullPathForFilenameVaddr = 0x726560UL;
 
 struct DataView {
     const unsigned char *bytes;
@@ -40,8 +40,7 @@ void debugs_save_binary_impl(const unsigned char *data, int data_len, const char
     switch (path_kind) {
         case 2: {
             void *fileUtils = reinterpret_cast<void *>(lift_fcall(kFileUtilsGetInstance));
-            using FullPathFn = std::string (*)(const void *, const std::string &);
-            path = reinterpret_cast<FullPathFn>(lift_resolve(kFullPathForFilenameVaddr))(fileUtils, name);
+            path = valkyrie_file_utils_full_path(fileUtils, name);  // fullPathForFilename (0x726560), host strings
             break;
         }
         case 1:

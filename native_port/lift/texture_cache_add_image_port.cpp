@@ -10,6 +10,10 @@
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/ndk_umap.h"
 
+// fullPathForFilename (FileUtils slot 0x40) with host strings: its table entry takes the game's layout
+// (file_utils_path_port.cpp), so host code calls the host port by name.
+std::string valkyrie_file_utils_full_path(const void *self, const std::string &filename);
+
 // Hand ports of cocos2d::TextureCache::addImage(std::string const&) (0x788e9c) and the
 // cocos2d::Image destructors (D2 0x72e7f8, D0 0x72e89c).
 //
@@ -101,8 +105,7 @@ void image_dtor_d0(void *self) {
 void *texture_cache_add_image(void *self, const void *name) {
     void *fileUtils = reinterpret_cast<void *>(lift_fcall(kFileUtilsGetInstance));
     const std::string host_name = lift_string_to_std(name);
-    const std::string fullpath = reinterpret_cast<FullPathFn>(vtable_slot_fn(fileUtils, kFullPathSlot))(
-        fileUtils, host_name);
+    const std::string fullpath = valkyrie_file_utils_full_path(fileUtils, host_name);
     if (fullpath.empty()) {
         return nullptr;
     }
@@ -219,8 +222,7 @@ void *texture_cache_get_texture_for_key(void *self, const void *key) {
     }
 
     void *fileUtils = reinterpret_cast<void *>(lift_fcall(kFileUtilsGetInstance));
-    const std::string fullpath = reinterpret_cast<FullPathFn>(vtable_slot_fn(fileUtils, kFullPathSlot))(
-        fileUtils, host_key);
+    const std::string fullpath = valkyrie_file_utils_full_path(fileUtils, host_key);
     if (auto *node = ndk_umap::find<std::string, void *>(table, fullpath, ndk_umap::hash_of(fullpath))) {
         return node->value;
     }

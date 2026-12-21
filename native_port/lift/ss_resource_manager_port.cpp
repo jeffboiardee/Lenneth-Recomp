@@ -8,6 +8,10 @@
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
 
+// fullPathForFilename (FileUtils slot 0x40) with host strings: its table entry takes the game's layout
+// (file_utils_path_port.cpp), so host code calls the host port by name.
+std::string valkyrie_file_utils_full_path(const void *self, const std::string &filename);
+
 // Hand ports of the ss::ResourceManager data loaders (SS5Player for cocos2d-x), from the lifted bodies
 // analysis/ss_decomp/0x4043fc.c, 0x403d60.c, 0x403ad8.c. Each returns the data key std::string through sret, and
 // Ghidra drops that plus one register argument (in_x3/in_x8), so they are written out here.
@@ -117,7 +121,7 @@ lift_string resource_manager_add_data_with_key(void *self, const void *keyBlob, 
     void *fileUtils = reinterpret_cast<void *>(lift_fcall(kFileUtilsGetInstance));
     const std::string ssbpPath = lift_string_to_std(ssbpPathBlob);
     using FullPathFn = std::string (*)(const void *, const std::string &);
-    const std::string fullPath = reinterpret_cast<FullPathFn>(vslot_fn(fileUtils, kFullPathSlot))(fileUtils, ssbpPath);
+    const std::string fullPath = valkyrie_file_utils_full_path(fileUtils, ssbpPath);
     using GetFileDataFn = void *(*)(const void *, const std::string &, const char *, long *);
     long size = 0;
     void *data = reinterpret_cast<GetFileDataFn>(vslot_fn(fileUtils, kGetFileDataSlot))(fileUtils, fullPath, "rb", &size);

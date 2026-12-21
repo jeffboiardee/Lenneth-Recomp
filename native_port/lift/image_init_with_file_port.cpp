@@ -9,16 +9,16 @@
 
 // Hand port of cocos2d::Image::initWithImageFile(std::string const&), 0x72e8c0.
 //
-// The FileUtils slot 0x40 target is the hand port at 0x726560, which takes and returns host std::string,
-// so the name is converted with lift_string_to_std. The slot 0x20 call returns a Data through the
+// FileUtils::fullPathForFilename (slot 0x40) is called by name through its host port, which takes and returns host
+// std::string (its table entry takes the game's layout), so the name is converted with lift_string_to_std. The slot 0x20 call returns a Data through the
 // caller's return slot. It is called through a 24-byte struct so the compiler passes x8 as the return
 // pointer; only the first 16 bytes (the Data) are read.
 
 std::string lift_string_to_std(const void *blob);
+std::string valkyrie_file_utils_full_path(const void *self, const std::string &filename);
 
 namespace {
 
-constexpr unsigned long kFullPathSlot = 0x40;
 constexpr unsigned long kFileDataSlot = 0x20;
 constexpr unsigned long kPathOffset = 0x140;
 constexpr unsigned long kPathSizeOffset = 0x148;
@@ -41,9 +41,7 @@ long image_init_with_image_file(void *self, const void *name) {
     void *fileUtils = reinterpret_cast<void *>(lift_fcall(0x2c0320UL));
 
     const std::string host_name = lift_string_to_std(name);
-    using FullPathFn = std::string (*)(const void *, const std::string &);
-    const std::string full_path =
-        reinterpret_cast<FullPathFn>(lift_resolve(vtable_entry(fileUtils, kFullPathSlot)))(fileUtils, host_name);
+    const std::string full_path = valkyrie_file_utils_full_path(fileUtils, host_name);  // slot 0x40, by name
 
     // Replace the cached path at self+0x140. The old long buffer is freed, as the binary does.
     unsigned char *path = bytes(self) + kPathOffset;

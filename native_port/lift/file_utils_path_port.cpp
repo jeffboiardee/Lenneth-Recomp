@@ -256,8 +256,9 @@ int file_utils_android_get_contents(const void *self, const std::string &filenam
     if (filename.empty()) {
         return 1;
     }
-    const std::string full_path =
-        reinterpret_cast<FullPathFn>(vtable_slot(self, 0x40))(self, filename);
+    // fullPathForFilename (slot 0x40; FileUtilsAndroid does not override it) by name: its table entry takes and
+    // returns the game's string layout (file_utils_full_path_for_filename_game).
+    const std::string full_path = file_utils_full_path_for_filename(self, filename);
     if (!full_path.empty() && full_path[0] == '/') {
         // Absolute paths (the save directory) are read with stdio, as FileUtilsAndroid does for non-asset files.
         std::FILE *stream = std::fopen(full_path.c_str(), "rb");
@@ -399,12 +400,10 @@ void file_utils_android_set_asset_manager(void *manager) {
 
 // Absolute paths go to the platform check. Relative paths exist when fullPathForFilename finds them.
 bool file_utils_is_file_exist(const void *self, const std::string &path) {
-    using FullPathForFilenameFn = std::string (*)(const void *, const std::string &);
     if (reinterpret_cast<IsAbsolutePathFn>(vtable_slot(self, 0x100))(self, path)) {
         return reinterpret_cast<IsFileExistFn>(vtable_slot(self, 0x150))(self, path);
     }
-    const std::string full =
-        reinterpret_cast<FullPathForFilenameFn>(vtable_slot(self, 0x40))(self, path);
+    const std::string full = file_utils_full_path_for_filename(self, path);  // slot 0x40, by name (see above)
     return !full.empty();
 }
 
@@ -430,16 +429,14 @@ static lift_fn_register lift_reg_file_utils_get_full_path_for_directory_and_file
     0x727e54UL, reinterpret_cast<void *>(&file_utils_get_full_path_for_directory_and_filename));
 static lift_fn_register lift_reg_file_utils_get_path_for_filename(
     0x726190UL, reinterpret_cast<void *>(&file_utils_get_path_for_filename));
-static lift_fn_register lift_reg_file_utils_full_path_for_filename(
-    0x726560UL, reinterpret_cast<void *>(&file_utils_full_path_for_filename));
+
 static lift_fn_register lift_reg_file_utils_android_get_contents(
     0x5f4fccUL, reinterpret_cast<void *>(&file_utils_android_get_contents));
 static lift_fn_register lift_reg_file_utils_get_file_data(
     0x725e38UL, reinterpret_cast<void *>(&file_utils_get_file_data));
 static lift_fn_register lift_reg_file_utils_get_data_from_file(
     0x725b9cUL, reinterpret_cast<void *>(&file_utils_get_data_from_file));
-static lift_fn_register lift_reg_file_utils_get_suitable_fopen(
-    0x728cf8UL, reinterpret_cast<void *>(&file_utils_get_suitable_fopen));
+
 // The registered entry: translated game code passes the path as the game's own std::string (Android libc++ layout),
 // not the host's; it is converted first. Hand ports holding a host std::string call
 // valkyrie_file_utils_write_data_to_file instead (lift/debugs_save_binary_port.cpp). Before this the autosave's
@@ -456,3 +453,56 @@ static lift_fn_register lift_reg_file_utils_write_data_to_file(
     0x72589cUL, reinterpret_cast<void *>(&file_utils_write_data_to_file_game));
 static lift_fn_register lift_reg_file_utils_android_set_asset_manager(
     0x5f41e4UL, reinterpret_cast<void *>(&file_utils_android_set_asset_manager));
+
+// Table entries for FileUtils virtuals that translated code calls through the vtable (Lib_FileManager's file
+// helpers, Debugs::deleteBinary, the save writer, SpriteFrameCache): their strings are in the game's layout (NDK
+// libc++), both the arguments and a std::string result written through x8, so these entries convert. The host
+// ports above keep host std::string for host callers, which call them by name.
+struct GameString {
+    unsigned char bytes[24];  // returned through x8 (larger than 16 bytes), as the original's sret std::string
+};
+
+GameString game_string(const std::string &text) {
+    GameString out{};
+    lift_string_assign(reinterpret_cast<lift_string *>(&out), text.data(), text.size());
+    return out;
+}
+
+// FileUtils::fullPathForFilename(std::string const&) const, 0x726560 (slot 0x40).
+GameString file_utils_full_path_for_filename_game(const void *self, const void *filename) {
+    return game_string(file_utils_full_path_for_filename(self, lift_string_to_std(filename)));
+}
+
+// FileUtils::getSuitableFOpen(std::string const&) const, 0x728cf8 (slot 0xe0): identity.
+GameString file_utils_get_suitable_fopen_game(const void *, const void *path) {
+    return game_string(lift_string_to_std(path));
+}
+
+// FileUtils::removeFile(std::string const&), 0x728b90 (slot 0x120; not registered before, so Debugs::deleteBinary
+// aborted): remove(), true on success, as cocos2d's FileUtils does.
+bool file_utils_remove_file_game(const void *, const void *path) {
+    const std::string p = lift_string_to_std(path);
+    return !p.empty() && std::remove(p.c_str()) == 0;
+}
+
+// FileUtils::fullPathFromRelativeFile(std::string const& filename, std::string const& relativeFile), 0x726870
+// (slot 0x58; not registered before): relativeFile's directory followed by getNewFilename(filename), as cocos2d.
+GameString file_utils_full_path_from_relative_file_game(const void *self, const void *filename, const void *relative) {
+    const std::string rel = lift_string_to_std(relative);
+    const std::string name = file_utils_get_new_filename(self, lift_string_to_std(filename));
+    return game_string(rel.substr(0, rel.rfind('/') + 1) + name);
+}
+
+// Host callers outside this file (Image::initWithImageFile, Debugs::saveBinary).
+std::string valkyrie_file_utils_full_path(const void *self, const std::string &filename) {
+    return file_utils_full_path_for_filename(self, filename);
+}
+
+static lift_fn_register lift_reg_file_utils_full_path_for_filename_game(
+    0x726560UL, reinterpret_cast<void *>(&file_utils_full_path_for_filename_game));
+static lift_fn_register lift_reg_file_utils_get_suitable_fopen_game(
+    0x728cf8UL, reinterpret_cast<void *>(&file_utils_get_suitable_fopen_game));
+static lift_fn_register lift_reg_file_utils_remove_file_game(0x728b90UL,
+                                                             reinterpret_cast<void *>(&file_utils_remove_file_game));
+static lift_fn_register lift_reg_file_utils_full_path_from_relative_file_game(
+    0x726870UL, reinterpret_cast<void *>(&file_utils_full_path_from_relative_file_game));
