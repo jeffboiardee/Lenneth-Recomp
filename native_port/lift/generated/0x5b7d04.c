@@ -4,6 +4,7 @@
 #include <cstring>
 #include <ctime>
 #include <cmath>
+#include <cctype>
 extern "C" void lift_delete(void *);
 void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
 // _ZN7GodCamp11CalcMsgAreaEPNS_7MESSAGEEi @ 0x4b7d04
@@ -122,7 +123,7 @@ L_4b7e08:;
 L_4b7e18:;
   { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)(0x20ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (fz) goto L_4b7e70;
-  { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)((0x3ULL << 12)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)(0x3000ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (fz) goto L_4b7dbc;
   { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)((uint32_t)x[24]), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (!fz) goto L_4b7e80;
@@ -156,7 +157,7 @@ L_4b7e80:;
   x[0] = x[20];
   v[0] = v[8];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3f702cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0])); x[0] = r_.a; x[1] = r_.b; }  // _ZN6XpFont10getChFontWEjf
+  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3f702cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0])));  // _ZN6XpFont10getChFontWEjf (float result)
   goto L_4b7dc0;
 L_4b7e90:;
   { uint64_t t = 0; memcpy(&t, (const void *)(sp), 8); x[8] = (uint64_t)t; }

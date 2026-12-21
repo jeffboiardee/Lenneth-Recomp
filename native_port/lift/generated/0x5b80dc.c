@@ -4,6 +4,7 @@
 #include <cstring>
 #include <ctime>
 #include <cmath>
+#include <cctype>
 extern "C" void lift_delete(void *);
 void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
 // _ZN7GodCamp7MsgDispEPmPKNS_7MESSAGEEb @ 0x4b80dc
@@ -181,7 +182,7 @@ L_4b8264:;
 L_4b82b8:;
   { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)(0x20ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (fz) goto L_4b830c;
-  { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)((0x3ULL << 12)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)(0x3000ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (fz) goto L_4b8248;
   { uint32_t a = (uint32_t)((uint32_t)x[1]), b = (uint32_t)((uint32_t)x[27]), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (!fz) goto L_4b831c;
@@ -214,7 +215,7 @@ L_4b831c:;
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac4630UL)), 8); x[0] = (uint64_t)t; }
   v[0] = v[9];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3f702cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0])); x[0] = r_.a; x[1] = r_.b; }  // _ZN6XpFont10getChFontWEjf
+  v[0] = lift_fbits(lift_call_args<float>((unsigned long)(0x3f702cUL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0])));  // _ZN6XpFont10getChFontWEjf (float result)
   goto L_4b824c;
 L_4b8330:;
   if ((uint32_t)x[8] == 0) goto L_4b834c;
@@ -299,7 +300,7 @@ L_4b842c:;
 L_4b843c:;
   { uint32_t a = (uint32_t)((uint32_t)x[23]), b = (uint32_t)(0x20ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (fz) goto L_4b84b8;
-  { uint32_t a = (uint32_t)((uint32_t)x[23]), b = (uint32_t)((0x3ULL << 12)), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
+  { uint32_t a = (uint32_t)((uint32_t)x[23]), b = (uint32_t)(0x3000ULL), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (fz) goto L_4b83c8;
   { uint32_t a = (uint32_t)((uint32_t)x[23]), b = (uint32_t)((uint32_t)x[27]), r = a - b; fn = (int32_t)r < 0; fz = r == 0; fc = a >= b; fv = (int32_t)((a ^ b) & (a ^ r)) < 0; }
   if (!fz) goto L_4b84c8;

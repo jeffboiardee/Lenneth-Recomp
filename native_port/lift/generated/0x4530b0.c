@@ -5,7 +5,7 @@
 #include <ctime>
 #include <cmath>
 extern "C" void lift_delete(void *);
-void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
+void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *); void lift_ndk_ios_base_init(uint64_t, uint64_t);
 // _ZN19CMenuBattleItemProp11SetItemCodeEii @ 0x3530b0
 // Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.
 typedef unsigned __int128 u128;
@@ -249,6 +249,7 @@ L_353328:;
   x[0] = x[20];
   x[1] = x[22];
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   v[0] = (u128)(uint64_t)(x[23]);
   x[11] = x[28] + (16);
   x[21] = x[21] + (32);
@@ -471,6 +472,7 @@ L_353618:;
   x[0] = x[20];
   x[1] = x[22];
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   v[0] = (u128)(uint64_t)(x[23]);
   x[11] = x[28] + (16);
   x[21] = x[21] + (32);
@@ -1069,6 +1071,7 @@ L_353e00:;
   x[0] = x[20];
   x[1] = x[22];
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   v[0] = (u128)(uint64_t)(x[23]);
   x[11] = x[28] + (16);
   x[21] = x[21] + (32);
@@ -1301,6 +1304,7 @@ L_354128:;
   x[0] = x[20];
   x[1] = x[22];
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   v[0] = (u128)(uint64_t)(x[23]);
   x[11] = x[28] + (16);
   x[21] = x[21] + (32);
@@ -1671,6 +1675,7 @@ L_354610:;
   x[0] = x[20];
   x[1] = x[22];
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   v[0] = (u128)(uint64_t)(x[23]);
   x[11] = x[28] + (16);
   x[21] = x[21] + (32);

@@ -10,6 +10,9 @@
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
 
+int lift_format_regs(char *out, std::size_t cap, const char *fmt, const std::uint64_t *xs, int nx, const double *ds,
+                     int nd);
+
 // Hand ports of FLabel::setStringFunc, FLabel::init, and the printf-style FLabel entry points:
 //   FLabel::setStringFunc(char const*)                                                            ELF 0x3aaf84
 //   FLabel::setCalcScale(), FLabel::setScaleFunc(float, float, bool)                           ELF 0x3ab2b4, 0x3ab988
@@ -291,6 +294,8 @@ void flabel_ctor_wh(void *self, void *node, float x, float y, unsigned order, in
     va_start(ap, fmt);
     std::vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
+    if (std::getenv("VALKYRIE_TRACE_FLABEL") != nullptr)
+        std::fprintf(stderr, "[flabel] ctor_wh %p x=%.1f y=%.1f w=%d h=%d from %p\n", self, x, y, sizeW, sizeH, __builtin_return_address(0));
     flabel_defaults(self);
     flabel_init(self, node, x, y, order, static_cast<float>(sizeW), static_cast<float>(sizeH), shadow, edge, 0, buf);
 }
@@ -325,11 +330,118 @@ lift_fn_register lift_reg_flabel_calc_scale(0x3ab2b4UL, reinterpret_cast<void *>
 lift_fn_register lift_reg_flabel_set_scale_func(0x3ab988UL, reinterpret_cast<void *>(&flabel_set_scale_func));
 lift_fn_register lift_reg_flabel_default_ctor(0x3aa694UL, reinterpret_cast<void *>(&flabel_defaults));
 lift_fn_register lift_reg_flabel_init(0x3aa898UL, reinterpret_cast<void *>(&flabel_init));
-lift_fn_register lift_reg_flabel_ctor_ft(0x3aa710UL, reinterpret_cast<void *>(&flabel_ctor_ft));
-lift_fn_register lift_reg_flabel_ctor(0x3aaa30UL, reinterpret_cast<void *>(&flabel_ctor));
-lift_fn_register lift_reg_flabel_ctor_wh_ft(0x3aabc0UL, reinterpret_cast<void *>(&flabel_ctor_wh_ft));
-lift_fn_register lift_reg_flabel_ctor_wh(0x3aad4cUL, reinterpret_cast<void *>(&flabel_ctor_wh));
-lift_fn_register lift_reg_flabel_set_string_ft(0x3ab630UL, reinterpret_cast<void *>(&flabel_set_string_ft));
-lift_fn_register lift_reg_flabel_set_string(0x3ab770UL, reinterpret_cast<void *>(&flabel_set_string));
+// Function-table entries for the variadic constructors and setString. Callers through the table (asm2c
+// translations, lift_fcall) pass arguments the Android (AAPCS64) way: the format arguments continue in the free x / d
+// registers and then in 8-byte stack slots, which the caller's emulated stack holds (lift_sp_pass). The C-variadic
+// functions above read them from the host stack (Apple arm64) and stay for generated callers that call by name.
+struct RegArgs {
+    std::uint64_t x[8];
+    double d[8];
+    std::uint64_t stack[16];
+};
+
+RegArgs reg_args(std::uint64_t a0, std::uint64_t a1, std::uint64_t a2, std::uint64_t a3, std::uint64_t a4,
+                 std::uint64_t a5, std::uint64_t a6, std::uint64_t a7, double d0, double d1, double d2, double d3,
+                 double d4, double d5, double d6, double d7) {
+    RegArgs r{{a0, a1, a2, a3, a4, a5, a6, a7}, {d0, d1, d2, d3, d4, d5, d6, d7}, {}};
+    if (const std::uint64_t sp = lift_sp_pass) {
+        std::memcpy(r.stack, reinterpret_cast<const void *>(sp), sizeof r.stack);
+        lift_sp_pass = 0;
+    }
+    return r;
+}
+
+// Formats with the format string in integer argument `fmtIndex` (x register or, from 8, stack slot) and the format
+// arguments after it; float format arguments start at d[firstD].
+void reg_format(const RegArgs &r, int fmtIndex, int firstD, char *buf, std::size_t cap) {
+    std::uint64_t ints[24];
+    int n = 0;
+    for (int i = 0; i < 8; ++i) ints[n++] = r.x[i];
+    for (int i = 0; i < 16; ++i) ints[n++] = r.stack[i];
+    const char *fmt = reinterpret_cast<const char *>(ints[fmtIndex]);
+    lift_format_regs(buf, cap, fmt, ints + fmtIndex + 1, n - fmtIndex - 1, r.d + firstD, 8 - firstD);
+}
+
+#define FLABEL_REG_PARAMS                                                                                        \
+    std::uint64_t a0, std::uint64_t a1, std::uint64_t a2, std::uint64_t a3, std::uint64_t a4, std::uint64_t a5, \
+        std::uint64_t a6, std::uint64_t a7, double d0, double d1, double d2, double d3, double d4, double d5,   \
+        double d6, double d7
+#define FLABEL_REG_ARGS a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7
+
+float reg_float(double d) {
+    float f;
+    std::uint32_t bits = static_cast<std::uint32_t>(*reinterpret_cast<const std::uint64_t *>(&d));
+    std::memcpy(&f, &bits, sizeof f);
+    return f;
+}
+
+// FLabel(Node*, float x, float y, unsigned order, int size, bool shadow, bool edge, int fontType, const char*, ...)
+void flabel_ctor_ft_regs(FLABEL_REG_PARAMS) {
+    const RegArgs r = reg_args(FLABEL_REG_ARGS);
+    char buf[1024] = {};
+    reg_format(r, 7, 2, buf, sizeof buf);
+    void *self = reinterpret_cast<void *>(a0);
+    flabel_defaults(self);
+    flabel_init(self, reinterpret_cast<void *>(a1), reg_float(d0), reg_float(d1), static_cast<unsigned>(a2),
+                static_cast<float>(static_cast<int>(a3)), 0.0f, (a4 & 1) != 0, (a5 & 1) != 0, static_cast<int>(a6), buf);
+}
+
+// FLabel(Node*, float x, float y, unsigned order, int size, bool shadow, bool edge, const char*, ...)
+void flabel_ctor_regs(FLABEL_REG_PARAMS) {
+    const RegArgs r = reg_args(FLABEL_REG_ARGS);
+    char buf[1024] = {};
+    reg_format(r, 6, 2, buf, sizeof buf);
+    void *self = reinterpret_cast<void *>(a0);
+    flabel_defaults(self);
+    flabel_init(self, reinterpret_cast<void *>(a1), reg_float(d0), reg_float(d1), static_cast<unsigned>(a2),
+                static_cast<float>(static_cast<int>(a3)), 0.0f, (a4 & 1) != 0, (a5 & 1) != 0, 0, buf);
+}
+
+// FLabel(Node*, float x, float y, unsigned order, int w, int h, bool shadow, bool edge, int fontType, const char*, ...)
+void flabel_ctor_wh_ft_regs(FLABEL_REG_PARAMS) {
+    const RegArgs r = reg_args(FLABEL_REG_ARGS);
+    char buf[1024] = {};
+    reg_format(r, 8, 2, buf, sizeof buf);
+    void *self = reinterpret_cast<void *>(a0);
+    flabel_defaults(self);
+    flabel_init(self, reinterpret_cast<void *>(a1), reg_float(d0), reg_float(d1), static_cast<unsigned>(a2),
+                static_cast<float>(static_cast<int>(a3)), static_cast<float>(static_cast<int>(a4)), (a5 & 1) != 0,
+                (a6 & 1) != 0, static_cast<int>(a7), buf);
+}
+
+// FLabel(Node*, float x, float y, unsigned order, int w, int h, bool shadow, bool edge, const char*, ...)
+void flabel_ctor_wh_regs(FLABEL_REG_PARAMS) {
+    const RegArgs r = reg_args(FLABEL_REG_ARGS);
+    char buf[1024] = {};
+    reg_format(r, 7, 2, buf, sizeof buf);
+    void *self = reinterpret_cast<void *>(a0);
+    flabel_defaults(self);
+    flabel_init(self, reinterpret_cast<void *>(a1), reg_float(d0), reg_float(d1), static_cast<unsigned>(a2),
+                static_cast<float>(static_cast<int>(a3)), static_cast<float>(static_cast<int>(a4)), (a5 & 1) != 0,
+                (a6 & 1) != 0, 0, buf);
+}
+
+// FLabel::setString(int fontType, const char*, ...)
+void flabel_set_string_ft_regs(FLABEL_REG_PARAMS) {
+    const RegArgs r = reg_args(FLABEL_REG_ARGS);
+    char buf[1024] = {};
+    reg_format(r, 2, 0, buf, sizeof buf);
+    flabel_set_string_ft(reinterpret_cast<void *>(a0), static_cast<int>(a1), "%s", buf);
+}
+
+// FLabel::setString(const char*, ...)
+void flabel_set_string_regs(FLABEL_REG_PARAMS) {
+    const RegArgs r = reg_args(FLABEL_REG_ARGS);
+    char buf[1024] = {};
+    reg_format(r, 1, 0, buf, sizeof buf);
+    flabel_set_string(reinterpret_cast<void *>(a0), "%s", buf);
+}
+
+lift_fn_register lift_reg_flabel_ctor_ft(0x3aa710UL, reinterpret_cast<void *>(&flabel_ctor_ft_regs));
+lift_fn_register lift_reg_flabel_ctor(0x3aaa30UL, reinterpret_cast<void *>(&flabel_ctor_regs));
+lift_fn_register lift_reg_flabel_ctor_wh_ft(0x3aabc0UL, reinterpret_cast<void *>(&flabel_ctor_wh_ft_regs));
+lift_fn_register lift_reg_flabel_ctor_wh(0x3aad4cUL, reinterpret_cast<void *>(&flabel_ctor_wh_regs));
+lift_fn_register lift_reg_flabel_set_string_ft(0x3ab630UL, reinterpret_cast<void *>(&flabel_set_string_ft_regs));
+lift_fn_register lift_reg_flabel_set_string(0x3ab770UL, reinterpret_cast<void *>(&flabel_set_string_regs));
 
 }  // namespace

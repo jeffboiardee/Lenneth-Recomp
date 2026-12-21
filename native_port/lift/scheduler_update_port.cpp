@@ -5,10 +5,37 @@
 #include "native_port/lift/ghidra_shim.h"
 
 // Hand port of cocos2d::Scheduler::update (Ghidra 0x852f40, vaddr 0x752f40). The generated body failed to
-// compile. Divergence: the cocos-thread function queue (performFunctionInCocosThread) is not drained yet, so
-// callbacks posted through it never run.
+// compile.
+//
+// Also cocos2d::Scheduler::performFunctionInCocosThread (vaddr 0x752e98), which the translated code cannot reach:
+// the original locks a std::mutex and appends a copy of the std::function to Scheduler::_functionsToPerform. The
+// game runs on one host thread, so the copy goes to a host queue instead, and Scheduler::update calls and destroys
+// the queued functions after the timers, as cocos2d-x 3.13 does. The std::function (libc++, 0x20 bytes) holds its
+// __base pointer at +0x20 (pointing at itself when the functor is stored inline); the __base vtable has __clone() at +0x10, destroy_deallocate() at +0x28 and operator() at
+// +0x30 (slots hold code vaddrs, resolved by lift_icall).
+
+#include <vector>
 
 namespace {
+
+std::vector<void *> g_functions_to_perform;
+
+void perform_function_in_cocos_thread(void * /*self*/, const void *function) {
+    void *base = *reinterpret_cast<void *const *>(static_cast<const unsigned char *>(function) + 0x20);
+    if (base == nullptr) return;
+    unsigned char *vt = *reinterpret_cast<unsigned char **>(base);
+    g_functions_to_perform.push_back(reinterpret_cast<void *>(lift_icall(vt + 0x10, base)));
+}
+
+void run_functions_to_perform() {
+    std::vector<void *> todo;
+    todo.swap(g_functions_to_perform);
+    for (void *base : todo) {
+        unsigned char *vt = *reinterpret_cast<unsigned char **>(base);
+        lift_icall(vt + 0x30, base);
+        lift_icall(vt + 0x28, base);
+    }
+}
 
 constexpr unsigned long kHashHead = 0x30;
 constexpr unsigned long kHashCurrent = 0x38;
@@ -120,6 +147,9 @@ void cocos2d_Scheduler_update(Scheduler *self, float dt) {
     }
     field<unsigned char>(self, kUpdatingFlag) = 0;
     field<void *>(self, kHashCurrent) = nullptr;
+    run_functions_to_perform();
 }
 
+static lift_fn_register lift_reg_perform_function_in_cocos_thread(
+    0x752e98UL, reinterpret_cast<void *>(&perform_function_in_cocos_thread));
 static lift_fn_register lift_reg_scheduler_update(0x752f40UL, reinterpret_cast<void *>(&cocos2d_Scheduler_update));

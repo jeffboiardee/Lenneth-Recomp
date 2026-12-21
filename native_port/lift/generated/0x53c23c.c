@@ -5,6 +5,7 @@
 #include <ctime>
 #include <cmath>
 extern "C" void lift_delete(void *);
+extern "C" uint64_t lift_vsnprintf_va(char *, uint64_t, const char *, const void *);
 void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
 // ? @ 0x43c23c
 // Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.
@@ -75,8 +76,7 @@ static lift_x01 asm_43c23c(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   x[1] = (uint32_t)(0x400ULL);
   { u128 t = (u128)(v[1]); memcpy((void *)(((x[29] + (-96))) + 0), &t, 16); }
   { u128 t = (u128)(v[0]); memcpy((void *)(((x[29] + (-96))) + 16), &t, 16); }
-  lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2b7010UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5]), lift_f32(v[6]), lift_f32(v[7])); x[0] = r_.a; x[1] = r_.b; }  // vsnprintf
+  x[0] = lift_vsnprintf_va((char *)x[0], x[1], (const char *)x[2], (const void *)x[3]);  // vsnprintf
   { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (40))), 8); x[8] = (uint64_t)t; }
   { uint64_t t = 0; memcpy(&t, (const void *)((x[29] + (-24))), 8); x[9] = (uint64_t)t; }
   { uint64_t a = (uint64_t)(x[8]), b = (uint64_t)(x[9]), r = a - b; fn = (int64_t)r < 0; fz = r == 0; fc = a >= b; fv = (int64_t)((a ^ b) & (a ^ r)) < 0; }

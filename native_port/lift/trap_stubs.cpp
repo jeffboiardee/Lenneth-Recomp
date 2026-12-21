@@ -207,32 +207,18 @@ extern "C" void lift_trap_98(void) __asm__("_cocos2d_VolatileTextureMgr_reloadAl
 extern "C" void lift_trap_98(void) { lift_trap_report("_cocos2d_VolatileTextureMgr_reloadAllTextures"); }
 extern "C" void lift_trap_99(void) __asm__("_cocos2d_cocos2dVersion");
 extern "C" void lift_trap_99(void) { lift_trap_report("_cocos2d_cocos2dVersion"); }
-extern "C" void lift_trap_103(void) __asm__("_FUN_004e73e4");
-extern "C" void lift_trap_103(void) { lift_trap_report("_FUN_004e73e4"); }
 extern "C" void lift_trap_105(void) __asm__("__Z11NEON_fminnmz");
 extern "C" void lift_trap_105(void) { lift_trap_report("__Z11NEON_fminnmz"); }
-extern "C" void lift_trap_107(void) __asm__("__Z21CChrSlot_UpdateSpriteP8CChrSlotiiiiii");
-extern "C" void lift_trap_107(void) { lift_trap_report("__Z21CChrSlot_UpdateSpriteP8CChrSlotiiiiii"); }
-extern "C" void lift_trap_116(void) __asm__("__Z37CMemCardAccessBase_CMemCardAccessBaseP18CMemCardAccessBase");
-extern "C" void lift_trap_116(void) { lift_trap_report("__Z37CMemCardAccessBase_CMemCardAccessBaseP18CMemCardAccessBase"); }
-extern "C" void lift_trap_117(void) __asm__("__Z40xpLibgpu_copyFrameBufferTextureToTexturejffffffff");
-extern "C" void lift_trap_117(void) { lift_trap_report("__Z40xpLibgpu_copyFrameBufferTextureToTexturejffffffff"); }
 extern "C" void lift_trap_120(void) __asm__("_Title_CValkyrieTitleApp_TitleInit");
 extern "C" void lift_trap_120(void) { lift_trap_report("_Title_CValkyrieTitleApp_TitleInit"); }
 extern "C" void lift_trap_121(void) __asm__("_Title_CValkyrieTitleApp_TitleWindowOut");
 extern "C" void lift_trap_121(void) { lift_trap_report("_Title_CValkyrieTitleApp_TitleWindowOut"); }
-extern "C" void lift_trap_122(void) __asm__("_Title_DemoCheck");
-extern "C" void lift_trap_122(void) { lift_trap_report("_Title_DemoCheck"); }
-extern "C" void lift_trap_133(void) __asm__("__Z27CMenuCampMain_CMenuCampMainP13CMenuCampMain");
-extern "C" void lift_trap_133(void) { lift_trap_report("__Z27CMenuCampMain_CMenuCampMainP13CMenuCampMain"); }
 extern "C" void lift_trap_134(void) __asm__("__Z33fine_lib_Lib_CRIMovieManager_initP19Lib_CRIMovieManagerPviffffP4Nodei");
 extern "C" void lift_trap_134(void) { lift_trap_report("__Z33fine_lib_Lib_CRIMovieManager_initP19Lib_CRIMovieManagerPviffffP4Nodei"); }
 extern "C" void lift_trap_136(void) __asm__("__Z36fine_lib_Lib_CRIMovieManager_releaseP19Lib_CRIMovieManager");
 extern "C" void lift_trap_136(void) { lift_trap_report("__Z36fine_lib_Lib_CRIMovieManager_releaseP19Lib_CRIMovieManager"); }
 extern "C" void lift_trap_137(void) __asm__("__Z35cocos2d_DrawNode_drawCardinalSplineP10PointArrayfjP7Color4F");
 extern "C" void lift_trap_137(void) { lift_trap_report("__Z35cocos2d_DrawNode_drawCardinalSplineP10PointArrayfjP7Color4F"); }
-extern "C" void lift_trap_138(void) __asm__("__Z35cocos2d_DrawNode_drawCardinalSplineP8DrawNodeP10PointArrayfjP7Color4F");
-extern "C" void lift_trap_138(void) { lift_trap_report("__Z35cocos2d_DrawNode_drawCardinalSplineP8DrawNodeP10PointArrayfjP7Color4F"); }
 extern "C" void lift_trap_139(void) __asm__("_Rect_Rect");
 extern "C" void lift_trap_139(void) { lift_trap_report("_Rect_Rect"); }
 extern "C" void lift_trap_140(void) __asm__("_cocos2d_ComponentContainer_remove");
@@ -249,35 +235,17 @@ extern "C" void lift_trap_145(void) __asm__("__Z18lift_string_insertz");
 extern "C" void lift_trap_145(void) { lift_trap_report("__Z18lift_string_insertz"); }
 extern "C" void lift_trap_147(void) __asm__("__Z24cocos2d_Node_doEnumerateP4NodePvPl");
 extern "C" void lift_trap_147(void) { lift_trap_report("__Z24cocos2d_Node_doEnumerateP4NodePvPl"); }
-extern "C" void lift_trap_148(void) __asm__("__Z33cocos2d_Node_doEnumerateRecursiveP4NodeS0_PvPl");
-extern "C" void lift_trap_148(void) { lift_trap_report("__Z33cocos2d_Node_doEnumerateRecursiveP4NodeS0_PvPl"); }
 extern "C" void lift_trap_149(void) __asm__("__Z31cocos2d_Node_convertToNodeSpaceP4NodeP4Vec2");
 extern "C" void lift_trap_149(void) { lift_trap_report("__Z31cocos2d_Node_convertToNodeSpaceP4NodeP4Vec2"); }
 extern "C" void lift_trap_150(void) __asm__("__Z32cocos2d_Node_convertToWorldSpaceP4NodeP4Vec2");
 extern "C" void lift_trap_150(void) { lift_trap_report("__Z32cocos2d_Node_convertToWorldSpaceP4NodeP4Vec2"); }
-extern "C" void lift_trap_152(void) __asm__("__Z15Camp_MessageOutP14windowdata_taghihi");
-extern "C" void lift_trap_152(void) { lift_trap_report("__Z15Camp_MessageOutP14windowdata_taghihi"); }
-extern "C" void lift_trap_153(void) __asm__("__Z22Camp_GetMessageToAsciiiPc");
-extern "C" void lift_trap_153(void) { lift_trap_report("__Z22Camp_GetMessageToAsciiiPc"); }
-extern "C" void lift_trap_155(void) __asm__("__Z44fine_lib_Lib_CRISoundManager_changeSEGamePanP19Lib_CRISoundManagerii");
-extern "C" void lift_trap_155(void) { lift_trap_report("__Z44fine_lib_Lib_CRISoundManager_changeSEGamePanP19Lib_CRISoundManagerii"); }
-extern "C" void lift_trap_156(void) __asm__("__Z47fine_lib_Lib_CRISoundManager_changeSEGameVolumeiiiii");
-extern "C" void lift_trap_156(void) { lift_trap_report("__Z47fine_lib_Lib_CRISoundManager_changeSEGameVolumeiiiii"); }
 extern "C" void lift_trap_158(void) __asm__("_CSoundDriver_pspSasPlay");
 extern "C" void lift_trap_158(void) { lift_trap_report("_CSoundDriver_pspSasPlay"); }
 extern "C" void lift_trap_159(void) __asm__("_CSoundDriver_pspSasSetDefParam");
 extern "C" void lift_trap_159(void) { lift_trap_report("_CSoundDriver_pspSasSetDefParam"); }
-extern "C" void lift_trap_161(void) __asm__("__Z39fine_lib_Lib_CRISoundManager_stopSEGameP19Lib_CRISoundManageri");
-extern "C" void lift_trap_161(void) { lift_trap_report("__Z39fine_lib_Lib_CRISoundManager_stopSEGameP19Lib_CRISoundManageri"); }
 extern "C" void lift_trap_164(void) __asm__("_CVPSystemData_Save");
 extern "C" void lift_trap_164(void) { lift_trap_report("_CVPSystemData_Save"); }
 extern "C" void lift_trap_168(void) __asm__("__Z13XpFont_drawChP6XpFontPyPPhffffj");
 extern "C" void lift_trap_168(void) { lift_trap_report("__Z13XpFont_drawChP6XpFontPyPPhffffj"); }
 extern "C" void lift_trap_170(void) __asm__("_fine_lib_AndroidStoreManager_analysisPuchaseData");
 extern "C" void lift_trap_170(void) { lift_trap_report("_fine_lib_AndroidStoreManager_analysisPuchaseData"); }
-extern "C" void lift_trap_174(void) __asm__("__Z10BuyDLCItemi");
-extern "C" void lift_trap_174(void) { lift_trap_report("__Z10BuyDLCItemi"); }
-extern "C" void lift_trap_175(void) __asm__("__Z15RecoveryDLCItemv");
-extern "C" void lift_trap_175(void) { lift_trap_report("__Z15RecoveryDLCItemv"); }
-extern "C" void lift_trap_176(void) __asm__("__Z15UpdatePriceListv");
-extern "C" void lift_trap_176(void) { lift_trap_report("__Z15UpdatePriceListv"); }

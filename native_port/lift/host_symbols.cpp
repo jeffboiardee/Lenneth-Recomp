@@ -253,3 +253,11 @@ static const lift_host_binding lift_host_2d2820(0x2d2820UL, "glTexSubImage2D", n
 static const lift_host_binding lift_host_2b95c0(0x2b95c0UL, "glGetShaderInfoLog", nullptr);
 static const lift_host_binding lift_host_2bba40(0x2bba40UL, "glReadPixels", nullptr);
 static const lift_host_binding lift_host_2b7e90(0x2b7e90UL, "glViewport", nullptr);
+static const lift_host_binding lift_host_2d52f0(0x2d52f0UL, "glLineWidth", nullptr);
+static const lift_host_binding lift_host_2d51a0(0x2d51a0UL, "glDeleteBuffers", nullptr);
+static const lift_host_binding lift_host_2b7b00(0x2b7b00UL, "glDeleteFramebuffers", nullptr);
+static const lift_host_binding lift_host_2d05a0(0x2d05a0UL, "glDeleteRenderbuffers", nullptr);
+static const lift_host_binding lift_host_2c3770(0x2c3770UL, "strtod", nullptr);
+static const lift_host_binding lift_host_2cf7d0(0x2cf7d0UL, "lift_ndk_ios_base_clear", nullptr);
+static const lift_host_binding lift_host_2c6f90(0x2c6f90UL, "lift_ndk_random_device_ctor", nullptr);
+static const lift_host_binding lift_host_2d5500(0x2d5500UL, "lift_ndk_random_device_call", nullptr);

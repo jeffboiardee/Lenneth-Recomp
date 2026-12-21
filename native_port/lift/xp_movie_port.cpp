@@ -28,10 +28,12 @@
 // VALKYRIE_MOVIE_TRACE=1 logs status changes and every 30th picture.
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -129,8 +131,27 @@ struct Backend {
     long start_tick = 0;
     bool flip_rows = false;  // upload bottom-up (render-texture mode)
     bool has_audio = false;
+    // The soundtrack is decoded on a worker thread from prepare (the church movie's 50 s track took about 0.4 s,
+    // a visible hitch); play waits for it. The worker only reads the movie data and has its own codec context.
+    struct Soundtrack { bool ok = false; int rate = 0, channels = 0; std::vector<std::int16_t> pcm; };
+    std::future<Soundtrack> soundtrack;
     std::vector<std::uint8_t> flipped;
 };
+
+// Waits for a pending soundtrack decode and hands the result to the movie mixer.
+void finish_soundtrack(Backend &b, bool publish) {
+    if (!b.soundtrack.valid()) {
+        return;
+    }
+    Backend::Soundtrack t = b.soundtrack.get();
+    b.has_audio = t.ok;
+    if (t.ok && publish) {
+        if (trace()) {
+            std::fprintf(stderr, "[movie] soundtrack %d Hz x%d, %.2fs\n", t.rate, t.channels, double(t.pcm.size()) / t.channels / t.rate);
+        }
+        valkyrie::movie::movie_audio_publish(t.rate, t.channels, std::move(t.pcm));
+    }
+}
 
 Backend &backend() {
     static Backend b;
@@ -166,6 +187,7 @@ void upload(Backend &b) {
 }
 
 void backend_teardown(Backend &b) {
+    finish_soundtrack(b, false);
     valkyrie::movie::movie_audio_clear();
     b.decoder.reset();
     if (b.texture != nullptr) {
@@ -209,12 +231,16 @@ void *backend_init(const void *data, int size, float x, float y, float w, float 
     backend_teardown(b);
     b.parent = nullptr;
     auto decoder = std::make_unique<MovieDecoder>();
+    const auto t0 = std::chrono::steady_clock::now();
     if (data == nullptr || size <= 0 || !decoder->open(static_cast<const std::uint8_t *>(data), static_cast<std::size_t>(size))) {
         std::fprintf(stderr, "[movie] Lib_CRIMovieManager_init: undecodable movie (%d bytes); skipping it\n", size);
         return nullptr;
     }
     const int vw = decoder->width();
     const int vh = decoder->height();
+    if (trace()) {
+        std::fprintf(stderr, "[movie] opened in %.1f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    }
 
     void *tex = lift_new(0x70);
     fcall<void>(kTexture2DCtor, tex);
@@ -248,6 +274,10 @@ void *backend_init(const void *data, int size, float x, float y, float w, float 
         vcall<void>(parent, kVtAddChild, sprite, z);
         b.parent = parent;
     }
+    // Nothing is shown until playback starts: the CRI mana sprite had no picture before the first decoded frame.
+    // Field::Movie creates some movies well before starting them (the church movie 0x13c3 is prepared, then the
+    // scenario plays a whole dialogue scene and starts it at opcode 0x13), so a still picture here hid that scene.
+    vcall<void>(sprite, kVtSetVisible, false);
     set_status(b, kStop);
     std::fprintf(stderr, "[movie] init %dx%d %.2f fps, %zu pictures, quad %.0fx%.0f at (%.0f,%.0f) parent=%p z=0x%x\n", vw, vh,
                  b.decoder->fps(), b.decoder->total_video_packets(), w, h, x, y, parent, z);
@@ -259,15 +289,13 @@ void backend_prepare() {
     if (!b.decoder) {
         return;
     }
-    std::vector<std::int16_t> pcm;
-    int rate = 0, channels = 0;
-    b.has_audio = b.decoder->decode_audio(pcm, rate, channels);
-    if (b.has_audio) {
-        if (trace()) {
-            std::fprintf(stderr, "[movie] soundtrack %d Hz x%d, %.2fs\n", rate, channels, double(pcm.size()) / channels / rate);
-        }
-        valkyrie::movie::movie_audio_publish(rate, channels, std::move(pcm));
-    }
+    finish_soundtrack(b, false);
+    MovieDecoder *dec = b.decoder.get();
+    b.soundtrack = std::async(std::launch::async, [dec]() {
+        Backend::Soundtrack t;
+        t.ok = dec->decode_audio(t.pcm, t.rate, t.channels);
+        return t;
+    });
     set_status(b, kReady);
 }
 
@@ -276,7 +304,9 @@ void backend_play() {
     if (!b.decoder) {
         return;
     }
+    finish_soundtrack(b, true);
     b.start_tick = g_frames;
+    if (b.sprite != nullptr) vcall<void>(b.sprite, kVtSetVisible, true);
     set_status(b, kPlaying);
     if (b.has_audio) {
         valkyrie::movie::movie_audio_set_playing(true);
@@ -516,7 +546,12 @@ int xp_movie_load(XpMovie *m) {
     m->data_begin = static_cast<std::uint8_t *>(std::malloc(static_cast<std::size_t>(size) + 0x400));
     m->data_end = m->data_begin + size;
     m->data_cap = m->data_begin + size + 0x400;
+    const auto t0 = std::chrono::steady_clock::now();
     cpk_load_file_direct(1, m->file_id, m->data_begin, size);
+    if (trace()) {
+        std::fprintf(stderr, "[movie] read %d bytes in %.1f ms\n", size,
+                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    }
     return size;
 }
 
@@ -843,7 +878,8 @@ void run_movie_test() {
 // Once per presented frame (src/game_main.cpp): the movie clock. XpMovie::update below runs twice per frame, so
 // counting its calls played movies at double speed.
 }  // namespace
-void valkyrie_movie_frame() { ++g_frames; }
+// ticks: the 60 Hz frames this presented frame stands for (2 when the window runs at the game's 30 fps).
+void valkyrie_movie_frame(int ticks) { g_frames += ticks; }
 long valkyrie_movie_frames() { return g_frames; }
 // True while a movie is playing (src/game_main.cpp turns Return / Start into a tap then, which skips it).
 bool valkyrie_movie_playing() { return backend().decoder != nullptr && backend().status == kPlaying; }

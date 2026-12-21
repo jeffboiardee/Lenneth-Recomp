@@ -4,6 +4,7 @@
 #include <cstring>
 #include <ctime>
 #include <cmath>
+#include <cctype>
 extern "C" void lift_delete(void *);
 void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
 // _ZN10VirtualPad4initEv @ 0x3d0da0
@@ -369,7 +370,7 @@ L_3d11d4:;
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)(((sp + (64))) + 0), &t, 4); }
   { uint32_t t = (uint32_t)((uint32_t)x[9]); memcpy((void *)(((sp + (64))) + 4), &t, 4); }
   x[8] = sp + (48);
-  x[10] = 0x8c7000ULL;
+  x[10] = ((uint64_t)&LIFT_DATA_AT(0x8c7120UL) - 0x120ULL);
   lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x7322b0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZNK7cocos2d4SizemiERKS0_
   { uint32_t t = 0; memcpy(&t, (const void *)((sp + (52))), 4); v[0] = (u128)t; }

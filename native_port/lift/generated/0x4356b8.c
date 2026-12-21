@@ -112,7 +112,7 @@ static lift_x01 asm_3356b8(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   { u128 t = (u128)(v[1]); memcpy((void *)(((x[19] + (400))) + 16), &t, 16); }
   { uint64_t t = (uint64_t)((uint64_t)(v[2] & 0xffffffffffffffffULL)); memcpy((void *)((x[19] + (232))), &t, 8); }
   x[0] = x[19];
-  x[8] = 0x8c7000ULL;
+  x[8] = ((uint64_t)&LIFT_DATA_AT(0x8c7120UL) - 0x120ULL);
   lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x335bd8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8CMenuDLC11getItemInfoEv
   x[0] = (uint32_t)(0x108ULL);

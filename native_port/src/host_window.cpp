@@ -21,7 +21,7 @@
 // setting); SPACE = START; ALT = SELECT; SHIFT/RSHIFT = L1/R1; CTRL/RCTRL = L2/R2; TAB ESC F1 F2 BACKSPACE = menus.
 namespace keycode {
 constexpr int kEscape = 6, kTab = 8, kReturn = 10, kShift = 12, kRightShift = 13, kCtrl = 14,
-              kRightCtrl = 15, kAlt = 16, kRightAlt = 17, kPageUp = 22, kPageDown = 25, kLeft = 26, kRight = 27, kUp = 28, kDown = 29, kF1 = 47,
+              kRightCtrl = 15, kAlt = 16, kRightAlt = 17, kPageUp = 22, kPageDown = 25, kLeft = 26, kRight = 27, kUp = 28, kDown = 29, kF1 = 47, kStickPressLeft = 240, kStickPressRight = 241,
               kSpace = 59, kDigit0 = 76, kLetterA = 124;
 }  // namespace keycode
 
@@ -81,6 +81,8 @@ int pad_key(Uint8 button) {
         case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return kPageDown;  // R1 / RB: next page, or the pad's R1
         case SDL_CONTROLLER_BUTTON_START: return kSpace;
         case SDL_CONTROLLER_BUTTON_BACK: return kAlt;
+        case SDL_CONTROLLER_BUTTON_LEFTSTICK: return kStickPressLeft;    // L3 (not a cocos key; the game sees none)
+        case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return kStickPressRight;  // R3
         default: return -1;
     }
 }
@@ -97,7 +99,22 @@ void pump_axes(const HostInputSink &sink) {
         {SDL_CONTROLLER_AXIS_LEFTY, true, keycode::kUp, false},
         {SDL_CONTROLLER_AXIS_LEFTY, false, keycode::kDown, false},
     };
+    // The left stick as an analog stick where the game reads one (VirtualPad::onGameControllerAxisEvent); the arrow
+    // keys it was sending are released first.
+    bool analog = false;
+    if (sink.left_stick) {
+        const float lx = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
+        const float ly = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
+        analog = sink.left_stick(std::max(-1.0f, lx), std::max(-1.0f, ly));
+    }
     for (AxisKey &k : keys) {
+        if (analog && (k.axis == SDL_CONTROLLER_AXIS_LEFTX || k.axis == SDL_CONTROLLER_AXIS_LEFTY)) {
+            if (k.down) {
+                k.down = false;
+                sink.key(k.key, false);
+            }
+            continue;
+        }
         const int v = SDL_GameControllerGetAxis(g_pad, k.axis);
         // Hysteresis: press past 16000, release only back inside 8000, so a stick resting near the threshold does not
         // chatter (each edge would move the menu focus again).
@@ -110,7 +127,13 @@ void pump_axes(const HostInputSink &sink) {
     }
     // Right stick up/down scrolls the list on screen like the mouse wheel: past a dead zone, faster the further it is
     // pushed (up to kStickMaxNotches per frame, a quarter of a wheel notch).
-    if (sink.stick_scroll) {
+    bool right_taken = false;
+    if (sink.right_stick) {
+        const float rx = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0f;
+        const float ry = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f;
+        right_taken = sink.right_stick(std::max(-1.0f, rx), std::max(-1.0f, ry));
+    }
+    if (sink.stick_scroll && !right_taken) {
         constexpr int kDeadZone = 8000;
         constexpr float kStickMaxNotches = 0.25f;
         const int v = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_RIGHTY);
@@ -588,6 +611,7 @@ bool host_window_pump(const HostInputSink &sink) {
         }
     }
     pump_axes(sink);
+    if (sink.controller_present) sink.controller_present(g_pad != nullptr);
     fit_picture();
     return open;
 }

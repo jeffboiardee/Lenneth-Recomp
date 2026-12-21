@@ -9,8 +9,7 @@
 #include "native_port/lift/ghidra_shim.h"
 
 // Hand port of cocos2d::Node::sortAllChildren() (Ghidra 0x800e70, vaddr 0x700e70). Re-sorts the children vector at
-// +0x160..+0x168 by local z-order when the dirty flag at +0x1e3 is set. Divergence: the host std::sort may order
-// children with equal z-order differently from the device's libc++ sort.
+// +0x160..+0x168 by (local z-order, order of arrival) when the dirty flag at +0x1e3 is set.
 void cocos2d_Node_sortAllChildren(void *self) {
     unsigned char *s = static_cast<unsigned char *>(self);
     if (s[0x1e3] == 0) {
@@ -18,9 +17,14 @@ void cocos2d_Node_sortAllChildren(void *self) {
     }
     void **begin = *reinterpret_cast<void ***>(s + 0x160);
     void **end = *reinterpret_cast<void ***>(s + 0x168);
+    // sortNodes' comparator (0x70ea98) compares the signed 64-bit _localZOrderAndArrival at +0x150: local z-order in
+    // the high word, order of arrival in the low word. Comparing only the z-order let equal-z children come out in
+    // any order: in battle the PS1 framebuffer sprite (z 0) was drawn over the z-0 battle UI added before it.
     std::sort(begin, end, [](void *a, void *b) {
-        return *reinterpret_cast<int *>(static_cast<unsigned char *>(a) + 0x158) <
-               *reinterpret_cast<int *>(static_cast<unsigned char *>(b) + 0x158);
+        std::int64_t ka, kb;
+        std::memcpy(&ka, static_cast<unsigned char *>(a) + 0x150, sizeof ka);
+        std::memcpy(&kb, static_cast<unsigned char *>(b) + 0x150, sizeof kb);
+        return ka < kb;
     });
     s[0x1e3] = 0;
 }

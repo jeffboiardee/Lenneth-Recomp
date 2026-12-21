@@ -68,7 +68,41 @@ void game_controller_event_state_send(unsigned char *self, void * /*controller*/
     lift_fcall(kPadUpdateData, 0, bits, 0x80u, 0x80u);
 }
 
+// VirtualPad::onGameControllerAxisEvent (ELF 0x3d451c), left-stick cases (jump table 0x8e8c56: AXIS_LEFT_X = 1000,
+// AXIS_LEFT_Y = 1001; the trigger cases duplicate the L2 / R2 buttons the host already sends). The axis value
+// becomes g_ControllerScale (0xaf6000: +4 x, +8 y, 0..255 with 128 centred) and a direction bit past +-0.3; between
+// 0.3 and 0.5 the scale is pinned to 0x30 / 0xd0, which the field reads as walking, further out it is the stick
+// value (running).
+constexpr unsigned long kControllerScale = 0xaf6000UL;
+
+void game_controller_axis(unsigned char *self, int axis, float v) {
+    if (axis != 0 && axis != 1) return;
+    std::uint16_t &scale = *reinterpret_cast<std::uint16_t *>(&LIFT_DATA_AT(kControllerScale + (axis == 0 ? 4 : 8)));
+    const std::uint32_t neg_bit = axis == 0 ? 0x8000u : 0x1000u;  // left / up
+    const std::uint32_t pos_bit = axis == 0 ? 0x2000u : 0x4000u;  // right / down
+    std::uint32_t bits = at<std::uint32_t>(self, 0x14) & ~(neg_bit | pos_bit);
+    int s = static_cast<int>(v * 128.0f + 128.0f);
+    scale = static_cast<std::uint16_t>(s > 0xfe ? 0xff : (s <= 0 ? 0 : s));
+    if (v < -0.3f) {
+        if (v > -0.5f) scale = 0x30;
+        bits |= neg_bit;
+    } else if (v > 0.3f) {
+        if (v < 0.5f) scale = 0xd0;
+        bits |= pos_bit;
+    }
+    at<std::uint32_t>(self, 0x14) = bits;
+    lift_fcall(kPadUpdateData, 0, bits, static_cast<unsigned>(LIFT_DATA_AT(kControllerScale + 4)),
+               static_cast<unsigned>(LIFT_DATA_AT(kControllerScale + 8)));
+}
+
 }  // namespace
+
+// Host entry point (src/game_main.cpp): the controller's left stick, axis 0 = x, 1 = y, value -1..1 (negative = left /
+// up), through the game's own analog handler. Ignored until the VirtualPad singleton exists.
+void valkyrie_virtual_pad_axis(int axis, float value) {
+    if ((LIFT_DATA_AT(0xb1d670) & 1) == 0) return;
+    game_controller_axis(&LIFT_DATA_AT(0xb1d4f8), axis, value);
+}
 
 // Host entry point (src/game_main.cpp): a desktop keyboard/gamepad button as a cocos2d::Controller::Key code. Ignored
 // until bootpspScene has constructed the VirtualPad singleton.

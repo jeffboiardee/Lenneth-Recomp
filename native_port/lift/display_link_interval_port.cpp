@@ -1,6 +1,8 @@
 #include <pthread.h>
 
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
@@ -10,6 +12,7 @@
 namespace {
 
 void display_link_set_animation_interval(unsigned char *self, float interval) {
+    if (std::getenv("VALKYRIE_TRACE_SCRIPT") != nullptr) std::fprintf(stderr, "[director] setAnimationInterval %.4f\n", interval);
     *reinterpret_cast<float *>(self + 0x100) = interval;
     if (self[0x1b8] != 0) {
         return;

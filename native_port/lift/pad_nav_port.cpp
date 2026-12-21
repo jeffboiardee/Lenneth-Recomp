@@ -98,6 +98,9 @@ std::unordered_map<const void *, unsigned> g_queried;
 unsigned g_tick = 0;
 constexpr unsigned kQueryWindow = 120;  // cursor updates (1 s)
 bool g_touch_ok = false;  // the focused button's touch counts for IsTouch this update (see pad_nav_touch_counts)
+// In battles the screen keeps its hidden buttons touchable but parked outside the 1280x720 view (attack buttons
+// below it, the target arrows and a banner above or beside it); there only on-screen buttons are navigated.
+bool g_onscreen_only = false;
 
 void record_button(const unsigned char *self) {
     if (self[0x5] == 0 || self[0x6] == 0) return;  // touch not bound, or button inactive
@@ -109,6 +112,7 @@ void record_button(const unsigned char *self) {
         b = Button{self, px + (x1 + x2) / 2, py + (y1 + y2) / 2, x2 - x1, y2 - y1};
     }
     if (b.w <= 0 || b.h <= 0) return;
+    if (g_onscreen_only && (b.cx < 0 || b.cx > 1280 || b.cy < 0 || b.cy > 720)) return;
     for (const Button &o : g_seen) {
         if (o.ssae == self) return;
     }
@@ -161,9 +165,17 @@ bool before(const Button &a, const Button &b) {
 // The Back button every menu puts in the top-right corner (CMenuBase::getBackButtonXPos, y 40).
 bool is_back_button(const Button &b) { return b.cy < 90.0f && b.cx > 1100.0f; }
 
-// The first key press focuses the top-left button, skipping Back when there is anything else.
+// The first key press focuses the top-left button, skipping Back when there is anything else. In a battle it is the
+// left end of the bottom row (the battle menu's End Turn, Use Item, ... icons; the Menu tab sits at the right edge).
 const Button *first_button() {
     const Button *best = nullptr;
+    if (g_onscreen_only) {
+        for (const Button &b : g_buttons) {
+            if (b.cy < 480.0f) continue;
+            if (best == nullptr || b.cx < best->cx) best = &b;
+        }
+        if (best != nullptr) return best;
+    }
     for (const Button &b : g_buttons) {
         if (is_back_button(b) && g_buttons.size() > 1) continue;
         if (best == nullptr || before(b, *best)) best = &b;
@@ -749,6 +761,9 @@ bool valkyrie_pad_nav_action(int action) {
 // True while the screen has touch buttons (the menus), so controller B is used as Back.
 bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty(); }
 
+// Set every frame by the host: true while a battle runs (see g_onscreen_only).
+void valkyrie_pad_nav_set_onscreen_only(bool on) { g_onscreen_only = on; }
+
 // The floating previous (side -1) / next (side 1) page arrow at the screen's left / right edge, vertically centred
 // (the Voice Collection play page): its centre, in the view_w x view_h game area, for PageUp / PageDown and L1 / R1 to tap.
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y) {
@@ -757,6 +772,20 @@ bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, flo
         const bool at_edge = side < 0 ? b.cx < view_w * 0.1f : b.cx > view_w * 0.9f;
         if (!at_edge || std::fabs(b.cy - view_h / 2.0f) > view_h / 6.0f) continue;
         if (best == nullptr || std::fabs(b.cy - view_h / 2.0f) < std::fabs(best->cy - view_h / 2.0f)) best = &b;
+    }
+    if (best == nullptr) return false;
+    *x = best->cx;
+    *y = best->cy;
+    return true;
+}
+
+// The touch button nearest the bottom-right corner of the view_w x view_h game area, if one is in its lower-right
+// quarter (the map screen's layer button): its centre, for R3 to tap.
+bool valkyrie_pad_nav_corner_button(int view_w, int view_h, float *x, float *y) {
+    const Button *best = nullptr;
+    for (const Button &b : g_buttons) {
+        if (b.cx < view_w * 0.6f || b.cy < view_h * 0.6f) continue;
+        if (best == nullptr || b.cx + b.cy > best->cx + best->cy) best = &b;
     }
     if (best == nullptr) return false;
     *x = best->cx;

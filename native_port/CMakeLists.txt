@@ -152,7 +152,6 @@ set(LIFT_GAME_EXCLUDED
     # auto-bind helpers (AddFont, SetSelecterString, setFontConfig, AutoBindAnimationFromTbl, CreateSSAE_and_AutoBind)
     # are printf-style or Ghidra-mistyped and wait for hand ports. ResourceManager::addData* and Lib_SpriteStudio are
     # hand-ported (lift/ss_resource_manager_port.cpp, lift/lib_sprite_studio_port.cpp).
-    0x40fc78 0x415884 0x415a4c
     # PLT thunks lifted under libc/libm names (sinf, cosf, rand): as global definitions they replaced the host
     # functions for the whole binary and returned the value through lift_icall's integer return (every sin/cos was
     # garbage, which made SpriteStudio part matrices NaN). lift/libm_plt_bindings.cpp binds the host functions instead.
@@ -165,7 +164,6 @@ set(LIFT_GAME_EXCLUDED
     0x802430 0x8025ec 0x8026d0 0x8027b4 0x802828 0x802904 0x831c6c 0x8320c4 0x8321e0
     # AutoBindAnimationFromTbl (0x3e56bc 0x3e5724), setFontConfig (0x3e6364) and AddFont (0x3e7698) build since the
     # __thiscall prototype fix and hand fixes (2026-12-18).
-    0x3e5e04 0x3e7af0
     0x403ad8 0x403d60 0x4043fc
     # _preloadJavaDownloaderClass is hand-ported in lift/network_downloader_port.cpp (the generated body needs a JVM).
     0x7ebd28
@@ -216,14 +214,12 @@ set(LIFT_GAME_EXCLUDED
     0x882384 0x81523c
     # CommonDialog scroll/button family off the loading-dialog path: WindowManager (BUTTON_DATA/ButtonDataMgr/
     # WINDOW_DATA/WindowFace/init), ScrollModule add*, LoopScrollAttachment, CommonDialogTextDisp::addLine(Func), and
-    # the camp/result dialogs createExpLvUpWin/createCharaInfo. Generated bodies hit incomplete nested types,
-    # pointer-to-int truncation, and float-to-pointer casts; they resolve through vaddr bridges that trap if reached.
-    0x4acd28 0x4ad370 0x4ad4f0 0x4ad6e4 0x4ad7f4 0x4ae884 0x4af178 0x4af678 0x4b03a0
-    0x4b46b0 0x4b5b4c 0x4b6104 0x4bb064 0x4bb240 0x4c6124 0x4c905c
+    # Generated bodies hit incomplete nested types, pointer-to-int truncation, and float-to-pointer casts; they
+    # resolve through vaddr bridges that trap if reached. (The camp dialogs createExpLvUpWin / createCharaInfo,
+    # 0x4c6124 / 0x4c905c, are asm2c translations now and build.)
     # Result/item/convert dialog builders (createAtomWin/createMpConvertWin/createItemCreateWin) call an unlifted
     # helper FUN_004ca4f4, and CommonDialogTextDisp::changeLineText calls the FLabel_setString overload; all off the
     # loading-dialog path and left as trapping bridges.
-    0x4c6e28 0x4c7714 0x4c7dcc 0x4bb3ec
     # ScissorNode::visit inlines the std::function construction/teardown for its two scissor CustomCommands,
     # which the decompiler mangles into bogus nullary calls; hand-ported in lift/scissor_node_visit_port.cpp.
     0x4b68a0
@@ -281,12 +277,8 @@ set(LIFT_GAME_EXCLUDED
     # symbols to the system libz instead: the lifted uncompress keeps its z_stream as separate Ghidra locals (garbage
     # zalloc on the host) and the lifted inflate_fast faulted. zlib_inflate_test still builds the lifted set.
     0x9b50f0 0x9b597c 0x9b9c54 0x9b9cd0 0x9b9cf4 0x9b9f24 0x9bc9b0 0x9bf6e4 0x9bf6f4 0x9c2608
-    # Title-scene logoInit closure bodies that do not compile yet (jump-table switch, unresolved GL framebuffer copy,
-    # missing FSetDef*/InitControllData declarations, byte-typed UNK_ data). Their callers resolve to traps.
-    0x4ec710 0x6ece6c
     # XpTexClutMgr_Impl (PS1 texture/CLUT cache -> GL) bodies: Ghidra bitfield types (uint7/int5), pointer-type
     # confusion, undeclared free_align/xplibgpu_ImageConvBpp4toBpp32. Need hand ports.
-    0x4e73e4
     # GLView::handleTouchesBegin/Move/End/Cancel/OfEndOrCancel inline libc++ std::map tree code; hand-ported in
     # lift/glview_touch_port.cpp (the touch-id map lives on the host).
     0x82da30 0x82de70 0x82de84 0x82e0ac 0x82e3dc 0x82e3f4

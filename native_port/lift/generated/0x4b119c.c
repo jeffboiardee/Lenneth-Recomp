@@ -5,7 +5,7 @@
 #include <ctime>
 #include <cmath>
 extern "C" void lift_delete(void *);
-void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
+void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *); void lift_ndk_ios_base_init(uint64_t, uint64_t);
 // _ZN19SpriteNumberManager4drawEv @ 0x3b119c
 // Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.
 typedef unsigned __int128 u128;
@@ -127,6 +127,7 @@ L_3b12b8:;
   x[0] = x[19];
   x[1] = x[25];
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   x[8] = (uint32_t)(0xffffffffffffffffULL);
   { uint32_t t = (uint32_t)((uint32_t)x[8]); memcpy((void *)((sp + (368))), &t, 4); }
   x[8] = x[20] + (64);

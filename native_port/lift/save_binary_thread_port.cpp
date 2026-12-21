@@ -1,0 +1,33 @@
+#include <cstdint>
+
+#include "native_port/lift/data_image.h"
+#include "native_port/lift/engine_stubs.h"
+#include "native_port/lift/fn_table.h"
+
+// Hand port of Debugs::saveBinaryThreadFunc() (ELF 0x3a77bc), reached from CVPDataBase::AutoSave through
+// _saveBinaryThread / Debugs::saveBinaryThread.
+//
+// The original starts a detached std::thread whose entry (ELF 0x3a86b0, generated/0x4a86b0.c) takes a heap pair
+// { std::__thread_struct *, Debugs *this }, stores the thread_struct in libc++'s thread-local slot, writes every pending
+// SAVE_TMP_ST entry (the vector at 0xb240c8) to the save directory through cocos2d::FileUtils, and posts its completion
+// to the cocos thread with Scheduler::performFunctionInCocosThread.
+//
+// Here the entry runs synchronously on the calling thread. Translated code shares process-wide state (lift_sp_pass,
+// lift_x8_pass, the data image), so running it on a second host thread is not safe; the save is small and the
+// completion still arrives through the scheduler on the next frame, as before. asm2c turns the entry's libc++ thread
+// plumbing (__thread_local_data, pthread_setspecific, ~__thread_struct) into no-ops, so the pair's first word is null.
+namespace {
+
+constexpr unsigned long kSaveThreadEntry = 0x3a86b0UL;
+
+void save_binary_thread_func(void *self) {
+    auto *pair = static_cast<std::uint64_t *>(lift_new(16));  // the entry frees it with operator delete
+    pair[0] = 0;
+    pair[1] = reinterpret_cast<std::uint64_t>(self);
+    lift_fcall(kSaveThreadEntry, pair);
+}
+
+}  // namespace
+
+static lift_fn_register lift_reg_save_binary_thread_func(0x3a77bcUL,
+                                                         reinterpret_cast<void *>(&save_binary_thread_func));

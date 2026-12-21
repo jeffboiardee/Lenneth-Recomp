@@ -5,7 +5,7 @@
 #include <ctime>
 #include <cmath>
 extern "C" void lift_delete(void *);
-void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *);
+void lift_ostringstream_reset(uint64_t); void lift_ostringstream_put_int(uint64_t, int); void lift_ostringstream_str(uint64_t, void *); void lift_ndk_ios_base_init(uint64_t, uint64_t);
 // _ZN19CMenuCampEquExplainC1EiiP13CMenuCampMainP19CampDataBaseManager @ 0x3872a0
 // Translated instruction by instruction from the disassembly by matching/loop/asm2c.py --fn.
 typedef unsigned __int128 u128;
@@ -227,6 +227,7 @@ L_3874d0:;
   x[0] = x[20];
   x[1] = x[22];
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac5d08UL)), 8); x[11] = (uint64_t)t; }
   v[0] = (u128)(uint64_t)(x[21]);
   x[21] = x[19] + (32);
@@ -608,6 +609,7 @@ L_3879f0:;
   x[1] = x[22];
   { uint64_t t = (uint64_t)(x[0]); memcpy((void *)((sp + (120))), &t, 8); }
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac5d08UL)), 8); x[11] = (uint64_t)t; }
   v[0] = (u128)(uint64_t)(x[25]);
   x[21] = x[21] + (32);
@@ -883,6 +885,7 @@ L_387db0:;
   x[1] = x[22];
   { uint64_t t = (uint64_t)(x[0]); memcpy((void *)((sp + (120))), &t, 8); }
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac5d08UL)), 8); x[11] = (uint64_t)t; }
   v[0] = (u128)(uint64_t)(x[25]);
   x[8] = (uint32_t)(0xffffffffffffffffULL);
@@ -1304,6 +1307,7 @@ L_388354:;
   x[1] = x[22];
   { uint64_t t = (uint64_t)(x[0]); memcpy((void *)((sp + (112))), &t, 8); }
   lift_ostringstream_reset(x[0] - 0x70);  // ios_base::init of an ostringstream (ios_base at +0x70)
+  lift_ndk_ios_base_init(x[0], x[1]);  // and the real init, for streams that are read (getline)
   { uint64_t t = 0; memcpy(&t, (const void *)((uint64_t)&LIFT_DATA_AT(0xac5d08UL)), 8); x[11] = (uint64_t)t; }
   v[0] = (u128)(uint64_t)(x[21]);
   x[8] = (uint32_t)(0xffffffffffffffffULL);

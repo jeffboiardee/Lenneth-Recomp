@@ -21,6 +21,13 @@ struct HostInputSink {
     std::function<void(const std::vector<std::string> &paths)> files_dropped;
     // F9: switch the imported PS1 sound effects on / off.
     std::function<void()> toggle_ps1_sounds;
+    // Controller left stick, x / y in -1..1 (negative = left / up), every frame a controller is open. Returns true when
+    // the game took it as an analog stick (field, battle, world map); otherwise the host sends it as arrow keys.
+    std::function<bool(float x, float y)> left_stick;
+    // Called once per frame: true while a controller is connected (for the touch-button fade).
+    std::function<void(bool connected)> controller_present;
+    // The controller's right stick each frame (-1..1); returning true takes it (it then does not scroll lists).
+    std::function<bool(float x, float y)> right_stick;
 };
 
 struct HostViewSize {

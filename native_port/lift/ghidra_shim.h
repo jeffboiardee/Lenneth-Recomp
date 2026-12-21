@@ -464,12 +464,27 @@ static inline void lift_stack_spill(lift_stack_spill_guard &g, A... args) {
         g.buf = buf;
     }
 }
+#if defined(__aarch64__)
+extern "C" void *lift_tramp_target;
+extern "C" void lift_x8_tramp();
+#endif
 template <class R, typename... A>
 static inline R lift_call_args(unsigned long target, A... args) {
     void *fn = lift_resolve(target);
+#if defined(__aarch64__)
+    // An asm2c call site (16-byte x0:x1 result): give the callee the caller's x8 (see lift_x8_tramp). C++ callers
+    // with a larger result type set x8 themselves and keep the direct call.
+    if constexpr (std::is_class<R>::value && std::is_trivially_copyable<R>::value && sizeof(R) == 16) {
+        lift_tramp_target = fn;
+        fn = reinterpret_cast<void *>(&lift_x8_tramp);
+    }
+#endif
     lift_stack_spill_guard spill_guard_;
     lift_stack_spill(spill_guard_, args...);
-    if constexpr ((std::is_same<A, double>::value || ...)) {
+    // asm2c call sites (the 16-byte x0:x1 result) pass d0-d7 as raw register bits (lift_f64 of the emulated v
+    // register: a float argument is its low 32 bits), never as double values: no demotion there.
+    constexpr bool raw_ = std::is_class<R>::value && std::is_trivially_copyable<R>::value && sizeof(R) == 16;
+    if constexpr (!raw_ && (std::is_same<A, double>::value || ...)) {
         if (!lift_takes_double(target)) {
             return reinterpret_cast<R (*)(typename lift_demote<A>::type...)>(fn)(
                 static_cast<typename lift_demote<A>::type>(args)...);
