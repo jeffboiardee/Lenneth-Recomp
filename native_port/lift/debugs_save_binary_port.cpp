@@ -21,13 +21,14 @@
 // then the bytes are written through FileUtils::writeDataToFile.
 
 std::string lift_string_to_std(const void *blob);
+// lift/file_utils_path_port.cpp: FileUtils::writeDataToFile with a host std::string path.
+bool valkyrie_file_utils_write_data_to_file(const void *self, const void *data, const std::string &path);
 
 namespace {
 
 constexpr unsigned long kFileUtilsGetInstance = 0x5f4210UL;
 constexpr unsigned long kGetSavePathStaticVaddr = 0x301be8UL;
 constexpr unsigned long kFullPathForFilenameVaddr = 0x726560UL;
-constexpr unsigned long kWriteDataToFileVaddr = 0x72589cUL;
 
 struct DataView {
     const unsigned char *bytes;
@@ -73,8 +74,7 @@ void debugs_save_binary_impl(const unsigned char *data, int data_len, const char
 
     void *fileUtils = reinterpret_cast<void *>(lift_fcall(kFileUtilsGetInstance));
     DataView view{data, data_len};
-    using WriteDataFn = bool (*)(const void *, const DataView *, const std::string &);
-    reinterpret_cast<WriteDataFn>(lift_resolve(kWriteDataToFileVaddr))(fileUtils, &view, path);
+    valkyrie_file_utils_write_data_to_file(fileUtils, &view, path);
 }
 
 }  // namespace

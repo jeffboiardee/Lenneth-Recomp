@@ -1572,7 +1572,10 @@ int main(int argc, char** argv) {
             frame == autosave_at && vp_database() != nullptr) {
             if (std::getenv("VALKYRIE_TEST_AUTOSAVE_NOW") != nullptr) {
                 reinterpret_cast<void (*)(void*)>(lift_resolve(0x3220c4UL))(vp_database());  // CVPDataBase::AutoSave
-                std::fprintf(stderr, "autosave called at frame %d\n", frame);
+                std::fprintf(stderr, "autosave called at frame %d: save thread busy %d, queued %ld\n", frame,
+                             LIFT_DATA_AT(0xb240e0),
+                             static_cast<long>((*reinterpret_cast<unsigned long*>(&LIFT_DATA_AT(0xb240d0)) -
+                                                *reinterpret_cast<unsigned long*>(&LIFT_DATA_AT(0xb240c8))) / 0x20));
             } else {
                 vp_database()[0x9f8] = 1;
                 std::fprintf(stderr, "autosave flag set at frame %d\n", frame);

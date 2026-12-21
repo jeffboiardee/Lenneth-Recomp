@@ -1,3 +1,5 @@
+#include <cstdio>
+#include <cstdlib>
 #include <cstdint>
 
 #include "native_port/lift/data_image.h"
@@ -21,6 +23,13 @@ namespace {
 constexpr unsigned long kSaveThreadEntry = 0x3a86b0UL;
 
 void save_binary_thread_func(void *self) {
+    static const bool trace = std::getenv("VALKYRIE_TRACE_SAVE") != nullptr;
+    if (trace) {
+        const auto *b = *reinterpret_cast<const unsigned long *const *>(&LIFT_DATA_AT(0xb240c8));
+        const auto *e = *reinterpret_cast<const unsigned long *const *>(&LIFT_DATA_AT(0xb240d0));
+        std::fprintf(stderr, "save: writer runs, %ld queued, first \"%s\"\n", static_cast<long>(e - b) / 4,
+                     b != e ? reinterpret_cast<const char *>(b[2]) : "");
+    }
     auto *pair = static_cast<std::uint64_t *>(lift_new(16));  // the entry frees it with operator delete
     pair[0] = 0;
     pair[1] = reinterpret_cast<std::uint64_t>(self);

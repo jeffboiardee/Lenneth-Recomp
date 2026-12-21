@@ -374,6 +374,8 @@ bool file_utils_write_data_to_file(const void *self, const DataView *data, const
     // truncated save behind.
     const std::string fopen_path = file_utils_get_suitable_fopen(self, path);
     const std::string tmp_path = fopen_path + ".tmp";
+    if (std::getenv("VALKYRIE_TRACE_SAVE") != nullptr)
+        std::fprintf(stderr, "save: writeDataToFile \"%s\" %ld bytes\n", fopen_path.c_str(), static_cast<long>(data != nullptr ? data->size : -1));
     std::FILE *stream = std::fopen(tmp_path.c_str(), "wb");
     if (stream == nullptr) {
         return false;
@@ -438,7 +440,19 @@ static lift_fn_register lift_reg_file_utils_get_data_from_file(
     0x725b9cUL, reinterpret_cast<void *>(&file_utils_get_data_from_file));
 static lift_fn_register lift_reg_file_utils_get_suitable_fopen(
     0x728cf8UL, reinterpret_cast<void *>(&file_utils_get_suitable_fopen));
+// The registered entry: translated game code passes the path as the game's own std::string (Android libc++ layout),
+// not the host's; it is converted first. Hand ports holding a host std::string call
+// valkyrie_file_utils_write_data_to_file instead (lift/debugs_save_binary_port.cpp). Before this the autosave's
+// writer (Debugs::saveBinaryThreadFunc's thread entry, asm2c) handed its game string to the host-string version and
+// wrote to a garbage path, so slot 0 was never saved.
+// For hand ports with a host std::string (data: a cocos2d::Data view, bytes pointer then size).
+bool valkyrie_file_utils_write_data_to_file(const void *self, const void *data, const std::string &path) {
+    return file_utils_write_data_to_file(self, static_cast<const DataView *>(data), path);
+}
+bool file_utils_write_data_to_file_game(const void *self, const DataView *data, const void *game_path) {
+    return file_utils_write_data_to_file(self, data, lift_string_to_std(game_path));
+}
 static lift_fn_register lift_reg_file_utils_write_data_to_file(
-    0x72589cUL, reinterpret_cast<void *>(&file_utils_write_data_to_file));
+    0x72589cUL, reinterpret_cast<void *>(&file_utils_write_data_to_file_game));
 static lift_fn_register lift_reg_file_utils_android_set_asset_manager(
     0x5f41e4UL, reinterpret_cast<void *>(&file_utils_android_set_asset_manager));

@@ -14,6 +14,8 @@
 // __base pointer at +0x20 (pointing at itself when the functor is stored inline); the __base vtable has __clone() at +0x10, destroy_deallocate() at +0x28 and operator() at
 // +0x30 (slots hold code vaddrs, resolved by lift_icall).
 
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace {
@@ -24,6 +26,8 @@ void perform_function_in_cocos_thread(void * /*self*/, const void *function) {
     void *base = *reinterpret_cast<void *const *>(static_cast<const unsigned char *>(function) + 0x20);
     if (base == nullptr) return;
     unsigned char *vt = *reinterpret_cast<unsigned char **>(base);
+    if (std::getenv("VALKYRIE_TRACE_SAVE") != nullptr)
+        std::fprintf(stderr, "perform in cocos thread: vtable 0x%lx\n", static_cast<unsigned long>(reinterpret_cast<uintptr_t>(vt)));
     g_functions_to_perform.push_back(reinterpret_cast<void *>(lift_icall(vt + 0x10, base)));
 }
 
