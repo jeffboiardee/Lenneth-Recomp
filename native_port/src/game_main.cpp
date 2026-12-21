@@ -32,6 +32,7 @@ bool valkyrie_pad_nav_action(int action);
 void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
 void valkyrie_pad_nav_set_controller(bool on);
+void valkyrie_pad_nav_input_from_controller(bool controller);
 void valkyrie_pad_nav_set_onscreen_only(bool on);
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y);
 bool valkyrie_pad_nav_corner_button(int view_w, int view_h, float* x, float* y);
@@ -251,13 +252,14 @@ void report_frame_pixels() {
 }
 
 // VALKYRIE_DUMP_EVERY=N with VALKYRIE_DUMP_DIR=<dir> writes every Nth frame there as frame_<n>.ppm, at half size,
-// so one headless run shows a whole scene sequence.
+// so one headless run shows a whole scene sequence. VALKYRIE_DUMP_FROM=<frame>: none before that frame.
 extern "C" void valkyrie_dump_vram(const char *path);
 // VALKYRIE_DUMP_VRAM=1 also writes the emulated PS1 VRAM as vram_<n>.ppm at each of those frames.
 void dump_periodic_frame(int frame) {
     static const int every = std::getenv("VALKYRIE_DUMP_EVERY") ? std::atoi(std::getenv("VALKYRIE_DUMP_EVERY")) : 0;
     static const char* dir = std::getenv("VALKYRIE_DUMP_DIR");
-    if (every <= 0 || dir == nullptr || frame % every != 0) {
+    static const int from = std::getenv("VALKYRIE_DUMP_FROM") ? std::atoi(std::getenv("VALKYRIE_DUMP_FROM")) : 0;
+    if (every <= 0 || dir == nullptr || frame % every != 0 || frame < from) {
         return;
     }
     std::vector<unsigned char> pixels(static_cast<size_t>(g_view_width) * g_view_height * 4, 0);
@@ -589,6 +591,7 @@ void dispatch_key(int key, bool pressed) {
     g_any_input_frame = g_frame_no;
     g_pad_touch_override = false;
     g_controller_mode = host_window_key_from_pad;
+    valkyrie_pad_nav_input_from_controller(host_window_key_from_pad);
     // Entering a pad scene ends any menu navigation in progress, so no stale focus keeps pressing a touch button.
     static bool was_pad_scene = false;
     const bool pad_scene = pad_scene_active();
@@ -664,13 +667,26 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
+    // Battle: controller Start (Space) opens the battle menu like R1, and closes it again while it is open.
+    if (key == 59) {
+        static bool as_r1 = false;
+        if (pressed) {
+            as_r1 = pad_mode() == 0 && !valkyrie_movie_playing() && (battle_attack_input() || battle_menu_open());
+        }
+        if (as_r1) {
+            if (!pressed) as_r1 = false;
+            dispatch_key(25, pressed);
+            return;
+        }
+    }
     // Battle: L2 (Ctrl) flips the Classic / Simple switch, as tapping it does. While the battle menu is open, R1 (the
     // key that opened it) closes it like cancel (sent as BACK); the menu is navigated like the other touch menus.
     if (key == 14 || key == 25) {
         static bool swallowed[2] = {};
         const int i = key == 25;
         if (pressed && pad_mode() == 0) {
-            if (key == 14 && !battle_menu_open() && battle_main() != nullptr && battle_toggle_classic()) {
+            // (Not with a controller: the battle then stays on Simple, update_battle_controller_ui.)
+            if (key == 14 && !g_controller_mode && !battle_menu_open() && battle_main() != nullptr && battle_toggle_classic()) {
                 swallowed[i] = true;
                 return;
             }
@@ -916,8 +932,9 @@ float g_top_alpha = 1.0f;
 
 void update_top_button_fade() {
     const int mode = pad_mode();
-    const bool active = pad_scene_active() && mode != 8 && battle_main() == nullptr;
     const bool controller = g_controller_mode;
+    // With a controller also before the field takes pad input (loading, a scene's opening), so nothing shows then.
+    const bool active = (pad_scene_active() || controller) && mode != 8 && battle_main() == nullptr;
     bool hide = false;
     if (active) {
         hide = controller || (g_frame_no - g_any_input_frame) * g_host_frame_ticks >= kTopFadeIdleFrames;
@@ -974,6 +991,44 @@ void update_pad_button_fade() {
     for (; b != nullptr && b < e; ++b) {
         unsigned char* ssae = *b != nullptr ? *reinterpret_cast<unsigned char**>(*b) : nullptr;
         if (ssae != nullptr && *reinterpret_cast<float*>(ssae + 0x40) > 300.0f) ssae[0x6f] = alpha;
+    }
+}
+
+// Battle UI with a controller: the face buttons are the four attacks, so the touch layout is not needed. The attack
+// mode (CMenuBattleMain +0x1f4, from the system save +0x28 and written back by the destructor; 0 Simple, 1 Classic
+// with the four attack bubbles) is kept on Simple, as CMenuBattleMain::changeBattleAttackMode (ELF 0x350134) sets it
+// (the four CButtonAttack at +0x80..+0x98 and the Simple / Classic switch, a CButtonCommand at +0xb8, each hold it at
+// +0x184). The switch's sprite (CButtonCommand +0x10, an StInfoSSAE shown again by every Draw) is made transparent
+// (alpha +0x6f), which also takes it out of menu navigation.
+constexpr int kBattleModeSimple = 0;
+void update_battle_controller_ui() {
+    static unsigned char* hidden = nullptr;  // the switch's sprite while it is made transparent
+    unsigned char* bm = battle_main();
+    unsigned char* toggle = bm != nullptr ? *reinterpret_cast<unsigned char**>(bm + 0xb8) : nullptr;
+    unsigned char* ssae = toggle != nullptr ? *reinterpret_cast<unsigned char**>(toggle + 0x10) : nullptr;
+    static const bool trace = std::getenv("VALKYRIE_TRACE_BTLMODE") != nullptr;
+    if (trace && bm != nullptr) {
+        static int last = -1;
+        const int mode = *reinterpret_cast<int*>(bm + 0x1f4);
+        if (mode != last) std::fprintf(stderr, "battle attack mode %d (frame %d)\n", mode, g_frame_no);
+        last = mode;
+    }
+    if (bm == nullptr || !g_controller_mode) {
+        if (hidden != nullptr && hidden == ssae) hidden[0x6f] = 0xff;
+        hidden = nullptr;
+        return;
+    }
+    int& mode = *reinterpret_cast<int*>(bm + 0x1f4);
+    if (mode != kBattleModeSimple) {
+        mode = kBattleModeSimple;
+        for (int off : {0x80, 0x88, 0x90, 0x98, 0xb8}) {
+            unsigned char* b = *reinterpret_cast<unsigned char**>(bm + off);
+            if (b != nullptr) *reinterpret_cast<int*>(b + 0x184) = kBattleModeSimple;
+        }
+    }
+    if (ssae != nullptr) {
+        ssae[0x6f] = 0;
+        hidden = ssae;
     }
 }
 
@@ -1096,6 +1151,7 @@ void on_host_touch(int phase, int id, float x, float y) {
         g_pad_input_frame = -100000;
         g_pad_touch_override = true;
         g_controller_mode = false;
+        valkyrie_pad_nav_input_from_controller(false);
     }
     dispatch_touch(phase, id, x, y);
 }
@@ -1507,6 +1563,7 @@ int main(int argc, char** argv) {
         }
         run_scripted_input(script, frame);
         update_pad_button_fade();
+        update_battle_controller_ui();
         trace_pad_alpha(frame);
         trace_script(frame);
         update_ps1_title(windowed);

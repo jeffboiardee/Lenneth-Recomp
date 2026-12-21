@@ -106,6 +106,11 @@ bool g_onscreen_only = false;
 // A game controller is connected (set by the host every frame). Its buttons stand in for a menu's Back button (B) and
 // floating page arrows (L1 / R1), so those are not focused, and Back is not shown.
 bool g_controller = false;
+// A key press, click or touch (not a controller button) shows the menus' Back button and page arrows again while a
+// controller is connected; the next controller button, or the menu closing (no Back on screen), hides them again.
+bool g_show_back = false;
+// Back and the page arrows are left to the controller's buttons (hidden and not focused).
+bool back_by_controller() { return g_controller && !g_show_back; }
 // Buttons focused on screens that were left (a confirm opened another screen): when one shows again (Back), it is
 // focused again, highlighted, as it was. Most recent last.
 std::vector<const void *> g_focus_stack;
@@ -122,6 +127,9 @@ void record_button(const unsigned char *self) {
     }
     if (b.w <= 0 || b.h <= 0) return;
     if (g_onscreen_only && (b.cx < 0 || b.cx > 1280 || b.cy < 0 || b.cy > 720)) return;
+    // In battles a fully transparent button (alpha +0x6f) is hidden on purpose (the Simple / Classic switch with a
+    // controller, game_main.cpp update_battle_controller_ui): not navigated either.
+    if (g_onscreen_only && static_cast<const unsigned char *>(self)[0x6f] == 0) return;
     for (const Button &o : g_seen) {
         if (o.ssae == self) return;
     }
@@ -176,7 +184,7 @@ bool is_back_button(const Button &b) { return b.cy < 90.0f && b.cx > 1100.0f; }
 // A floating previous / next page arrow at the left or right edge, about halfway down (valkyrie_pad_nav_side_arrow).
 bool is_page_arrow(const Button &b) { return (b.cx < 128.0f || b.cx > 1152.0f) && std::fabs(b.cy - 360.0f) < 120.0f; }
 // Whether navigation may focus b: with a controller, not Back or the page arrows (B and L1 / R1 do their job).
-bool navigable(const Button &b) { return !g_controller || (!is_back_button(b) && !is_page_arrow(b)); }
+bool navigable(const Button &b) { return !back_by_controller() || (!is_back_button(b) && !is_page_arrow(b)); }
 
 // The first key press focuses the top-left button, skipping Back when there is anything else. In a battle it is the
 // left end of the bottom row (the battle menu's End Turn, Use Item, ... icons; the Menu tab sits at the right edge).
@@ -514,6 +522,19 @@ bool CSprSSBP_StInfoSSAE_IsTrigger(StInfoSSAE *info) {
 static lift_fn_register lift_reg_stinfo_is_trigger(
     0x2e8044UL, reinterpret_cast<void *>(static_cast<bool (*)(StInfoSSAE *)>(&CSprSSBP_StInfoSSAE_IsTrigger)));
 
+// CSprSSBP::StInfoSSAE::IsLongTap (ELF 0x2e80bc): touch bound (+0x5), active (+0x6) and held long (+0xf). Navigation
+// shows focus by holding the button's touch, which the game would take as a long tap: the battle item list opened the
+// item's detail window (CMenuBattleItemProp, with its own Use button) on every item focused for about a second.
+bool CSprSSBP_StInfoSSAE_IsLongTap(StInfoSSAE *info) {
+    const auto *self = reinterpret_cast<const unsigned char *>(info);
+    if (self[6] == 0 || self[5] == 0) return false;
+    if (g_nav.active && self == g_nav.focus) return false;
+    return self[0xf] != 0;
+}
+
+static lift_fn_register lift_reg_stinfo_is_long_tap(
+    0x2e80bcUL, reinterpret_cast<void *>(static_cast<bool (*)(StInfoSSAE *)>(&CSprSSBP_StInfoSSAE_IsLongTap)));
+
 namespace {
 // Confirm on the focused button: released now if it is held, else pressed first (after a previous confirm left it
 // unpressed, or when focus just arrived).
@@ -607,10 +628,12 @@ void pad_nav_apply_cursor() {
     {
         static std::vector<const void *> hidden;
         std::vector<const void *> now;
+        bool any_back = false;
         for (const Button &b : g_buttons) {
             if (!is_back_button(b) || g_onscreen_only) continue;
+            any_back = true;
             auto *bs = static_cast<unsigned char *>(const_cast<void *>(b.ssae));
-            if (g_controller) {
+            if (back_by_controller()) {
                 bs[0x6f] = 0;
                 now.push_back(b.ssae);
             } else if (std::find(hidden.begin(), hidden.end(), b.ssae) != hidden.end()) {
@@ -618,6 +641,11 @@ void pad_nav_apply_cursor() {
             }
         }
         hidden.swap(now);
+        // The menu closed: no Back for a while (30 cursor updates, a quarter of a second, so a frame between two
+        // screens does not count).
+        static int without_back = 0;
+        without_back = any_back || g_onscreen_only ? 0 : without_back + 1;
+        if (without_back > 30) g_show_back = false;
     }
     if (!g_nav.active) {
         settings_nav_focus(nullptr);
@@ -834,6 +862,8 @@ void valkyrie_pad_nav_set_onscreen_only(bool on) { g_onscreen_only = on; }
 
 // Set every frame by the host: whether a game controller is connected (see g_controller).
 void valkyrie_pad_nav_set_controller(bool on) { g_controller = on; }
+// Set by the host on every key, click or touch: whether it came from a game controller (see g_show_back).
+void valkyrie_pad_nav_input_from_controller(bool controller) { g_show_back = !controller; }
 
 // The floating previous (side -1) / next (side 1) page arrow at the screen's left / right edge, vertically centred
 // (the Voice Collection play page): its centre, in the view_w x view_h game area, for PageUp / PageDown and L1 / R1 to tap.

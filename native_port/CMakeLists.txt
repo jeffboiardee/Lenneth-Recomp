@@ -299,6 +299,8 @@ set(LIFT_GAME_EXCLUDED
     0x424e28
     # CMenuLibrary::CMenuLibrary: compiled inside lift/collection_unlock_port.cpp (Complete Collection hidden).
     0x430a5c
+    # CSprSSBP::StInfoSSAE::IsLongTap: lift/pad_nav_port.cpp (the button navigation holds is not a long tap).
+    0x3e80bc
     # CMenuOptionEnv ctor and base dtor: compiled inside lift/settings_menu_port.cpp (scroll bar, keyboard support).
     0x43781c 0x437f54
     # CMenuLibSound ctor and D2: compiled inside lift/sound_mode_nav_port.cpp / sound_mode_nav_dtor_port.cpp.

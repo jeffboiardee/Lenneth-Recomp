@@ -92,8 +92,8 @@ void flabel_init(void *self, void *node, float x, float y, unsigned order, float
                  bool edge, int fontType, const char *text) {
     static const bool trace = std::getenv("VALKYRIE_TRACE_FLABEL") != nullptr;
     if (trace)
-        std::fprintf(stderr, "[flabel] init %p at (%.1f, %.1f) size %.1f/%.1f type %d from %p: \"%.40s\"\n", self, x, y,
-                     size, sizeH, fontType, __builtin_return_address(0), text ? text : "");
+        std::fprintf(stderr, "[flabel] init %p at (%.1f, %.1f) size %.1f/%.1f type %d shadow %d edge %d from %p: \"%.40s\"\n", self, x, y,
+                     size, sizeH, fontType, shadow, edge, __builtin_return_address(0), text ? text : "");
     put(self, 0x80, fontType);
     put(self, 0x38, order);
     put(self, 0x30, node);
