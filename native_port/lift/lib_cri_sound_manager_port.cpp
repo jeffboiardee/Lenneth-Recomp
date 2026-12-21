@@ -223,8 +223,10 @@ int play_bgm(void *self, int slot, void *data, int size, int pan, float volume) 
     valkyrie::audio::stop(v);
     valkyrie::audio::set_pause(v, false);
     // Which Sound Mode track this is (by the soundData.cpk ID the buffer was loaded from), for a custom soundtrack.
-    const int track = valkyrie::audio::custom_ost_track_of_cpk_id(
-        valkyrie_cpk_id_of_buffer(data, static_cast<std::size_t>(size)));
+    const int cpk_id = valkyrie_cpk_id_of_buffer(data, static_cast<std::size_t>(size));
+    const int track = valkyrie::audio::custom_ost_track_of_cpk_id(cpk_id);
+    static const bool trace = std::getenv("VALKYRIE_TRACE_BGM") != nullptr;
+    if (trace) std::fprintf(stderr, "[audio] playBGM slot %d: %d bytes, soundData id %d, track %d\n", slot, size, cpk_id, track);
     valkyrie::audio::play(v, data, static_cast<std::size_t>(size), clamp01(volume * 0x1p-15f), pan_angle(pan), track);
     return slot;
 }

@@ -72,7 +72,7 @@ void game_controller_event_state_send(unsigned char *self, void * /*controller*/
 // AXIS_LEFT_Y = 1001; the trigger cases duplicate the L2 / R2 buttons the host already sends). The axis value
 // becomes g_ControllerScale (0xaf6000: +4 x, +8 y, 0..255 with 128 centred) and a direction bit past +-0.3; between
 // 0.3 and 0.5 the scale is pinned to 0x30 / 0xd0, which the field reads as walking, further out it is the stick
-// value (running).
+// value (running). Here the walk band runs to 0.6 (kRunTilt).
 constexpr unsigned long kControllerScale = 0xaf6000UL;
 
 void game_controller_axis(unsigned char *self, int axis, float v) {
@@ -83,11 +83,14 @@ void game_controller_axis(unsigned char *self, int axis, float v) {
     std::uint32_t bits = at<std::uint32_t>(self, 0x14) & ~(neg_bit | pos_bit);
     int s = static_cast<int>(v * 128.0f + 128.0f);
     scale = static_cast<std::uint16_t>(s > 0xfe ? 0xff : (s <= 0 ? 0 : s));
+    // Port change: walking up to kRunTilt of the stick's travel, running (full deflection) past it. The original
+    // pinned the walk value only up to 0.5 and passed the raw value beyond, which ran from about 40% tilt.
+    constexpr float kRunTilt = 0.6f;
     if (v < -0.3f) {
-        if (v > -0.5f) scale = 0x30;
+        scale = v > -kRunTilt ? 0x30 : 0x00;
         bits |= neg_bit;
     } else if (v > 0.3f) {
-        if (v < 0.5f) scale = 0xd0;
+        scale = v < kRunTilt ? 0xd0 : 0xff;
         bits |= pos_bit;
     }
     at<std::uint32_t>(self, 0x14) = bits;

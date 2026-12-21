@@ -20,12 +20,20 @@ struct no_register {
 
 namespace {
 
-// Top row: New Game. Bottom row: Prologue, Collection, Options (Purchase removed), centred like the original row.
+// Without a save: top row New Game; bottom row Prologue, Collection, Options (Purchase removed), centred like the
+// original row.
 constexpr menu_layout::Move kLayout[] = {
     {"Prologue", 941.0f, 606.0f, 439.0f, 606.0f},
     {"Collection", 338.0f, 606.0f, 640.0f, 606.0f},
     {"Options", 539.0f, 606.0f, 841.0f, 606.0f},
     {"Purchase", 740.0f, 606.0f, -1.0f, 0.0f},
+    // With a save (Continue on the top row) the bottom row is New Game, Collection, Options, Purchase, Prologue at
+    // 238 .. 1042: Purchase is hidden and the rest become New Game, Prologue, Collection, Options, centred.
+    {"New Game (Continue row)", 238.0f, 606.0f, 338.0f, 606.0f},
+    {"Collection (Continue row)", 439.0f, 606.0f, 740.0f, 606.0f},
+    {"Options (Continue row)", 640.0f, 606.0f, 941.0f, 606.0f},
+    {"Purchase (Continue row)", 841.0f, 606.0f, -1.0f, 0.0f},
+    {"Prologue (Continue row)", 1042.0f, 606.0f, 539.0f, 606.0f},
 };
 
 }  // namespace

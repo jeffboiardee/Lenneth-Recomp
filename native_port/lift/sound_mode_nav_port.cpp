@@ -3,7 +3,8 @@
 //
 // The constructor (ELF 0x328d60, generated/0x428d60.c) is compiled here under its own name and wrapped, so the screen
 // is known while it exists; lift/sound_mode_nav_dtor_port.cpp does the same for the destructor (ELF 0x3296c4).
-// CMenuLibSound fields used: +0x118 StInfoSSAE* next-track arrow, +0x120 previous-track arrow.
+// CMenuLibSound fields used: +0x118 StInfoSSAE* next-track arrow, +0x120 previous-track arrow, +0xe8 Play, +0xf0
+// Pause. With a controller the screen opens with Play focused.
 #include "native_port/lift/fn_table.h"
 
 #include <cstdio>
@@ -19,6 +20,7 @@ struct no_register {
 
 namespace {
 unsigned char *g_sound = nullptr;  // the live CMenuLibSound, or null
+bool g_default_pending = false;    // the screen just opened: navigation focuses Play (sound_mode_nav_default)
 
 void *field(unsigned long off) {
     void *p;
@@ -31,14 +33,29 @@ lift_x01 sound_mode_ctor(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uin
                          double d7) {
     const lift_x01 r = asm_328d60(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);
     g_sound = reinterpret_cast<unsigned char *>(a0);
+    g_default_pending = true;
     return r;
 }
 }  // namespace
 
 // From the destructor wrapper.
 void sound_mode_nav_gone(const void *menu) {
-    if (menu == g_sound) g_sound = nullptr;
+    if (menu == g_sound) {
+        g_sound = nullptr;
+        g_default_pending = false;
+    }
 }
+
+// The button to focus when the screen opens (with a controller): Play (+0xe8; its release calls changePlayState), or
+// Pause (+0xf0), which takes its place while a track plays (+0xa1 drawn). Null once taken.
+const void *sound_mode_nav_default() {
+    if (g_sound == nullptr || !g_default_pending) return nullptr;
+    auto *play = static_cast<unsigned char *>(field(0xe8));
+    auto *pause = static_cast<unsigned char *>(field(0xf0));
+    if (play != nullptr && play[0xa1] != 0) return play;
+    return pause != nullptr ? pause : play;
+}
+void sound_mode_nav_default_taken() { g_default_pending = false; }
 
 // Left (dir 3) / Right (dir 4) with ssae focused: true when it is the matching track arrow, to be pressed.
 bool sound_mode_nav_arrow(const void *ssae, int dir) {

@@ -44,6 +44,8 @@ const void *movie_gallery_nav_default();
 void movie_gallery_nav_default_taken();
 int settings_nav_switch(const void *ssae, int dir);
 bool sound_mode_nav_arrow(const void *ssae, int dir);
+const void *sound_mode_nav_default();
+void sound_mode_nav_default_taken();
 
 namespace {
 
@@ -101,6 +103,13 @@ bool g_touch_ok = false;  // the focused button's touch counts for IsTouch this 
 // In battles the screen keeps its hidden buttons touchable but parked outside the 1280x720 view (attack buttons
 // below it, the target arrows and a banner above or beside it); there only on-screen buttons are navigated.
 bool g_onscreen_only = false;
+// A game controller is connected (set by the host every frame). Its buttons stand in for a menu's Back button (B) and
+// floating page arrows (L1 / R1), so those are not focused, and Back is not shown.
+bool g_controller = false;
+// Buttons focused on screens that were left (a confirm opened another screen): when one shows again (Back), it is
+// focused again, highlighted, as it was. Most recent last.
+std::vector<const void *> g_focus_stack;
+constexpr std::size_t kFocusStackMax = 8;
 
 void record_button(const unsigned char *self) {
     if (self[0x5] == 0 || self[0x6] == 0) return;  // touch not bound, or button inactive
@@ -164,6 +173,10 @@ bool before(const Button &a, const Button &b) {
 
 // The Back button every menu puts in the top-right corner (CMenuBase::getBackButtonXPos, y 40).
 bool is_back_button(const Button &b) { return b.cy < 90.0f && b.cx > 1100.0f; }
+// A floating previous / next page arrow at the left or right edge, about halfway down (valkyrie_pad_nav_side_arrow).
+bool is_page_arrow(const Button &b) { return (b.cx < 128.0f || b.cx > 1152.0f) && std::fabs(b.cy - 360.0f) < 120.0f; }
+// Whether navigation may focus b: with a controller, not Back or the page arrows (B and L1 / R1 do their job).
+bool navigable(const Button &b) { return !g_controller || (!is_back_button(b) && !is_page_arrow(b)); }
 
 // The first key press focuses the top-left button, skipping Back when there is anything else. In a battle it is the
 // left end of the bottom row (the battle menu's End Turn, Use Item, ... icons; the Menu tab sits at the right edge).
@@ -171,13 +184,14 @@ const Button *first_button() {
     const Button *best = nullptr;
     if (g_onscreen_only) {
         for (const Button &b : g_buttons) {
-            if (b.cy < 480.0f) continue;
+            if (b.cy < 480.0f || !navigable(b)) continue;
             if (best == nullptr || b.cx < best->cx) best = &b;
         }
         if (best != nullptr) return best;
     }
     for (const Button &b : g_buttons) {
         if (is_back_button(b) && g_buttons.size() > 1) continue;
+        if (!navigable(b)) continue;
         if (best == nullptr || before(b, *best)) best = &b;
     }
     return best;
@@ -186,13 +200,14 @@ const Button *first_button() {
 const Button *step_order(const Button &from, bool forward) {
     const Button *best = nullptr;
     for (const Button &b : g_buttons) {
-        if (b.ssae == from.ssae) continue;
+        if (b.ssae == from.ssae || !navigable(b)) continue;
         const bool after = forward ? before(from, b) : before(b, from);
         if (!after) continue;
         if (best == nullptr || (forward ? before(b, *best) : before(*best, b))) best = &b;
     }
     if (best != nullptr) return best;
     for (const Button &b : g_buttons) {  // wrap around
+        if (!navigable(b)) continue;
         if (best == nullptr || (forward ? before(b, *best) : before(*best, b))) best = &b;
     }
     return best;
@@ -222,7 +237,7 @@ const Button *step_direction(const Button &from, int dir) {
     const Button *best = nullptr;
     float bestCost = 0;
     for (const Button &b : g_buttons) {
-        if (b.ssae == from.ssae) continue;
+        if (b.ssae == from.ssae || !navigable(b)) continue;
         const float dx = b.cx - from.cx, dy = b.cy - from.cy;
         const float along = dx * ux + dy * uy;
         const float across = std::fabs(dx * uy - dy * ux);
@@ -236,7 +251,7 @@ const Button *step_direction(const Button &from, int dir) {
     }
     if (best != nullptr) return best;
     for (const Button &b : g_buttons) {
-        if (b.ssae == from.ssae) continue;
+        if (b.ssae == from.ssae || !navigable(b)) continue;
         const float dx = b.cx - from.cx, dy = b.cy - from.cy;
         const float along = dx * ux + dy * uy;
         const float across = std::fabs(dx * uy - dy * ux);
@@ -575,12 +590,48 @@ void pad_nav_apply_cursor() {
             g_nav.chime = false;
         }
     }
+    // Sound Mode opens with its Play button focused when a controller is connected.
+    if (const void *d = sound_mode_nav_default()) {
+        if (const Button *b = find(d)) {
+            sound_mode_nav_default_taken();
+            if (g_controller) {
+                g_nav = Nav{};
+                g_nav.active = true;
+                move_focus(b);
+                g_nav.chime = false;
+            }
+        }
+    }
+    // With a controller the menus' Back button is not drawn (StInfoSSAE +0x6f alpha, as the field's buttons fade);
+    // without one it is put back.
+    {
+        static std::vector<const void *> hidden;
+        std::vector<const void *> now;
+        for (const Button &b : g_buttons) {
+            if (!is_back_button(b) || g_onscreen_only) continue;
+            auto *bs = static_cast<unsigned char *>(const_cast<void *>(b.ssae));
+            if (g_controller) {
+                bs[0x6f] = 0;
+                now.push_back(b.ssae);
+            } else if (std::find(hidden.begin(), hidden.end(), b.ssae) != hidden.end()) {
+                bs[0x6f] = 0xff;
+            }
+        }
+        hidden.swap(now);
+    }
     if (!g_nav.active) {
         settings_nav_focus(nullptr);
         return;
     }
     auto *cursor = *reinterpret_cast<unsigned char **>(lift_load(&PTR_s_pInstance_00bc1f68, 0, 8));
     if (cursor == nullptr) return;
+    if (std::getenv("VALKYRIE_NAV_TRACE") != nullptr && g_tick % 40 == 0) {
+        auto q = g_queried.find(g_nav.focus);
+        std::fprintf(stderr, "nav: tick %u, %zu buttons, focus %p found %d queried %d ago, phase %d parked %d\n", g_tick,
+                     g_buttons.size(), g_nav.focus, find(g_nav.focus) != nullptr,
+                     q == g_queried.end() ? -1 : static_cast<int>(g_tick - q->second), static_cast<int>(g_nav.phase),
+                     g_nav.parked);
+    }
     continue_release_from_hold();
 
     const Button *focus = find(g_nav.focus);
@@ -589,7 +640,8 @@ void pad_nav_apply_cursor() {
     static Button last_focus{};
     static int empty_updates = 0;
     empty_updates = g_buttons.empty() ? empty_updates + 1 : 0;
-    if (focus == nullptr && g_nav.focus != nullptr && empty_updates <= 8 && last_focus.ssae == g_nav.focus) {
+    if (focus == nullptr && g_nav.focus != nullptr && empty_updates > 0 && empty_updates <= 8 &&
+        last_focus.ssae == g_nav.focus) {
         g_buttons.push_back(last_focus);  // up to 8 cursor updates (4 frames); a longer gap means the buttons left
         focus = &g_buttons.back();
     }
@@ -599,8 +651,24 @@ void pad_nav_apply_cursor() {
     if (focus == nullptr) {
         if (g_nav.focus != nullptr && std::getenv("VALKYRIE_NAV_TRACE") != nullptr)
             std::fprintf(stderr, "nav: focus %p lost (%zu buttons, action %d)\n", g_nav.focus, g_buttons.size(), action);
+        if (g_nav.focus != nullptr && !g_buttons.empty()) {
+            g_focus_stack.erase(std::remove(g_focus_stack.begin(), g_focus_stack.end(), g_nav.focus), g_focus_stack.end());
+            g_focus_stack.push_back(g_nav.focus);
+            if (g_focus_stack.size() > kFocusStackMax) g_focus_stack.erase(g_focus_stack.begin());
+        }
         g_nav.focus = nullptr;
-        if (action != 0) {
+        // Back on a screen left earlier: its button is focused (and highlighted) again.
+        for (std::size_t i = g_focus_stack.size(); i-- > 0;) {
+            if (const Button *b = find(g_focus_stack[i])) {
+                if (!navigable(*b)) break;
+                g_focus_stack.resize(i);
+                move_focus(b);
+                g_nav.chime = false;
+                focus = find(g_nav.focus);
+                break;
+            }
+        }
+        if (focus == nullptr && action != 0) {
             move_focus(first_button());  // the first key press focuses the first button
             focus = find(g_nav.focus);
         }
@@ -764,6 +832,9 @@ bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty(); }
 // Set every frame by the host: true while a battle runs (see g_onscreen_only).
 void valkyrie_pad_nav_set_onscreen_only(bool on) { g_onscreen_only = on; }
 
+// Set every frame by the host: whether a game controller is connected (see g_controller).
+void valkyrie_pad_nav_set_controller(bool on) { g_controller = on; }
+
 // The floating previous (side -1) / next (side 1) page arrow at the screen's left / right edge, vertically centred
 // (the Voice Collection play page): its centre, in the view_w x view_h game area, for PageUp / PageDown and L1 / R1 to tap.
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y) {
@@ -807,6 +878,7 @@ void valkyrie_pad_nav_key_up(int action) {
 void valkyrie_pad_nav_touch() {
     if (!g_nav.active) return;
     g_nav = Nav{};
+    g_focus_stack.clear();
 }
 
 // The C name the generated StInfoSSAE::Action (lift/generated/0x3e4924.c) links to.

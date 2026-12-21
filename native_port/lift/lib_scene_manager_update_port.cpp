@@ -252,6 +252,17 @@ void lib_scene_manager_update(void *self, float dt) {
             int batteryPow = static_cast<int>(lift_fcall(0x2f1324UL));
             lift_fcall(0x3cae78UL, frameWall, charging, batteryPow);
         }
+        // Desktop port: the phone-style clock (+0x328), battery level (+0x330) and charging mark (+0x338) on the
+        // frame's top bar are hidden (StInfoSSAE::SetDisp(false), ELF 0x2e7670) after the game updates them.
+        for (unsigned long off : {0x328UL, 0x330UL, 0x338UL}) {
+            void *ssae = get<void *>(static_cast<unsigned char *>(frameWall), off);
+            if (ssae != nullptr) lift_fcall(0x2e7670UL, ssae, 0);
+        }
+        // The dark gradient behind them (winData/stsbar_bg.png, a cocos2d::Sprite at +0x2e8 made by
+        // FrameWallNode::init, ELF 0x3caf14) goes too: Node::setVisible(false), vtable +0x160.
+        if (void *bar = get<void *>(static_cast<unsigned char *>(frameWall), 0x2e8)) {
+            lift_icall(vtable_slot(bar, 0x160), bar, 0UL);
+        }
     }
 }
 

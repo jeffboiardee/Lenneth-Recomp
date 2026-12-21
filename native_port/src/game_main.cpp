@@ -31,6 +31,7 @@ void valkyrie_virtual_pad_axis(int axis, float value);
 bool valkyrie_pad_nav_action(int action);
 void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
+void valkyrie_pad_nav_set_controller(bool on);
 void valkyrie_pad_nav_set_onscreen_only(bool on);
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y);
 bool valkyrie_pad_nav_corner_button(int view_w, int view_h, float* x, float* y);
@@ -400,6 +401,7 @@ bool camp_toggle_mode() {
 // Keyboard / controller activity, for fading out the on-screen pad buttons (update_pad_button_fade).
 int g_frame_no = 0;
 int g_pad_input_frame = -100000;
+int g_any_input_frame = 0;  // any key, stick or touch / click (update_top_button_fade)
 bool g_pad_touch_override = false;  // a touch / click shows the pad buttons until the next key or stick input
 
 // Skip button (the VirtualPad button at the top right of the field, shown when a scene can be skipped): its centre in
@@ -445,14 +447,27 @@ unsigned char* battle_main() {
 }
 bool battle_menu_open() {
     unsigned char* m = battle_main();
-    return m != nullptr && pad_scene_active() && *reinterpret_cast<void**>(m + 0x70) != nullptr;
+    return m != nullptr && *reinterpret_cast<void**>(m + 0x70) != nullptr;
 }
 // The first battle's tutorial pages (CMenuBattleMain::Action takes the updateTutorial path while +0x201 is set) are
 // touch buttons too.
 bool battle_tutorial_open() {
     unsigned char* m = battle_main();
-    return m != nullptr && pad_scene_active() && m[0x201] != 0;
+    return m != nullptr && m[0x201] != 0;
 }
+// While a battle is being fought (no battle menu, victory screen (+0x78, CMenuBattleMain::OpenWinMenu) or tutorial
+// page open), the four face buttons are the four characters' attacks, as on the PS1: CMenuBattleMain::IsAttackCommand
+// (ELF 0x351ba0) reads CJoyPad 7 / 6 / 4 / 5 (square / cross / triangle / circle) for characters 0..3, and
+// IsSpecialAttackCommand / IsReAttackCommand (Technical Arts, chance time) go through it too. VirtualPad's pad-control
+// flag is not set in battles started by events, so without this A / B would be taken by menu navigation (A pressing
+// the focused Auto / Menu button, B sent as BACK).
+bool battle_attack_input() {
+    unsigned char* m = battle_main();
+    return m != nullptr && *reinterpret_cast<void**>(m + 0x70) == nullptr && *reinterpret_cast<void**>(m + 0x78) == nullptr &&
+           m[0x201] == 0;
+}
+bool is_face_key(int key) { return key == 147 || key == 10 || key == 149 || key == 124 || key == 142; }
+
 bool battle_toggle_classic() {
     unsigned char* m = battle_main();
     if (m == nullptr || *reinterpret_cast<unsigned char**>(m + 0xb8) == nullptr) return false;
@@ -481,7 +496,7 @@ struct MapCamera {
 } g_map_cam;
 constexpr int kMapHomeFrame = 30;      // frames after the map opens when its camera is captured
 constexpr int kMapDefaultScale = 1144;  // MiniMapScene::init
-constexpr int kMapZoomStep = 12;        // per 60 Hz frame (scaled by g_host_frame_ticks)
+constexpr int kMapZoomStep = 32;        // per 60 Hz frame (scaled by g_host_frame_ticks)
 // 60 Hz frames one host loop iteration stands for: 2 when the windowed loop runs at the game's 1/30 s interval.
 int g_host_frame_ticks = 1;
 
@@ -506,10 +521,12 @@ void update_map_camera() {
         std::memcpy(g_map_cam.home, &LIFT_DATA_AT(0xc50608), sizeof g_map_cam.home);
         g_map_cam.have_home = true;
     }
-    constexpr float kDead = 0.2f;
+    // A curved response: past the dead zone the turn speed grows with the square of the tilt, so a slight push turns
+    // the camera slowly enough to aim it and a full push is as fast as before (0x20 a frame, the game's maximum).
+    constexpr float kDead = 0.15f;
     const auto speed = [](float v) {
-        const float m = (std::fabs(v) - kDead) / (1.0f - kDead);
-        return static_cast<short>((v < 0 ? -1 : 1) * std::lround(m * 0x20));
+        const float m = std::min(1.0f, (std::fabs(v) - kDead) / (1.0f - kDead));
+        return static_cast<short>((v < 0 ? -1 : 1) * std::max(1L, std::lround(m * m * 0x20)));
     };
     if (std::fabs(g_map_cam.rx) > kDead) *reinterpret_cast<short*>(&LIFT_DATA_AT(0xc50684)) = speed(-g_map_cam.rx);
     if (std::fabs(g_map_cam.ry) > kDead) *reinterpret_cast<short*>(&LIFT_DATA_AT(0xc50682)) = speed(g_map_cam.ry);
@@ -546,14 +563,77 @@ void update_prompt_nav() {
     if (!pad_scene_active() || (g_prompt_nav_frames > kPromptNavMinFrames && mode > 0 && mode != 8)) g_prompt_nav = false;
 }
 
+bool log_button_pos(float* x, float* y);
+
+// A key as the game sees it: the pad's controller path, and a cocos2d::EventKeyboard through the Director.
+void send_key_to_game(int key, bool pressed) {
+    if (const int controller_key = controller_key_for(key)) {
+        valkyrie_virtual_pad_controller_key(controller_key, pressed);
+    }
+    unsigned char* dir = director();
+    void* dispatcher = dir != nullptr ? *reinterpret_cast<void**>(dir + 0xb0) : nullptr;
+    if (dispatcher == nullptr) {
+        return;
+    }
+    alignas(16) unsigned char event[0x40] = {};
+    reinterpret_cast<void (*)(void*, int, bool)>(lift_resolve(kEventKeyboardCtor))(event, key, pressed);
+    reinterpret_cast<void (*)(void*, void*)>(lift_resolve(kEventDispatcherDispatch))(dispatcher, event);
+}
+
 void dispatch_key(int key, bool pressed) {
     g_pad_input_frame = g_frame_no;
+    g_any_input_frame = g_frame_no;
     g_pad_touch_override = false;
     // Entering a pad scene ends any menu navigation in progress, so no stale focus keeps pressing a touch button.
     static bool was_pad_scene = false;
     const bool pad_scene = pad_scene_active();
     if (pad_scene && !was_pad_scene) valkyrie_pad_nav_touch();
     was_pad_scene = pad_scene;
+    static const bool key_trace = std::getenv("VALKYRIE_KEY_TRACE") != nullptr;
+    if (key_trace) {
+        unsigned char* bm = battle_main();
+        std::fprintf(stderr, "keytrace: frame %d key %d %s pad_scene %d mode %d battle %d menu %d tut %d nav_buttons %d\n",
+                     g_frame_no, key, pressed ? "down" : "up", pad_scene, pad_mode(), bm != nullptr,
+                     battle_menu_open(), battle_tutorial_open(), valkyrie_pad_nav_has_buttons());
+    }
+    // World map "tap to listen for the next destination" (WldMap::SeqStartButtonWait, ELF 0x4d4524, pad mode 9): it
+    // waits for WldMap::Ctrl's trigger bit 0x80 (square, the controller's X), which a tap also sends. Any face button
+    // and Start (Space) answer it, as X.
+    if (is_face_key(key) || key == 59) {
+        static bool as_x[256] = {};
+        if (pressed) as_x[key & 0xff] = pad_scene_active() && pad_mode() == 9;
+        if (as_x[key & 0xff]) {
+            if (!pressed) as_x[key & 0xff] = false;
+            valkyrie_virtual_pad_controller_key(1007, pressed);
+            return;
+        }
+    }
+    // Controller L1 (PageUp) in the field and on the world map opens the text log, as tapping its Log button does
+    // (while the button is shown); the release is swallowed too.
+    if (key == 22) {
+        static bool tapped = false;
+        float x = 0, y = 0;
+        if (pressed && camp_toggle_mode() && !text_log_open() && log_button_pos(&x, &y)) {
+            const auto f32 = [](unsigned long vaddr) { return *reinterpret_cast<const float*>(&LIFT_DATA_AT(vaddr)); };
+            tapped = true;
+            begin_arrow_tap((x + f32(0xb1bfb8)) * g_view_scale, (y + f32(0xb1bfc0)) * g_view_scale);
+            return;
+        }
+        if (!pressed && tapped) {
+            tapped = false;
+            return;
+        }
+    }
+    // Battle: face buttons straight to the pad (battle_attack_input). The release follows its press.
+    if (is_face_key(key)) {
+        static bool to_pad[256] = {};
+        if (pressed) to_pad[key & 0xff] = battle_attack_input();
+        if (to_pad[key & 0xff]) {
+            if (!pressed) to_pad[key & 0xff] = false;
+            send_key_to_game(key, pressed);
+            return;
+        }
+    }
     // L3 / R3 (host codes 240 / 241, not cocos keys): recentre the map screen's camera; never passed on.
     // L3 recentres the map screen's camera; R3 taps its layer button (bottom right), cycling which floors show.
     if (key == 240 || key == 241) {
@@ -739,17 +819,7 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
-    if (const int controller_key = controller_key_for(key)) {
-        valkyrie_virtual_pad_controller_key(controller_key, pressed);
-    }
-    unsigned char* dir = director();
-    void* dispatcher = dir != nullptr ? *reinterpret_cast<void**>(dir + 0xb0) : nullptr;
-    if (dispatcher == nullptr) {
-        return;
-    }
-    alignas(16) unsigned char event[0x40] = {};
-    reinterpret_cast<void (*)(void*, int, bool)>(lift_resolve(kEventKeyboardCtor))(event, key, pressed);
-    reinterpret_cast<void (*)(void*, void*)>(lift_resolve(kEventDispatcherDispatch))(dispatcher, event);
+    send_key_to_game(key, pressed);
 }
 
 // The controller's left stick (host_window.cpp, every frame a controller is open). In pad scenes it goes to the game's
@@ -790,7 +860,8 @@ bool on_left_stick(float x, float y) {
 // SpriteStudio player by CSprSSBP::drawSprites; VirtualPad never sets it itself. The buttons still take touches.
 constexpr int kPadFadeIdleFrames = 8 * 60;
 float g_pad_alpha = 1.0f;
-bool g_controller_present = false;
+// VALKYRIE_FAKE_CONTROLLER=1 (headless tests): behave as if a game controller were connected.
+bool g_controller_present = std::getenv("VALKYRIE_FAKE_CONTROLLER") != nullptr;
 
 void on_controller_present(bool present) {
     if (g_controller_present && !present) g_pad_touch_override = true;  // unplugged: show the buttons again
@@ -798,8 +869,72 @@ void on_controller_present(bool present) {
     g_controller_present = present;
 }
 
+// The top buttons in the field, on the world map and in its cutscenes (PAD_BUTTONs by their 1280x720 position: Log
+// (82, 26) and Map (226, 26) at the top left, Skip (1214, 57) and Camp (1235, 134) at the top right). With a controller
+// connected Log, Skip and Camp stay hidden (L1 opens the log, Select skips, Triangle opens camp; a touch / click shows
+// them until the next button press). With keyboard and mouse Log and Skip show on any key, click or touch and fade out
+// after kTopFadeIdleFrames without one. Map always shows.
+enum class TopButton { None, Log, Map, Skip, Camp };
+TopButton top_button_at(float x, float y) {
+    if (y < 60.0f && x < 150.0f) return TopButton::Log;
+    if (y < 60.0f && x < 300.0f) return TopButton::Map;
+    if (x > 1100.0f && y < 100.0f) return TopButton::Skip;
+    if (x > 1100.0f && y < 200.0f) return TopButton::Camp;
+    return TopButton::None;
+}
+// The Log button's centre while it is shown.
+bool log_button_pos(float* x, float* y) {
+    if ((LIFT_DATA_AT(0xb1d670) & 1) == 0) return false;
+    unsigned char** b = *reinterpret_cast<unsigned char***>(&LIFT_DATA_AT(0xb1d4f8 + 0xd8));
+    unsigned char** e = *reinterpret_cast<unsigned char***>(&LIFT_DATA_AT(0xb1d4f8 + 0xe0));
+    for (; b != nullptr && b < e; ++b) {
+        unsigned char* ssae = *b != nullptr ? *reinterpret_cast<unsigned char**>(*b) : nullptr;
+        if (ssae == nullptr || ssae[0xa1] == 0) continue;
+        const float px = *reinterpret_cast<float*>(ssae + 0x3c), py = *reinterpret_cast<float*>(ssae + 0x40);
+        if (top_button_at(px, py) == TopButton::Log) {
+            *x = px;
+            *y = py;
+            return true;
+        }
+    }
+    return false;
+}
+constexpr int kTopFadeIdleFrames = 5 * 60;
+float g_top_alpha = 1.0f;
+
+void update_top_button_fade() {
+    const int mode = pad_mode();
+    const bool active = pad_scene_active() && mode != 8 && battle_main() == nullptr;
+    const bool controller = g_controller_present && !g_pad_touch_override;
+    bool hide = false;
+    if (active) {
+        hide = controller || (g_frame_no - g_any_input_frame) * g_host_frame_ticks >= kTopFadeIdleFrames;
+    }
+    const float target = hide ? 0.0f : 1.0f;
+    static bool touched = false;  // alpha written since the last time all were back to opaque
+    if (!active && !touched) return;
+    constexpr float kStep = 1.0f / 15;
+    if (!active) {
+        g_top_alpha = 1.0f;
+    } else if (g_top_alpha != target) {
+        g_top_alpha = target > g_top_alpha ? std::min(target, g_top_alpha + kStep) : std::max(target, g_top_alpha - kStep);
+    }
+    const auto alpha = static_cast<unsigned char>(g_top_alpha * 255.0f + 0.5f);
+    unsigned char** b = *reinterpret_cast<unsigned char***>(&LIFT_DATA_AT(0xb1d4f8 + 0xd8));
+    unsigned char** e = *reinterpret_cast<unsigned char***>(&LIFT_DATA_AT(0xb1d4f8 + 0xe0));
+    for (; b != nullptr && b < e; ++b) {
+        unsigned char* ssae = *b != nullptr ? *reinterpret_cast<unsigned char**>(*b) : nullptr;
+        if (ssae == nullptr) continue;
+        const TopButton which = top_button_at(*reinterpret_cast<float*>(ssae + 0x3c), *reinterpret_cast<float*>(ssae + 0x40));
+        const bool fades = which == TopButton::Log || which == TopButton::Skip || (which == TopButton::Camp && controller);
+        if (which != TopButton::None) ssae[0x6f] = fades ? alpha : 0xff;
+    }
+    touched = active;
+}
+
 void update_pad_button_fade() {
     if ((LIFT_DATA_AT(0xb1d670) & 1) == 0) return;
+    update_top_button_fade();
     // Only the field's and world map's buttons fade (camp_toggle_mode). The same PAD_BUTTONs are the battle's
     // character buttons and the map screen's controls, which stay fully visible.
     const bool field_move = camp_toggle_mode();
@@ -866,11 +1001,28 @@ void trace_script(int frame) {
                                               (long(*reinterpret_cast<int*>(bm + 0x68)) << 8) | (long(bm[0x202]) << 12) | (long(bm[0x204]) << 13));
     unsigned char* jp = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xb1e3a8));
     static int last_jp = -1;
-    const int jpv = jp == nullptr ? -1 : (*reinterpret_cast<int*>(jp + 8 * 4) | (*reinterpret_cast<int*>(jp + 9 * 4) << 4) | (*reinterpret_cast<int*>(jp + 11 * 4) << 8));
+    int jpv = -1;
+    if (jp != nullptr) {
+        jpv = 0;
+        for (int i = 0; i < 14; ++i) jpv |= (*reinterpret_cast<int*>(jp + i * 4) != 0) << i;
+    }
     if (jpv != last_jp) {
-        std::fprintf(stderr, "script: frame %d joypad L1=%d R1=%d R2=%d padword=%x\n", frame, jpv & 15, (jpv >> 4) & 15, (jpv >> 8) & 15,
+        std::fprintf(stderr, "script: frame %d joypad held=%x (bit i = CJoyPad index i) padword=%x\n", frame, jpv,
                      (LIFT_DATA_AT(0xb1d670) & 1) ? *reinterpret_cast<unsigned*>(&LIFT_DATA_AT(0xb1d4f8 + 0x14)) : 0u);
         last_jp = jpv;
+    }
+    if (bm != nullptr) {
+        static int last_push = -1;
+        int push = 0;
+        for (int i = 0; i < 4; ++i) {
+            unsigned char* b = *reinterpret_cast<unsigned char**>(bm + 0x80 + 8 * i);
+            if (b != nullptr) push |= (b[0x180] != 0) << i;
+        }
+        push |= bm[0x1d4] << 4;
+        if (push != last_push) {
+            std::fprintf(stderr, "script: frame %d attackbtn push=%x touch1d4=%x\n", frame, push & 15, push >> 4);
+            last_push = push;
+        }
     }
     if (battle != last_battle) {
         std::fprintf(stderr, "script: frame %d battle=%lx (auto|classic<<1|menu<<2|cmd<<4|ui<<8|202<<12|204<<13)\n", frame, battle);
@@ -901,6 +1053,7 @@ void trace_script(int frame) {
 
 void on_host_touch(int phase, int id, float x, float y) {
     if (phase == 0) {  // a touch / click shows the buttons at once
+        g_any_input_frame = g_frame_no;
         g_pad_input_frame = -100000;
         g_pad_touch_override = true;
     }
@@ -1028,24 +1181,40 @@ bool windowed_from_args(int argc, char** argv) {
 
 // TEMP-DEBUG: backtrace on crash while bringing up the input layer. Remove before finishing.
 #include <execinfo.h>
+#include <fcntl.h>
 #include <csignal>
 #include <unistd.h>
 #include <dlfcn.h>
 #include <sys/ucontext.h>
-static void temp_debug_crash(int sig, siginfo_t* info, void* ctx) {
-    auto* uc = static_cast<ucontext_t*>(ctx);
-    std::fprintf(stderr, "TEMP crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr,
-                 (void*)uc->uc_mcontext->__ss.__pc, (void*)uc->uc_mcontext->__ss.__lr);
-    for (int i = 0; i < 29; ++i) std::fprintf(stderr, "  x%d=%#llx%s", i, uc->uc_mcontext->__ss.__x[i], (i % 4 == 3) ? "\n" : "");
-    std::fprintf(stderr, "\n");
+// The crash report also goes to crash.log beside the saves (VALKYRIE_SAVE_DIR, or on macOS ~/Library/Application
+// Support/ValkyrieProfileRecomp), so a crash in a game started from Finder can be reported. Set before the handler.
+char g_crash_log_path[1024] = {};
+
+static void crash_report(int fd, int sig, siginfo_t* info, ucontext_t* uc) {
+    dprintf(fd, "TEMP crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr, (void*)uc->uc_mcontext->__ss.__pc,
+            (void*)uc->uc_mcontext->__ss.__lr);
+    for (int i = 0; i < 29; ++i) dprintf(fd, "  x%d=%#llx%s", i, uc->uc_mcontext->__ss.__x[i], (i % 4 == 3) ? "\n" : "");
+    dprintf(fd, "\n");
     Dl_info di;
     if (dladdr((void*)uc->uc_mcontext->__ss.__pc, &di) && di.dli_sname)
-        std::fprintf(stderr, "  pc sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__pc - (char*)di.dli_saddr));
+        dprintf(fd, "  pc sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__pc - (char*)di.dli_saddr));
     if (dladdr((void*)uc->uc_mcontext->__ss.__lr, &di) && di.dli_sname)
-        std::fprintf(stderr, "  lr sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__lr - (char*)di.dli_saddr));
+        dprintf(fd, "  lr sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__lr - (char*)di.dli_saddr));
     void* frames[64];
     int n = backtrace(frames, 64);
-    backtrace_symbols_fd(frames, n, STDERR_FILENO);
+    backtrace_symbols_fd(frames, n, fd);
+}
+
+static void temp_debug_crash(int sig, siginfo_t* info, void* ctx) {
+    auto* uc = static_cast<ucontext_t*>(ctx);
+    crash_report(STDERR_FILENO, sig, info, uc);
+    if (g_crash_log_path[0] != '\0') {
+        const int fd = open(g_crash_log_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd >= 0) {
+            crash_report(fd, sig, info, uc);
+            close(fd);
+        }
+    }
     _exit(128 + sig);
 }
 
@@ -1144,6 +1313,17 @@ int main(int argc, char** argv) {
             std::fclose(f);
         }
         return 0;
+    }
+    {
+        std::string dir;
+        if (const char* d = std::getenv("VALKYRIE_SAVE_DIR"); d != nullptr && *d != '\0') {
+            dir = d;
+        } else if (const char* home = std::getenv("HOME"); home != nullptr) {
+#ifdef __APPLE__
+            dir = std::string(home) + "/Library/Application Support/ValkyrieProfileRecomp";
+#endif
+        }
+        if (!dir.empty()) std::snprintf(g_crash_log_path, sizeof g_crash_log_path, "%s/crash.log", dir.c_str());
     }
     // Run the crash handler on its own stack so a stack overflow (runaway recursion in lifted code) still reports.
     static unsigned char crash_stack[1 << 18];
@@ -1296,6 +1476,7 @@ int main(int argc, char** argv) {
         valkyrie_scroll_frame();
         valkyrie_movie_frame(g_host_frame_ticks);
         valkyrie_pad_nav_set_onscreen_only(battle_main() != nullptr);
+        valkyrie_pad_nav_set_controller(g_controller_present);
         if (valkyrie_app_terminate_requested()) {
             break;  // "Close the app?" -> Yes (lift/app_terminate_port.cpp)
         }

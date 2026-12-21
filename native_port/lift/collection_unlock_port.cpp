@@ -1,4 +1,4 @@
-// Collection unlocked: every Movie Gallery and Voice Collection item is available from the start, as after the
+// Collection and Extras unlocked: every Movie Gallery and Voice Collection item is available from the start, as after the
 // "Complete Collection" purchase. That purchase sets two flags in the system save data (CVPSystemData::StSaveData,
 // singleton at s_pInstance GOT 0xac5e48) byte +0x20:
 //   bit 7: movie collection complete (CVPDataBase::IsMovieCollectionRate100, ELF 0x3253f4, then counts all 12 movies)
@@ -28,11 +28,19 @@ struct no_register {
 namespace {
 
 constexpr unsigned char kCollectionCompleteFlags = 0xc0;
+constexpr std::uint32_t kAllDlcBought = 0xedf;
 
 void unlock_collection() {
     auto *save = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac5e48));
     save = save != nullptr ? *reinterpret_cast<unsigned char **>(save) : nullptr;
-    if (save != nullptr) save[0x20] |= kCollectionCompleteFlags;
+    if (save == nullptr) return;
+    save[0x20] |= kCollectionCompleteFlags;
+    // Every Extras (DLC shop) purchase as bought: CDLCItemRecover::ActionBuy (ELF 0x32b540) sets bit
+    // table_0x8dd784[table_0x8dd7d8[id - 1]] of the u32 at +0x1c for DLC ids 1..10, which gives bits 0-4, 6, 7, 9-11.
+    std::uint32_t bought = 0;
+    std::memcpy(&bought, save + 0x1c, 4);
+    bought |= kAllDlcBought;
+    std::memcpy(save + 0x1c, &bought, 4);
 }
 
 lift_x01 cvp_system_data_load(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
