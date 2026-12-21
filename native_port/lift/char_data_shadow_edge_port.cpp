@@ -97,6 +97,10 @@ void configure_child(unsigned char *self, void *s, unsigned int color) {
 void char_data_set_shadow(unsigned char *self, float width, unsigned int color, int alpha, bool refresh_tex) {
     static const bool trace = std::getenv("VALKYRIE_TRACE_FONTFX") != nullptr;
     if (trace) std::fprintf(stderr, "fontfx shadow %p code=%u width=%g color=%06x alpha=%d\n", (void *)self, load_u32(self, 0), width, color & 0xffffff, alpha);
+    // Port change: the game's dark text shadow (0x180808 at full opacity, 2.5 px; "Who will use?" in battle) made
+    // dark text look bold; it is drawn lighter.
+    constexpr int kDarkShadowAlpha = 96;
+    if ((color & 0xffffffu) == 0x180808u && alpha == 255) alpha = kDarkShadowAlpha;
     const bool forced = LIFT_DATA_PTR_BYTE(0xac31c8) != 0;
     const unsigned int stored = color | 0xff000000u;
     if (load_float(self, 0x90) == width && load_u32(self, 0x9c) == stored && !forced) {

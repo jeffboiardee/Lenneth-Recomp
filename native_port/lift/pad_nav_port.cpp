@@ -118,6 +118,7 @@ std::vector<const void *> g_focus_stack;
 // The host allows focusing a new screen's first choice by itself: menu navigation applies and the last input was a key
 // or controller (not a touch / click). See valkyrie_pad_nav_set_auto_focus.
 bool g_auto_focus = false;
+const void *g_long_tap_req = nullptr;  // a long tap asked for on this button (valkyrie_pad_nav_long_tap)
 int g_settled = 0;
 constexpr int kAutoFocusUpdates = 12;  // 6 frames
 // Up / Down scrolled a recycled-row list a row (scroll_nav_loop_step): the move, tried again after this many updates.
@@ -537,8 +538,20 @@ static lift_fn_register lift_reg_stinfo_is_trigger(
 bool CSprSSBP_StInfoSSAE_IsLongTap(StInfoSSAE *info) {
     const auto *self = reinterpret_cast<const unsigned char *>(info);
     if (self[6] == 0 || self[5] == 0) return false;
+    if (g_long_tap_req != nullptr && self == g_long_tap_req) {  // Y / Triangle on the focused button
+        g_long_tap_req = nullptr;
+        return true;
+    }
     if (g_nav.active && self == g_nav.focus) return false;
     return self[0xf] != 0;
+}
+
+// Controller Y / Triangle in a menu (src/game_main.cpp): the focused button counts as long-tapped the next time the
+// game asks (the item lists' "tap and hold for details"). False when nothing is focused.
+bool valkyrie_pad_nav_long_tap() {
+    if (!g_nav.active || g_nav.focus == nullptr || find(g_nav.focus) == nullptr) return false;
+    g_long_tap_req = g_nav.focus;
+    return true;
 }
 
 static lift_fn_register lift_reg_stinfo_is_long_tap(
@@ -910,6 +923,8 @@ void valkyrie_pad_nav_set_onscreen_only(bool on) { g_onscreen_only = on; }
 // Set every frame by the host: whether a game controller is connected (see g_controller).
 void valkyrie_pad_nav_set_controller(bool on) { g_controller = on; }
 void valkyrie_pad_nav_set_auto_focus(bool on) { g_auto_focus = on; }
+// The focused button while navigating by key / controller, else null (lift/dlc_board_focus_port.cpp).
+const void *valkyrie_pad_nav_focus_if_active() { return g_nav.active ? g_nav.focus : nullptr; }
 // Set by the host on every key, click or touch: whether it came from a game controller (see g_show_back).
 void valkyrie_pad_nav_input_from_controller(bool controller) { g_show_back = !controller; }
 

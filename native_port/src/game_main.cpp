@@ -33,6 +33,7 @@ void valkyrie_pad_nav_key_up(int action);
 bool valkyrie_pad_nav_has_buttons();
 void valkyrie_pad_nav_set_controller(bool on);
 void valkyrie_pad_nav_set_auto_focus(bool on);
+bool valkyrie_pad_nav_long_tap();
 void valkyrie_pad_nav_input_from_controller(bool controller);
 void valkyrie_pad_nav_set_onscreen_only(bool on);
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y);
@@ -588,6 +589,55 @@ void send_key_to_game(int key, bool pressed) {
     reinterpret_cast<void (*)(void*, void*)>(lift_resolve(kEventDispatcherDispatch))(dispatcher, event);
 }
 
+// Field (towns, dungeons: pad modes 1 / 4 / 5): the D-pad / arrow keys walk, through the game's analog path at a walk
+// tilt (it sets the same direction bits, so message choices still move). She runs (full tilt) when a direction is
+// pressed again within kDoubleTapFrames of letting it go, or after a direction has been held kHoldRunFrames; until
+// every direction is let go. Directions pressed elsewhere keep their press and release on the usual path.
+struct DpadWalk {
+    bool held[4] = {};   // left, right, up, down
+    bool taken[4] = {};  // the press went to the walk path, so its release does too
+    int released_at[4] = {-1000, -1000, -1000, -1000};
+    int held_since = 0;  // frame the current hold began (some direction down throughout)
+    bool running = false;
+} g_dpad;
+constexpr int kDoubleTapFrames = 18;  // 0.3 s
+constexpr int kHoldRunFrames = 180;   // 3 s
+constexpr float kWalkTilt = 0.45f;    // inside the walk band (virtual_pad_update_port.cpp, 0.3 .. 0.6)
+
+void dpad_walk_send() {
+    const float tilt = g_dpad.running ? 1.0f : kWalkTilt;
+    valkyrie_virtual_pad_axis(0, ((g_dpad.held[1] ? 1.0f : 0.0f) - (g_dpad.held[0] ? 1.0f : 0.0f)) * tilt);
+    valkyrie_virtual_pad_axis(1, ((g_dpad.held[3] ? 1.0f : 0.0f) - (g_dpad.held[2] ? 1.0f : 0.0f)) * tilt);
+}
+
+bool dpad_any_held() { return g_dpad.held[0] || g_dpad.held[1] || g_dpad.held[2] || g_dpad.held[3]; }
+
+// A direction key (0 left, 1 right, 2 up, 3 down): true when the walk path took it.
+bool dpad_walk_key(int d, bool pressed, bool pad_scene) {
+    if (pressed) g_dpad.taken[d] = pad_scene && (pad_mode() == 1 || pad_mode() == 4 || pad_mode() == 5);
+    if (!g_dpad.taken[d]) return false;
+    if (pressed) {
+        if (!g_dpad.held[d] && g_frame_no - g_dpad.released_at[d] <= kDoubleTapFrames) g_dpad.running = true;
+        if (!dpad_any_held()) g_dpad.held_since = g_frame_no;
+        g_dpad.held[d] = true;
+    } else {
+        g_dpad.held[d] = false;
+        g_dpad.taken[d] = false;
+        g_dpad.released_at[d] = g_frame_no;
+        if (!dpad_any_held()) g_dpad.running = false;
+    }
+    dpad_walk_send();
+    return true;
+}
+
+// Every frame: a hold past kHoldRunFrames turns the walk into a run.
+void update_dpad_walk() {
+    if (!g_dpad.running && dpad_any_held() && g_frame_no - g_dpad.held_since >= kHoldRunFrames) {
+        g_dpad.running = true;
+        dpad_walk_send();
+    }
+}
+
 void dispatch_key(int key, bool pressed) {
     g_pad_input_frame = g_frame_no;
     g_any_input_frame = g_frame_no;
@@ -656,34 +706,8 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
-    // Field (towns, dungeons: pad modes 1 / 4 / 5): the D-pad / arrow keys walk, through the game's analog path at a
-    // walk tilt (it sets the same direction bits, so message choices still move); pressing a direction again soon after letting it go runs (full tilt) until every direction is let go.
-    // Directions pressed elsewhere keep their press and release on the usual path.
-    if (key == 26 || key == 27 || key == 28 || key == 29) {
-        static bool held[4] = {};          // left, right, up, down
-        static bool taken[4] = {};         // the press went to the walk path, so its release does too
-        static int released_at[4] = {-1000, -1000, -1000, -1000};
-        static bool running = false;
-        constexpr int kDoubleTapFrames = 18;  // 0.3 s
-        constexpr float kWalkTilt = 0.45f;    // inside the walk band (virtual_pad_update_port.cpp, 0.3 .. 0.6)
-        const int d = key - 26;
-        if (pressed) taken[d] = pad_scene && (pad_mode() == 1 || pad_mode() == 4 || pad_mode() == 5);
-        if (taken[d]) {
-            if (pressed) {
-                if (!held[d] && g_frame_no - released_at[d] <= kDoubleTapFrames) running = true;
-                held[d] = true;
-            } else {
-                held[d] = false;
-                taken[d] = false;
-                released_at[d] = g_frame_no;
-                if (!held[0] && !held[1] && !held[2] && !held[3]) running = false;
-            }
-            const float tilt = running ? 1.0f : kWalkTilt;
-            valkyrie_virtual_pad_axis(0, ((held[1] ? 1.0f : 0.0f) - (held[0] ? 1.0f : 0.0f)) * tilt);
-            valkyrie_virtual_pad_axis(1, ((held[3] ? 1.0f : 0.0f) - (held[2] ? 1.0f : 0.0f)) * tilt);
-            return;
-        }
-    }
+    // Field (towns, dungeons: pad modes 1 / 4 / 5): the D-pad / arrow keys walk (dpad_walk_key).
+    if ((key == 26 || key == 27 || key == 28 || key == 29) && dpad_walk_key(key - 26, pressed, pad_scene)) return;
     // L3 / R3 (host codes 240 / 241, not cocos keys): recentre the map screen's camera; never passed on.
     // L3 recentres the map screen's camera; R3 taps its layer button (bottom right), cycling which floors show.
     if (key == 240 || key == 241) {
@@ -706,6 +730,20 @@ void dispatch_key(int key, bool pressed) {
         if (as_r1) {
             if (!pressed) as_r1 = false;
             dispatch_key(25, pressed);
+            return;
+        }
+    }
+    // Controller Y / Triangle (s) in a menu: a long tap on the focused button, as "tap and hold" (item details in Use
+    // Item and the battle item list). The release is swallowed too.
+    if (key == 142) {
+        static bool held = false;
+        const bool menu_nav = !pad_scene_active() || g_prompt_nav || battle_menu_open();
+        if (pressed && menu_nav && valkyrie_pad_nav_long_tap()) {
+            held = true;
+            return;
+        }
+        if (!pressed && held) {
+            held = false;
             return;
         }
     }
@@ -1638,6 +1676,7 @@ int main(int argc, char** argv) {
         valkyrie_movie_frame(g_host_frame_ticks);
         valkyrie_pad_nav_set_onscreen_only(battle_main() != nullptr);
         valkyrie_pad_nav_set_controller(g_controller_present);
+        update_dpad_walk();
         valkyrie_pad_nav_set_auto_focus(!g_pad_touch_override && (!pad_scene_active() || g_prompt_nav ||
                                                                   battle_menu_open() || battle_tutorial_open()));
         if (valkyrie_app_terminate_requested()) {

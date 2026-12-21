@@ -263,10 +263,27 @@ long stinfo_add_anime_text_part(void *self, const char *name, int order) {
     float x = static_cast<float>(get<int>(part, 0x10));
     float y = static_cast<float>(0x2cf - get<int>(part, 0x14));
     void *label = ::operator new(0x90);
-    // The ctor is C-variadic; the host va_list port reads "%s", name from the variadic tail.
-    reinterpret_cast<void (*)(void *, void *, float, float, unsigned, int, int, bool, bool, const char *, ...)>(
-        lift_resolve(kFLabelCtorWH))(label, node, x, y, 4000u, 0x1c, get<int>(part, 0x20), part[0x24] != 0,
-                                     part[0x30] != 0, "%s", name);
+    // The ctor's table entry takes the Android (AAPCS64) register layout (flabel_text_port.cpp flabel_ctor_wh_regs):
+    // x0-x7 the label, node, order, width, height, shadow, edge and format; the floats in d0 / d1 (low 32 bits); the
+    // format argument past x7 in the caller's stack slots, given through lift_sp_pass. (A C-variadic call put it on the
+    // host stack, so the adapter read a stale lift_sp_pass from the translated caller and crashed formatting "%s".)
+    const auto fbits = [](float f) {
+        std::uint32_t b;
+        std::memcpy(&b, &f, 4);
+        double d;
+        std::uint64_t w = b;
+        std::memcpy(&d, &w, 8);
+        return d;
+    };
+    std::uint64_t slots[16] = {reinterpret_cast<std::uint64_t>(name)};
+    lift_sp_pass = reinterpret_cast<std::uint64_t>(slots);
+    reinterpret_cast<void (*)(std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t,
+                              std::uint64_t, std::uint64_t, double, double, double, double, double, double, double,
+                              double)>(lift_resolve(kFLabelCtorWH))(
+        reinterpret_cast<std::uint64_t>(label), reinterpret_cast<std::uint64_t>(node), 4000u, 0x1c,
+        static_cast<std::uint64_t>(static_cast<std::uint32_t>(get<int>(part, 0x20))), part[0x24] != 0 ? 1u : 0u,
+        part[0x30] != 0 ? 1u : 0u, reinterpret_cast<std::uint64_t>("%s"), fbits(x), fbits(y), 0, 0, 0, 0, 0, 0);
+    lift_sp_pass = 0;
     put(part, 0x8, label);
     put<int>(part, 0x0, static_cast<int>(idx));
     lift_fcall(kFLabelSetAlpha, label, 0xff);
