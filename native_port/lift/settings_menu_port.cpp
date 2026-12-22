@@ -4,7 +4,8 @@
 //      * Left/Right on a focused volume bar move it 1%: the bar is touched for a few frames where the new value sits
 //        (the game reads it like a finger on the bar, so it updates the bar, ticks and saves as usual). The bar is
 //        not touched otherwise, since the game ticks every 8 frames for as long as a finger stays on a bar;
-//      * focusing a row below or above the visible part of the list scrolls it into view.
+//      * focusing a row below or above the visible part of the list scrolls it into view;
+//  - a Tap to run row (options.tap_to_run) between Voice vol. and Auto-battle (see "Tap to run row" below).
 //
 // The constructor (ELF 0x33781c, generated/0x43781c.c) and the base destructor (ELF 0x337f54, generated/0x437f54.c)
 // are compiled here under other names and wrapped, so the screen is known only while it exists.
@@ -19,6 +20,7 @@
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/image_lib_stubs.h"
+#include "native_port/src/vp_settings.h"
 
 #include <cmath>
 #include <cstdio>
@@ -30,9 +32,15 @@ struct no_register {
     no_register(unsigned long, void *) {}
 };
 }  // namespace settings_menu_generated
+// The constructor binds its rows through settings_autobind, which moves the rows below the volumes down one row and
+// binds the Tap to run row in the gap.
+static void settings_autobind(CSprSSBP *ssbp, StSSAETbl *tbl, StInfoSSAE **out, int count, void *scroll,
+                              StAutoBindOption *option);
 #define lift_fn_register settings_menu_generated::no_register
 #define CMenuOptionEnv_CMenuOptionEnv CMenuOptionEnv_CMenuOptionEnv_generated
+#define CSprSSBP_AutoBindAnimationFromTbl settings_autobind
 #include "native_port/lift/generated/0x43781c.c"
+#undef CSprSSBP_AutoBindAnimationFromTbl
 #undef CMenuOptionEnv_CMenuOptionEnv
 #include "native_port/lift/generated/0x437f54.c"
 #undef lift_fn_register
@@ -53,6 +61,8 @@ constexpr float kListBottom = 346.0f + 234.0f;
 constexpr float kRevealMargin = 24.0f;
 
 unsigned char *g_menu = nullptr;  // the live CMenuOptionEnv, or null
+unsigned char *g_tap_board = nullptr;   // the Tap to run row's board and switch (see below), or null
+unsigned char *g_tap_switch = nullptr;
 int g_target[3] = {-1, -1, -1};   // value a focused bar is set to, per bar; -1 = not focused yet
 int g_touch_left = 0;             // cursor updates the bar stays touched after Left/Right
 bool g_reveal_pending = false;    // a focused row waits to be scrolled into view, to this scroll value:
@@ -71,6 +81,16 @@ T rd(const unsigned char *p, unsigned long off) {
 }
 
 unsigned char *item(int i) { return rd<unsigned char *>(g_menu, 0x198 + 8 * i); }
+
+// A row of the list: one of the constructor's or the Tap to run row's.
+bool in_list(const void *ssae) {
+    if (ssae == nullptr) return false;
+    if (ssae == g_tap_board || ssae == g_tap_switch) return true;
+    for (int i = 0; i < 0x17; ++i) {
+        if (item(i) == ssae) return true;
+    }
+    return false;
+}
 
 int bar_index(const void *ssae) {
     if (g_menu == nullptr || ssae == nullptr) return -1;
@@ -130,6 +150,8 @@ bool settings_nav_adjust(const void *ssae, int dir) {
     return true;
 }
 
+bool valkyrie_tap_to_run();
+
 // Left (dir 3) / Right (dir 4) on a focused on/off switch (item 6 face display, +0x288; item 7 auto, +0x28c; non-zero
 // = on, the knob played forward): 1 when it must be pressed to reach off (Left) / on (Right), 2 when it already is,
 // 0 not a switch.
@@ -140,6 +162,7 @@ int settings_nav_switch(const void *ssae, int dir) {
         const bool on = rd<std::int32_t>(g_menu, i == 6 ? 0x288 : 0x28c) != 0;
         return on == (dir == 4) ? 2 : 1;
     }
+    if (ssae == g_tap_switch) return valkyrie_tap_to_run() == (dir == 4) ? 2 : 1;
     return 0;
 }
 
@@ -147,7 +170,7 @@ int settings_nav_switch(const void *ssae, int dir) {
 // on/off switch has no press animation to show focus, so while navigating the focused one fades to full opacity and
 // the others to half (StInfoSSAE +0x6f alpha, as SetAlpha stores it); all are opaque again when navigation stops.
 namespace {
-float g_fade[5] = {1, 1, 1, 1, 1};  // opacity of items 6-10
+float g_fade[6] = {1, 1, 1, 1, 1, 1};  // opacity of items 6-10 and the Tap to run switch
 constexpr float kFadeStep = 0.04f;  // per cursor update (two per frame): about 0.2 s from half to full
 }  // namespace
 
@@ -158,8 +181,8 @@ void settings_nav_focus(const void *focus) {
         for (float a : g_fade) faded = faded || a < 1;
         if (!faded) return;
     }
-    for (int i = 6; i <= 10; ++i) {
-        unsigned char *b = item(i);
+    for (int i = 6; i <= 11; ++i) {
+        unsigned char *b = i == 11 ? g_tap_switch : item(i);
         if (b == nullptr) continue;
         const float target = focus == nullptr || b == focus ? 1.0f : 0.5f;
         float &a = g_fade[i - 6];
@@ -170,20 +193,15 @@ void settings_nav_focus(const void *focus) {
 
 // The Settings list's ScrollModule when ssae is one of its rows, else null (lift/scroll_nav_port.cpp).
 const void *settings_nav_list_of(const void *ssae) {
-    if (g_menu == nullptr || ssae == nullptr) return nullptr;
-    for (int i = 0; i < 0x17; ++i) {
-        if (item(i) == ssae) return rd<unsigned char *>(g_menu, 0x270);
-    }
-    return nullptr;
+    if (g_menu == nullptr || !in_list(ssae)) return nullptr;
+    return rd<unsigned char *>(g_menu, 0x270);
 }
 
 // Focus moved to a button centred at cy (screen y, down): scrolls the Settings list so it is in view. True when the
 // button belongs to the list.
 bool settings_nav_reveal(const void *ssae, float cy, float h) {
     if (g_menu == nullptr) return false;
-    bool in_list = false;
-    for (int i = 0; i < 0x17 && !in_list; ++i) in_list = item(i) == ssae;
-    if (!in_list) return false;
+    if (!in_list(ssae)) return false;
     float delta = 0;
     if (cy + h / 2 > kListBottom - kRevealMargin) delta = (cy + h / 2) - (kListBottom - kRevealMargin);
     if (cy - h / 2 < kListTop + kRevealMargin) delta = (cy - h / 2) - (kListTop + kRevealMargin);
@@ -241,15 +259,175 @@ void settings_nav_tick(bool touch_free) {
     }
 }
 
+// ---- Tap to run row ------------------------------------------------------------------------------------------------
+// A row added between Voice vol. and Auto-battle: an on/off switch for options.tap_to_run (vp-settings.ini; true by
+// default). On: the D-pad / arrow keys walk, and a direction pressed twice (or held 3 s) runs (src/game_main.cpp).
+// Off: a direction press runs at once. The rows below it (Auto-battle, Face display, Gamepad: boards, switches and
+// toggles) are bound one row lower, so the list's scroll range grows by a row (ScrollModule::addButton measures it).
+// The row is a copy of the Auto-battle board (title part hidden, a font label in its place) and switch.
+
+int valkyrie_label_button_ex(void *btn, const char *anchor, const char *hide, const char *text, int size, unsigned colour,
+                             bool edge, unsigned shadow, int align, int dx, int dy, bool drop_shadow);  // camp_settings_menu_port.cpp
+void valkyrie_hide_part(void *btn, const char *part);
+
+namespace {
+constexpr int kEntrySize = 0x128;  // StSSAETbl: +0 id, +0x14 y
+constexpr int kRowStep = 109;
+constexpr int kTapRunBoardId = 20;  // Auto-battle board (camp_op_cnfg, anim 05), y 586
+constexpr int kTapRunSwitchId = 7;  // Auto-battle switch (camp_btn_onoff), x 406, y 586
+constexpr const char *kTapRunKey = "options.tap_to_run";
+constexpr const char *kTapRunTitle = "Tap to run";
+constexpr const char *kTapRunText = "Double-tap a direction to run.";
+
+StInfoSSAE *g_new_out[0x19] = {};  // the added row's binding, by table id
+bool g_tap_bound = false;
+
+bool tap_lower(int id) {
+    switch (id) {
+    case 20: case 19: case 11: case 7: case 6: case 12: case 13: return true;
+    default: return false;
+    }
+}
+
+void tap_switch_anime(bool on) {
+    if (g_tap_switch == nullptr) return;
+    auto *sw = reinterpret_cast<StInfoSSAE *>(g_tap_switch);
+    if (on) CSprSSBP_StInfoSSAE_Play(sw, false);
+    else CSprSSBP_StInfoSSAE_PlayReverse(sw, 0, false);
+    CSprSSBP_StInfoSSAE_SetFrame(sw, 10);
+}
+
+CSprSSBP *menu_ssbp() {
+    auto *mgr = *reinterpret_cast<CSSBPManager **>(*reinterpret_cast<void **>(&LIFT_DATA_AT(0xac35b8UL)));
+    return mgr != nullptr ? reinterpret_cast<CSprSSBP *>(CSSBPManager_GetSSBP(mgr, 0)) : nullptr;
+}
+}  // namespace
+
+static bool g_tap_to_run = true;
+static bool g_tap_to_run_read = false;
+
+bool valkyrie_tap_to_run() {
+    if (!g_tap_to_run_read) {
+        g_tap_to_run_read = true;
+        bool v = true;
+        if (vp_settings_bool(kTapRunKey, &v)) g_tap_to_run = v;
+    }
+    return g_tap_to_run;
+}
+
+void valkyrie_set_tap_to_run(bool on) {
+    g_tap_to_run_read = true;
+    if (g_tap_to_run == on) return;
+    g_tap_to_run = on;
+    vp_settings_set_bool(kTapRunKey, on);
+}
+
+static void settings_autobind(CSprSSBP *ssbp, StSSAETbl *tbl, StInfoSSAE **out, int count, void *scroll,
+                              StAutoBindOption *option) {
+    // AutoBind stops at the entry with id -1. The tables stay alive: bound animations may point into them.
+    static unsigned char moved[0x19 * kEntrySize];
+    static unsigned char added[3 * kEntrySize];
+    const auto *src = reinterpret_cast<const unsigned char *>(tbl);
+    int n = 0;
+    while (n < 0x18 && rd<std::int32_t>(src, n * kEntrySize) != -1) ++n;
+    std::memcpy(moved, src, (n + 1) * kEntrySize);
+    int a = 0;
+    for (int i = 0; i < n; ++i) {
+        unsigned char *e = moved + i * kEntrySize;
+        const int id = rd<std::int32_t>(e, 0);
+        if (id == kTapRunBoardId || id == kTapRunSwitchId) std::memcpy(added + kEntrySize * a++, e, kEntrySize);
+        if (tap_lower(id)) wr<std::int32_t>(e, 0x14, rd<std::int32_t>(e, 0x14) + kRowStep);
+    }
+    CSprSSBP_AutoBindAnimationFromTbl(ssbp, reinterpret_cast<StSSAETbl *>(moved), out, count, scroll, option);
+    g_tap_bound = false;
+    if (a != 2 || std::getenv("VALKYRIE_SETTINGS_NOTAPRUN") != nullptr) return;
+    std::memcpy(added + kEntrySize * 2, moved + n * kEntrySize, kEntrySize);  // terminator
+    std::memset(g_new_out, 0, sizeof g_new_out);
+    CSprSSBP_AutoBindAnimationFromTbl(ssbp, reinterpret_cast<StSSAETbl *>(added), g_new_out, 0x19, scroll, option);
+    g_tap_bound = true;
+}
+
+namespace {
+// After the constructor: the added row's setup, as the constructor does the Auto-battle board and switch.
+void tap_row_setup(CMenuOptionEnv *self) {
+    g_tap_board = g_tap_switch = nullptr;
+    if (!g_tap_bound) return;
+    g_tap_bound = false;
+    auto *board = g_new_out[kTapRunBoardId];
+    auto *sw = g_new_out[kTapRunSwitchId];
+    if (board == nullptr || sw == nullptr) return;
+    auto *scroll = rd<ScrollModule *>(g_menu, 0x270);
+    const int group = rd<std::int32_t>(g_menu, 0x60);
+    CSprSSBP_StInfoSSAE_SetGroup(board, group);
+    FLabel_addPosition(rd<FLabel *>(reinterpret_cast<unsigned char *>(board), 0x9c8), 10.0f, 1.0f);
+    ScrollModule_addButton(scroll, board);
+    CSprSSBP_StInfoSSAE_SetGroup(sw, group);
+    ScrollModule_addButton(scroll, sw);
+    CSprSSBP_StInfoSSAE_ChangeAnime(sw, 1, false);
+    CSprSSBP_StInfoSSAE_SetFrame(sw, 10);
+    wr<std::uint16_t>(reinterpret_cast<unsigned char *>(sw), 5, 0x101);
+    CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(board), nullptr, "%s", kTapRunText);
+    g_tap_board = reinterpret_cast<unsigned char *>(board);
+    g_tap_switch = reinterpret_cast<unsigned char *>(sw);
+    if (std::getenv("VALKYRIE_SETTINGS_TRACE") != nullptr) {
+        const int parts = rd<std::int32_t>(g_tap_board, 0x4c8);
+        std::fprintf(stderr, "settings: tap row board parts:");
+        for (int k = 0; k < parts && k < 64; ++k) {
+            const char *name = rd<const char *>(g_tap_board, 0x4d0 + 8 * k);
+            std::fprintf(stderr, " %s", name != nullptr ? name : "-");
+        }
+        std::fprintf(stderr, "\n");
+    }
+    // The title: the board's own (camp_txt_config_speed, "Auto-battle") hidden, a label in its style in its place.
+    valkyrie_label_button_ex(g_tap_board, "root", "camp_txt_config_speed", kTapRunTitle, 36, 0xff1c1c26u, false,
+                             0xff60e0f0u, 0, -552, -5, true);
+    tap_switch_anime(valkyrie_tap_to_run());
+    (void)self;
+}
+
+void tap_row_destroy() {
+    if (g_tap_board == nullptr && g_tap_switch == nullptr) return;
+    if (CSprSSBP *ssbp = menu_ssbp()) {
+        if (g_tap_switch != nullptr) CSprSSBP_DestroySSAE(ssbp, reinterpret_cast<StInfoSSAE *>(g_tap_switch));
+        if (g_tap_board != nullptr) CSprSSBP_DestroySSAE(ssbp, reinterpret_cast<StInfoSSAE *>(g_tap_board));
+    }
+    g_tap_board = g_tap_switch = nullptr;
+}
+}  // namespace
+
+// From CMenuOptionEnv::update (lift/settings_update_port.cpp), after it: the Tap to run switch, as update handles the
+// Auto-battle one (released: click, flip, animate).
+void settings_menu_extra_update(void *menu) {
+    if (menu != g_menu || g_tap_switch == nullptr) return;
+    if (CSprSSBP_StInfoSSAE_IsRelease(g_tap_switch) & 1) {
+        lift_fcall(0x327878UL, 2);  // CMenuManager::SoundPlay
+        valkyrie_set_tap_to_run(!valkyrie_tap_to_run());
+        tap_switch_anime(valkyrie_tap_to_run());
+    }
+}
+
+// CMenuOptionEnv::setDefault (Default button): Tap to run goes back on too.
+void settings_menu_extra_default(void *menu) {
+    if (menu != g_menu || g_tap_switch == nullptr) return;
+    if (!valkyrie_tap_to_run()) {
+        valkyrie_set_tap_to_run(true);
+        tap_switch_anime(true);
+    }
+}
+
+static void settings_menu_install();
+
 // ---- wrapped constructor / destructor ------------------------------------------------------------------------------
 
 void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
+    settings_menu_install();
     CMenuOptionEnv_CMenuOptionEnv_generated(self);
     g_menu = reinterpret_cast<unsigned char *>(self);
     g_target[0] = g_target[1] = g_target[2] = -1;
     g_touch_left = 0;
     for (float &a : g_fade) a = 1;
     g_reveal_pending = false;
+    tap_row_setup(self);
     if (std::getenv("VALKYRIE_SETTINGS_NOBAR") == nullptr) {
         if (auto *scroll = rd<ScrollModule *>(g_menu, 0x270)) ScrollModule_addScrollBar(scroll, 0x271a, 0.0f);
     }
@@ -264,7 +442,7 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
     }
     trace_items();
     if (std::getenv("VALKYRIE_SETTINGS_TRACE") != nullptr) {
-        for (int i : {11, 12, 13}) {
+        for (int i : {7, 11, 12, 13, 19, 20}) {
             unsigned char *row = item(i);
             for (int part = 0; row != nullptr && part < 10; ++part) {
                 auto *label = rd<FLabel *>(row, 0x8d8 + 0x50 * part);
@@ -283,12 +461,42 @@ lift_x01 settings_menu_dtor(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, 
                             uint64_t a7, double d0, double d1, double d2, double d3, double d4, double d5, double d6,
                             double d7) {
     if (reinterpret_cast<unsigned char *>(a0) == g_menu) {
+        tap_row_destroy();
         g_menu = nullptr;
     }
     return asm_337f54(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);
 }
 
 }  // namespace
+
+namespace {
+void *g_orig_set_default = nullptr;
+
+lift_x01 settings_menu_set_default(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                                   uint64_t a6, uint64_t a7, double d0, double d1, double d2, double d3, double d4,
+                                   double d5, double d6, double d7) {
+    using Fn = lift_x01 (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, double,
+                            double, double, double, double, double, double, double);
+    lift_x8_pass = 0;
+    lift_sp_pass = 0;
+    const lift_x01 r = reinterpret_cast<Fn>(g_orig_set_default)(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5,
+                                                                 d6, d7);
+    settings_menu_extra_default(reinterpret_cast<void *>(a0));
+    return r;
+}
+}  // namespace
+
+// CMenuOptionEnv::setDefault (ELF 0x337d60) is wrapped at the first Settings screen, once every function is registered.
+static void settings_menu_install() {
+    static bool installed = false;
+    if (installed) return;
+    installed = true;
+    auto &table = lift_fn_table();
+    auto it = table.find(0x337d60UL);
+    if (it == table.end()) return;
+    g_orig_set_default = it->second;
+    it->second = reinterpret_cast<void *>(&settings_menu_set_default);
+}
 
 static lift_fn_register lift_reg_settings_menu_ctor(0x33781cUL, reinterpret_cast<void *>(&CMenuOptionEnv_CMenuOptionEnv));
 static lift_fn_register lift_reg_settings_menu_dtor(0x337f54UL, reinterpret_cast<void *>(&settings_menu_dtor));

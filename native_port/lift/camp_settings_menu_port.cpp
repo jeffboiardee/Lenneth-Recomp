@@ -637,3 +637,10 @@ void valkyrie_camp_settings_frame() {
     install(0x3366d8UL, &g_orig_cheat_update, reinterpret_cast<void *>(&hook_cheat_update));    // SetCheatEnableUpdate
     install(0x336ddcUL, &g_orig_mode_item, reinterpret_cast<void *>(&hook_mode_item));          // CMenuDLC::modeItem
 }
+
+// For lift/settings_menu_port.cpp: label_button with every option, and hide_part.
+int valkyrie_label_button_ex(void *btn, const char *anchor, const char *hide, const char *text, int size, unsigned colour,
+                             bool edge, unsigned shadow, int align, int dx, int dy, bool drop_shadow) {
+    return label_button(btn, anchor, hide, text, size, colour, edge, shadow, align, dx, dy, drop_shadow);
+}
+void valkyrie_hide_part(void *btn, const char *part) { hide_part(btn, part); }

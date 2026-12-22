@@ -95,6 +95,8 @@ void glFinish(void);
 void glReadPixels(int x, int y, int w, int h, unsigned int format, unsigned int type, void* pixels);
 }
 
+bool valkyrie_tap_to_run();  // lift/settings_menu_port.cpp: options.tap_to_run
+
 namespace {
 
 constexpr EGLenum kEglPlatformAngle = 0x3202;
@@ -657,7 +659,9 @@ void send_key_to_game(int key, bool pressed) {
 // the map screen, 9 / 11 the world map): the D-pad / arrow keys walk, through the game's analog path at a walk tilt
 // (it sets the same direction bits, so message choices still move). Left / Right run (full tilt) when pressed again
 // within kDoubleTapFrames of letting go, or after a direction has been held kHoldRunFrames; until every direction is
-// let go. Up / Down always run. Directions pressed elsewhere keep their press and release on the usual path.
+// let go. Up / Down always run. With Tap to run off (lift/settings_menu_port.cpp) every direction runs at once.
+// Directions pressed elsewhere keep their press and release on the usual path.
+
 struct DpadWalk {
     bool held[4] = {};   // left, right, up, down
     bool taken[4] = {};  // the press went to the walk path, so its release does too
@@ -687,6 +691,8 @@ bool dpad_walk_key(int d, bool pressed, bool pad_scene) {
     if (pressed) g_dpad.taken[d] = pad_scene && dpad_walk_mode();
     if (!g_dpad.taken[d]) return false;
     if (pressed) {
+        // Tap to run off (Settings; options.tap_to_run): every press runs.
+        if (!valkyrie_tap_to_run()) g_dpad.running = true;
         if (!g_dpad.held[d] && g_frame_no - g_dpad.released_at[d] <= kDoubleTapFrames) g_dpad.running = true;
         if (!dpad_any_held()) g_dpad.held_since = g_frame_no;
         g_dpad.held[d] = true;
