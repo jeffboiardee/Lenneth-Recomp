@@ -1,5 +1,5 @@
 // Set_DeadPram (ELF 0x4e3d5c, generated/0x5e3d5c.c compiled here under another name): a fighter whose DME reached 0
-// enters its dying state. With vp-settings.json cheats.infinite_hp a party member is refilled to full DME instead
+// enters its dying state. With vp-settings.ini cheats.infinite_hp a party member is refilled to full DME instead
 // (valkyrie_cheat_spare_fighter, lift/vp_settings_game_port.cpp), so nobody in the party dies.
 #include <cstdint>
 #include <cstring>

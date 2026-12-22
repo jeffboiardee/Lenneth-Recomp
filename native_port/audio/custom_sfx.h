@@ -25,14 +25,14 @@ std::shared_ptr<CustomPcm> custom_sfx_open(int cpk_id);
 // Starts decoding every file in the folder on a background thread, so the first play of each starts at once.
 void custom_sfx_preload();
 
-// Undubbed voice lines (vp-settings.json audio.undubbed_voices): files that play in place of the game's voice lines,
+// Undubbed voice lines (vp-settings.ini audio.undubbed_voices): files that play in place of the game's voice lines,
 // one per soundData.cpk ID. Folder: VALKYRIE_CUSTOM_VOICES, else the first `custom-voices` folder found as above.
 // File: vo-<soundData ID>.<ext> (VALKYRIE_TRACE_VOICES=1 logs each voice line's ID as it plays).
 // "" / null when the setting is off or there is no file.
 std::string custom_voice_file(int cpk_id);
 std::shared_ptr<CustomPcm> custom_voice_open(int cpk_id);
 
-// Generated voices for unvoiced message lines (vp-settings.json audio.generated_voices, or
+// Generated voices for unvoiced message lines (vp-settings.ini audio.generated_voices, or
 // VALKYRIE_GENERATED_VOICES=1 / 0): uv-<line id>.<ext> in the same folder, the line id being <file>-<msg> as in
 // docs/unvoiced (scripts/unvoiced/gen_unvoiced.py). An optional aliases.tsv ("<line id>\t<line id>") points lines
 // repeated in several scenes at one file. "" when the setting is off or there is no file.

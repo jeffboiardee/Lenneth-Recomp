@@ -3,7 +3,7 @@
 Voice files that the game plays in place of, or in addition to, its own voice lines. Nothing in this folder is
 committed (see `.gitignore`).
 
-- `vo-<soundData ID>.{wav,flac,ogg,mp3}`: replaces a line the game already voices (vp-settings.json
+- `vo-<soundData ID>.{wav,flac,ogg,mp3}`: replaces a line the game already voices (vp-settings.ini
   `audio.undubbed_voices`; `VALKYRIE_TRACE_VOICES=1` logs each line's ID).
 - `uv-<file>-<msg>.{wav,flac,ogg,mp3}`: a voice for a line the game shows without one. The id is the scene file and
   message id from `docs/unvoiced/` (`scripts/unvoiced`). Playing these needs the game-side hook and its vp-settings

@@ -7,7 +7,7 @@
 #include <vector>
 #include <string>
 
-// Host key code (not a cocos key) for the vp-settings.json win-battle hotkey / button (cheats.win_battle_key /
+// Host key code (not a cocos key) for the vp-settings.ini win-battle hotkey / button (cheats.win_battle_key /
 // cheats.win_battle_button), handled by game_main's dispatch_key.
 constexpr int kHostWinBattleKey = 242;
 

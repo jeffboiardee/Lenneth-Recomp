@@ -1,6 +1,6 @@
 // CVPSystemData::Save (ELF 0x324648, generated/0x424648.c compiled here under another name) without the "Complete
 // Collection" flags (StSaveData +0x20 bits 6 and 7): lift/collection_unlock_port.cpp sets them in memory from
-// vp-settings.json after every load, so they never reach VP_SYSTEMDATA and switching the unlock off gives back the
+// vp-settings.ini after every load, so they never reach VP_SYSTEMDATA and switching the unlock off gives back the
 // player's own gallery progress. Save copies StSaveData and writes the copy (_saveBinary) before it returns.
 #include <cstdint>
 #include <cstring>

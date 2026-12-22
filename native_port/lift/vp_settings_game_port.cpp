@@ -1,4 +1,4 @@
-// vp-settings.json in the game (src/vp_settings.h): the Settings screen's options and the Extras toggles.
+// vp-settings.ini in the game (src/vp_settings.h): the Settings screen's options and the Extras toggles.
 //
 // Options live in CVPDataBase (s_pInstance 0xb23d48) as seven ints, which CVPSystemData::Save / Load (ELF 0x324648 /
 // 0x324e28) copy to and from the system save (VP_SYSTEMDATA) and CMenuOptionEnv (ctor ELF 0x33781c, update 0x3381d8,
@@ -310,7 +310,7 @@ void valkyrie_settings_frame() {
     }
 }
 
-// ---- Gameplay cheats (vp-settings.json "cheats") ------------------------------------------------------------------
+// ---- Gameplay cheats (vp-settings.ini "cheats") ------------------------------------------------------------------
 //
 // The PS1 battle's work area (GOT 0xac3850 -> pointer) holds the fighters as CHAR_ACTION pointers: the party at +1728
 // (count +2296), the enemies at +1760 (count +2300); a fighter's DME (HP) is the u32 at +2016, its maximum at +2020,
@@ -442,7 +442,7 @@ void valkyrie_cheats_frame() {
     if (cheats().unlimited) apply_unlimited();
 }
 
-// cheats.win_battle ("Win Battle Button" in the settings pages), read live. Left out, it is on when a key or button
+// cheats.win_battle ("Auto-Win Button" in the settings pages), read live. Left out, it is on when a key or button
 // is set in cheats.win_battle_key / win_battle_button (those settings once were the only switch).
 bool valkyrie_cheat_win_enabled() {
     bool on = false;

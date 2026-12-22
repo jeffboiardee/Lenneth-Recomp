@@ -19,7 +19,7 @@ float valkyrie_view_scale();  // src/game_main.cpp: surface pixels per design un
 
 namespace {
 
-// display.filter in vp-settings.json: how the PS1 picture (drawn by the emulated GPU at fb_disp_w x fb_disp_h,
+// display.filter in vp-settings.ini: how the PS1 picture (drawn by the emulated GPU at fb_disp_w x fb_disp_h,
 // 1440x816) is stretched to the screen. The original uses GL_LINEAR (the "bilinear" choice), which blurs the pixel
 // art; "nearest" (the default) keeps hard pixel edges; "sharp" is sharp-bilinear: each texel keeps a flat centre
 // and only the screen pixels on a texel border blend, so pixels look crisp without uneven widths.

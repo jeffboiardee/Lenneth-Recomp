@@ -62,7 +62,7 @@ long app_delegate_did_finish_launching(void *self) {
     d[0x109] = 0;
 
     char *config = reinterpret_cast<char *>(lift_load(&LIFT_DATA_AT(0xac0fd0), 0, 8));
-    // vp-settings.json display.target_fps: the game's frame rate setting (Lib_SceneManager::update runs 60 / fps
+    // vp-settings.ini display.target_fps: the game's frame rate setting (Lib_SceneManager::update runs 60 / fps
     // logic ticks per frame, so the game's speed stays the same): 15, 20, 30 (the game's own) or 60.
     if (int target = 0; vp_settings_int("display.target_fps", &target)) {
         if (target == 15 || target == 20 || target == 30 || target == 60) {

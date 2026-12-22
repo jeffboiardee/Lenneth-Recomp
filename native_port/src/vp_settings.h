@@ -1,12 +1,15 @@
-// vp-settings.json: optional user settings that override the game's own (see vp-settings-example.json in the
+// vp-settings.ini: optional user settings that override the game's own (see vp-settings-example.ini in the
 // repository root for every parameter). Looked for at startup; without the file nothing is overridden and nothing is
 // written. With it, values present in the file override the game's settings, and a setting changed in game (a game
-// option, an Extra, fullscreen) is written back to the file, keeping the rest of it as it was.
+// option, an Extra, fullscreen, a settings page) is written back to the file, changing only that value.
 //
-// Where: VALKYRIE_SETTINGS (a file path; "0" = none), else vp-settings.json beside the executable, in the app
-// bundle's Resources, in the working directory, or in the repository root (as the custom-bgm folder).
+// Where: VALKYRIE_SETTINGS (a file path; "0" = none; a .json path means its .ini), else vp-settings.ini beside the
+// executable, in the app bundle's Resources, in the working directory, or in the repository root (as the custom-bgm
+// folder). A vp-settings.json from earlier versions found there (with no .ini) is converted once to vp-settings.ini.
 //
-// Paths name nested keys with dots: "options.bgm_volume". Keys starting with '_' are comments.
+// Format: [section] headers, key = value lines, comments starting with ; or #. Values: true / false, numbers, text
+// (quotes optional), lists separated by commas. Paths name the section and key with dots: "options.bgm_volume" is
+// bgm_volume in [options]; "input.keyboard.up" is up in [input.keyboard].
 #pragma once
 
 #include <string>

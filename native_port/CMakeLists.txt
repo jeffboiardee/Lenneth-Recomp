@@ -295,10 +295,10 @@ set(LIFT_GAME_EXCLUDED
     0x43f6f4
     # CMenuOption::InitTitle: compiled inside lift/option_menu_layout_port.cpp (Extras and Licenses removed).
     0x42c64c
-    # Set_DeadPram: compiled inside lift/cheat_dead_port.cpp (vp-settings.json cheats.infinite_hp).
+    # Set_DeadPram: compiled inside lift/cheat_dead_port.cpp (vp-settings.ini cheats.infinite_hp).
     0x5e3d5c
     # CVPSystemData::Load / Save: compiled inside lift/collection_unlock_port.cpp / system_data_save_port.cpp (collection unlock and
-    # vp-settings.json applied after loading; the unlock kept out of the save).
+    # vp-settings.ini applied after loading; the unlock kept out of the save).
     0x424e28
     0x424648
     # CMenuLibrary::CMenuLibrary: compiled inside lift/collection_unlock_port.cpp (Complete Collection hidden).

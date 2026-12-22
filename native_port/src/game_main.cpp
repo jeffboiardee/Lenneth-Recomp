@@ -50,7 +50,7 @@ bool valkyrie_movie_playing();
 void valkyrie_pad_nav_touch();
 void valkyrie_pad_nav_menu_opened();
 void valkyrie_field_select_new_frame();
-void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.json write-back
+void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.ini write-back
 bool valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: the win button (cheats.win_battle), in a battle
 bool valkyrie_settings_pages_turn(int dir);  // lift/camp_settings_menu_port.cpp: false when no settings page is open
 bool valkyrie_field_select_open();
@@ -768,7 +768,7 @@ void dispatch_key(int key, bool pressed) {
     }
     // Field (towns, dungeons: pad modes 1 to 7): the D-pad / arrow keys walk (dpad_walk_key).
     if ((key == 26 || key == 27 || key == 28 || key == 29) && dpad_walk_key(key - 26, pressed, pad_scene)) return;
-    // The vp-settings.json win-battle hotkey / button (host code 242): never passed on.
+    // The vp-settings.ini win-battle hotkey / button (host code 242): never passed on.
     if (key == kHostWinBattleKey) {
         if (pressed) valkyrie_cheat_win_battle();
         return;

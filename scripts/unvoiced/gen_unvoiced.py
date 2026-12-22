@@ -294,7 +294,7 @@ def main():
                 'event script passes to `MessageAccess::setCurrentByMsgId` when it shows the line. Both are known at '
                 'run time when the line is shown, so the pair identifies it uniquely.\n\n'
                 'Custom voice file name: `custom-voices/uv-<file>-<msg>.{wav,flac,ogg,mp3}` (e.g. `uv-3611-0017.wav`). '
-                'With `audio.generated_voices` on in vp-settings.json, the game plays that file when the line opens '
+                'With `audio.generated_voices` on in vp-settings.ini, the game plays that file when the line opens '
                 '(field and event messages, Valhalla, world map; `native_port/lift/unvoiced_voice_port.cpp`); '
                 '`VALKYRIE_TRACE_UVOICE=1` logs each line id as it opens. Lines repeated in several scenes are listed '
                 'once: `scripts/unvoiced/write_aliases.py` writes `custom-voices/aliases.tsv` so the other places play '

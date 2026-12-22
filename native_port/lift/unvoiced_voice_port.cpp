@@ -1,4 +1,4 @@
-// Generated voices for unvoiced message lines (vp-settings.json audio.generated_voices; audio/custom_sfx.h).
+// Generated voices for unvoiced message lines (vp-settings.ini audio.generated_voices; audio/custom_sfx.h).
 //
 // A field / event message is started by Field::CFieldMessage::MessageStartInit(int msg, bool) (ELF 0x455928): it
 // points the window's MessageAccess (CFieldMessage +0xa60) at the scene's message table (the decoded text block of

@@ -1,4 +1,4 @@
-// Unlock-all cheats (vp-settings.json cheats.unlock_all_characters / unlock_all_abilities / unlock_all_items).
+// Unlock-all cheats (vp-settings.ini cheats.unlock_all_characters / unlock_all_abilities / unlock_all_items).
 //
 // Game data (the PS1 game's copies; the Android side keeps mirrors with the same layouts):
 //  - Party: CCommonMemory (GOT 0xac1c60 -> pointer) +104 -> PARTYDATA[25] (0xec bytes, character id = index + 1).

@@ -94,7 +94,7 @@ int pad_key(Uint8 button) {
     }
 }
 
-// vp-settings.json input bindings. Actions are the buttons of the game's pad (the keys host_window already sends):
+// vp-settings.ini input bindings. Actions are the buttons of the game's pad (the keys host_window already sends):
 // keyboard keys by SDL name ("X", "Return", "Left Shift", "F8", ...), controller buttons by SDL name ("a", "b", "x",
 // "y", "leftshoulder", "lefttrigger", "dpup", "start", "back", ...) or by position ("south", "east", "west", "north").
 // An action listed in the file loses its default keys / buttons; the others keep theirs.
@@ -275,7 +275,7 @@ void pump_axes(const HostInputSink &sink) {
             }
             continue;
         }
-        if (k.key < 0) continue;  // a trigger bound to nothing (vp-settings.json)
+        if (k.key < 0) continue;  // a trigger bound to nothing (vp-settings.ini)
         const int v = SDL_GameControllerGetAxis(g_pad, k.axis);
         // Hysteresis: press past 16000, release only back inside 8000, so a stick resting near the threshold does not
         // chatter (each edge would move the menu focus again).
@@ -356,7 +356,7 @@ constexpr int kMinResolution = 720, kMaxResolution = 2160;
 
 struct DisplayPrefs {
     bool fullscreen = false;
-    bool exclusive = false;        // vp-settings.json display.window_mode "exclusive": SDL_WINDOW_FULLSCREEN
+    bool exclusive = false;        // vp-settings.ini display.window_mode "exclusive": SDL_WINDOW_FULLSCREEN
     std::string aspect = "auto";  // "auto" or "W:H"
     int resolution = 1080;         // height in pixels of the 16:9 game area
 };
@@ -380,7 +380,7 @@ DisplayPrefs load_cfg_prefs() {
     return prefs;
 }
 
-// display.cfg, then vp-settings.json's display section over it: window_mode ("windowed", "borderless" = fullscreen
+// display.cfg, then vp-settings.ini's display section over it: window_mode ("windowed", "borderless" = fullscreen
 // on the desktop, "exclusive" = fullscreen that owns the display), resolution (the 16:9 picture's height, 720-2160,
 // or "WxH", of which the height counts) and aspect ("auto" or "W:H").
 DisplayPrefs load_prefs() {

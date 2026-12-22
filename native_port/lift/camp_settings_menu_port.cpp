@@ -1,4 +1,4 @@
-// Settings menus in Options (title screen and camp): vp-settings.json switches shown with the Extras screen's slide
+// Settings menus in Options (title screen and camp): vp-settings.ini switches shown with the Extras screen's slide
 // toggles, as pages that "Next Page" (the Extras screen's "Purchase Extras" button) goes through.
 //   Cheats & Unlocks: Battle Cheats, Unlocks, and Extras (the game's own DLC switches, run by its own code);
 //   Voices & Display: Display, Voices (Undub and Generated Voices exclude each other).
@@ -16,7 +16,7 @@
 //                                             the board's title and two text lines, +0x18 shown, +0x1c on);
 //   CVPDataBase::IsCheatEnable (ELF 0x321e84) answers with the rows' values (the boards' switches, +0x84, are set from
 //                                             it, by the DLC cheat flag each row stands for: table 0x8dded0);
-//   CMenuDLC::SetCheatEnableUpdate (0x3366d8) writes the rows to vp-settings.json and applies them, in place of the
+//   CMenuDLC::SetCheatEnableUpdate (0x3366d8) writes the rows to vp-settings.ini and applies them, in place of the
 //                                             DLC cheat flags (called when the screen closes); the Extras page runs the
 //                                             game's own;
 //   CMenuDLC::modeItem (0x336ddc)             turns "Purchase Extras" (+0x68 slot 6) into "Next Page".
@@ -90,11 +90,11 @@ const bool g_trace = std::getenv("VALKYRIE_TRACE_CAMPSET") != nullptr;
 
 struct Row {
     const char *key;
-    bool fallback;  // the value when the key is not in vp-settings.json
+    bool fallback;  // the value when the key is not in vp-settings.ini
     const char *title;
     const char *text;
     bool (*get)() = nullptr;      // for settings that are not plain switches: the current value
-    void (*set)(bool) = nullptr;  // ... and how to change it (also writes vp-settings.json)
+    void (*set)(bool) = nullptr;  // ... and how to change it (also writes vp-settings.ini)
 };
 struct Page {
     const char *title;
@@ -141,8 +141,8 @@ const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
       {"cheats.unlimited_hp_mp_exp", false, "Unlimited DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
-      {"cheats.win_battle", false, "Win Battle Button",
-       "Press F9 or right analog button (R3) to win immediately.", win_get, win_set}},
+      {"cheats.win_battle", false, "Auto-Win Button",
+       "Press F9 or right analog (R3) to claim victory.", win_get, win_set}},
      3},
     {"Unlocks",
      {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
@@ -430,7 +430,7 @@ void fill_page(void *dlc) {
     }
 }
 
-// The rows' switches into vp-settings.json, then applied (the Extras page: the game's own DLC flags).
+// The rows' switches into vp-settings.ini, then applied (the Extras page: the game's own DLC flags).
 void save_page(void *dlc) {
     const Page &pg = page();
     if (pg.extras) {
