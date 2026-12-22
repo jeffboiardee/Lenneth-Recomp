@@ -133,10 +133,12 @@ L_3bb7d8:;
 
 
 
-// The generated name, kept for callers that link to it by name.
+// The generated name, kept for callers that link to it by name (CommonDialog::~CommonDialog). It goes through the
+// function table so that lift/common_dialog_nav_port.cpp's destructor hook sees every dialog that goes away.
 void __thiscall CommonDialogButtons_dtor(CommonDialogButtons *self)
 {
-  asm_3bb6f0((uint64_t)(uintptr_t)self, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0).a;
+  lift_x8_pass = 0; lift_sp_pass = 0;
+  lift_call_args<lift_x01>((unsigned long)(0x3bb6f0UL), (uint64_t)(uintptr_t)self, 0, 0, 0, 0, 0, 0, 0);
 }
 
 static lift_fn_register lift_reg_asm_3bb6f0(0x3bb6f0UL, (void *)&asm_3bb6f0);
