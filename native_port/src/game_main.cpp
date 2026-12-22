@@ -1467,6 +1467,7 @@ float valkyrie_view_scale() { return g_view_scale; }
 
 // For lift/char_data_shadow_edge_port.cpp (battle label edge color).
 bool valkyrie_battle_active() { return battle_main() != nullptr; }
+bool valkyrie_title_active() { return title_menu_active(); }
 
 // For lift/button_data_mgr_pad_port.cpp: field choice lists are the pad scene's (not a battle's), and the first
 // choice is highlighted when one opens while the keys or a controller are in use (not after a touch or click).

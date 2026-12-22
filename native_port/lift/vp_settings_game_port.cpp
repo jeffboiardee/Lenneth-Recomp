@@ -320,6 +320,7 @@ void valkyrie_settings_frame() {
 // SAVEDATA +0x8 Materialize Points (getMatPower / addMatPower, ELF 0x362638 / 0x362690, capped at 999,999,999),
 // +0xc the Exp. Orb (getExpJewel, 0x3632cc); PARTYDATA +0xac DME, +0xb0 its maximum.
 bool valkyrie_battle_active();  // src/game_main.cpp
+bool valkyrie_title_active();   // src/game_main.cpp: the title screen or its menus
 
 namespace {
 
@@ -439,7 +440,9 @@ void valkyrie_cheats_frame() {
         std::fprintf(stderr, "cheat: win battle: phase %d -> victory\n", phase);
     }
     if (cheats().unlimited || cheats().never_die) each_fighter(0, refill_fighter);
-    if (cheats().unlimited) apply_unlimited();
+    // Not on the title screen: no game is loaded there, and the data pointers may name memory the title's menus now
+    // use (switching the cheat on in Title > Options > Cheats & Unlocks then corrupted the heap).
+    if (cheats().unlimited && !valkyrie_title_active()) apply_unlimited();
 }
 
 // cheats.win_battle ("Auto-Win Button" in the settings pages), read live. Left out, it is on when a key or button
