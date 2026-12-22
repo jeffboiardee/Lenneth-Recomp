@@ -48,6 +48,7 @@ void valkyrie_scroll_frame();
 void valkyrie_movie_frame(int ticks);
 bool valkyrie_movie_playing();
 void valkyrie_pad_nav_touch();
+void valkyrie_pad_nav_menu_opened();
 void valkyrie_field_select_new_frame();
 bool valkyrie_field_select_open();
 
@@ -548,7 +549,24 @@ void update_map_camera() {
     }
 }
 
-// The right stick from the host: taken (no list scrolling) on the map screen.
+// World map free movement (WldMap::MainSeq, pad mode 11): the right stick moves like the left one, and L2 is the
+// south button (dispatch_key).
+bool world_map_nav() { return pad_scene_active() && pad_mode() == 11; }
+
+// The analog stick as last sent to the game (on_left_stick, and on_right_stick on the world map).
+float g_axis_sent[2] = {0, 0};
+float g_left_stick[2] = {0, 0};
+void send_stick(const float v[2]) {
+    for (int i = 0; i < 2; ++i) {
+        if (std::fabs(v[i] - g_axis_sent[i]) > 0.01f) {
+            g_axis_sent[i] = v[i];
+            valkyrie_virtual_pad_axis(i, v[i]);
+        }
+    }
+}
+
+// The right stick from the host: taken (no list scrolling) on the map screen, and on the world map, where it moves
+// like the left stick (whichever is pushed further).
 bool on_right_stick(float x, float y) {
     g_map_cam.rx = x;
     g_map_cam.ry = y;
@@ -556,6 +574,12 @@ bool on_right_stick(float x, float y) {
         g_pad_input_frame = g_frame_no;
         g_pad_touch_override = false;
         g_controller_mode = true;
+    }
+    if (world_map_nav()) {
+        const bool right = x * x + y * y > g_left_stick[0] * g_left_stick[0] + g_left_stick[1] * g_left_stick[1];
+        const float v[2] = {right ? x : g_left_stick[0], right ? y : g_left_stick[1]};
+        send_stick(v);
+        return true;
     }
     return map_screen_active();
 }
@@ -740,6 +764,17 @@ void dispatch_key(int key, bool pressed) {
         }
         return;
     }
+    // Controller Start / Options / + (Space) in the field (dungeons, towns) and on the world map opens the camp menu
+    // like R1 (sent as PageDown). The world map's "tap to begin" wait (mode 9) takes Start as X above.
+    if (key == 59) {
+        static bool as_r1 = false;
+        if (pressed) as_r1 = camp_toggle_mode() && !valkyrie_movie_playing();
+        if (as_r1) {
+            if (!pressed) as_r1 = false;
+            dispatch_key(25, pressed);
+            return;
+        }
+    }
     // Controller Y / Triangle (s) in the field and on the world map opens the camp menu like R1, as on the PS1 (the
     // Android build binds it to R1 only): the whole key is sent as PageDown (R1). Elsewhere it stays Triangle.
     if (key == 142) {
@@ -775,6 +810,16 @@ void dispatch_key(int key, bool pressed) {
         if (as_r1) {
             if (!pressed) as_r1 = false;
             dispatch_key(25, pressed);
+            return;
+        }
+    }
+    // World map free movement: L2 (Ctrl) is the south button (A / cross), so the trigger can confirm too.
+    if (key == 14) {
+        static bool as_a = false;
+        if (pressed) as_a = world_map_nav();
+        if (as_a) {
+            if (!pressed) as_a = false;
+            dispatch_key(147, pressed);
             return;
         }
     }
@@ -949,8 +994,9 @@ void dispatch_key(int key, bool pressed) {
 // own analog handler (VirtualPad::onGameControllerAxisEvent: a small tilt walks, a large one runs); elsewhere the host
 // sends it as arrow keys for menu navigation. Only changes are sent; leaving a pad scene centres the stick.
 bool on_left_stick(float x, float y) {
-    static float last[2] = {0, 0};
     static bool analog = false;
+    g_left_stick[0] = x;
+    g_left_stick[1] = y;
     if (std::fabs(x) > 0.3f || std::fabs(y) > 0.3f) {
         g_pad_input_frame = g_frame_no;
         g_pad_touch_override = false;
@@ -959,20 +1005,16 @@ bool on_left_stick(float x, float y) {
     if (!pad_scene_active()) {
         if (analog) {
             analog = false;
-            last[0] = last[1] = 0;
+            g_axis_sent[0] = g_axis_sent[1] = 0;
             valkyrie_virtual_pad_axis(0, 0.0f);
             valkyrie_virtual_pad_axis(1, 0.0f);
         }
         return false;
     }
     analog = true;
+    if (world_map_nav()) return true;  // sent with the right stick (on_right_stick, called next)
     const float v[2] = {x, y};
-    for (int i = 0; i < 2; ++i) {
-        if (std::fabs(v[i] - last[i]) > 0.01f) {
-            last[i] = v[i];
-            valkyrie_virtual_pad_axis(i, v[i]);
-        }
-    }
+    send_stick(v);
     return true;
 }
 
@@ -1383,8 +1425,11 @@ bool valkyrie_battle_active() { return battle_main() != nullptr; }
 // For lift/button_data_mgr_pad_port.cpp: field choice lists are the pad scene's (not a battle's), and the first
 // choice is highlighted when one opens while the keys or a controller are in use (not after a touch or click).
 bool valkyrie_field_select_scene(bool* keys_in_use) {
+    // By pad mode, not battle_main(): field messages run in modes 1 / 2 (towns, dungeons), battles in 0, the map
+    // screen in 8.
     *keys_in_use = !g_pad_touch_override;
-    return pad_scene_active() && battle_main() == nullptr;
+    const int mode = pad_mode();
+    return pad_scene_active() && mode > 0 && mode != 8;
 }
 
 // TEMP-DEBUG: backtrace on crash while bringing up the input layer. Remove before finishing.
@@ -1707,6 +1752,13 @@ int main(int argc, char** argv) {
         valkyrie_pad_nav_set_controller(g_controller_present);
         update_dpad_walk();
         valkyrie_field_select_new_frame();
+        {
+            // The battle menu opening while the keys or a controller are in use focuses its first button (End Turn).
+            static bool menu_was_open = false;
+            const bool menu_open = battle_menu_open();
+            if (menu_open && !menu_was_open && !g_pad_touch_override) valkyrie_pad_nav_menu_opened();
+            menu_was_open = menu_open;
+        }
         valkyrie_pad_nav_set_auto_focus(!g_pad_touch_override && (!pad_scene_active() || g_prompt_nav ||
                                                                   battle_menu_open() || battle_tutorial_open()));
         if (valkyrie_app_terminate_requested()) {

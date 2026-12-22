@@ -775,6 +775,31 @@ void pad_nav_apply_cursor() {
         g_loop_retry = 0;
     }
     int side_press = 0;
+    // Battle character choice ("Who will use?", "Who will change?": the party's name plates, 226x60): a direction
+    // focuses the character on that side (Up the topmost, Left the westmost, Down the lowest, Right the eastmost)
+    // instead of stepping to a neighbour.
+    if (action >= 1 && action <= 4 && g_onscreen_only) {
+        const Button *pick = nullptr;
+        int plates = 0;
+        bool only_plates = true;
+        for (const Button &b : g_buttons) {
+            if (!navigable(b) || is_battle_back(b) || is_back_button(b)) continue;
+            if (std::fabs(b.w - 226.0f) > 3.0f || std::fabs(b.h - 60.0f) > 3.0f) {
+                only_plates = false;
+                break;
+            }
+            ++plates;
+            if (pick == nullptr || (action == 1 && b.cy < pick->cy) || (action == 2 && b.cy > pick->cy) ||
+                (action == 3 && b.cx < pick->cx) || (action == 4 && b.cx > pick->cx)) {
+                pick = &b;
+            }
+        }
+        if (only_plates && plates >= 2 && pick != nullptr) {
+            move_focus(pick, action);
+            focus = find(g_nav.focus);
+            action = 0;
+        }
+    }
     if (focus == nullptr) {
         if (g_nav.focus != nullptr && std::getenv("VALKYRIE_NAV_TRACE") != nullptr)
             std::fprintf(stderr, "nav: focus %p lost (%zu buttons, action %d)\n", g_nav.focus, g_buttons.size(), action);
@@ -1107,6 +1132,14 @@ void valkyrie_pad_nav_key_up(int action) {
         if (g_nav.phase == Phase::Hold) g_nav.phase = Phase::Release;
         else if (g_nav.phase == Phase::Press) g_nav.confirm_after_press = true;
     }
+}
+
+// The battle menu opened while the keys or a controller are in use (R1 / Start reached the game, not the navigation):
+// navigation starts afresh, so its first button (End Turn) is focused once the icons settle (auto focus).
+void valkyrie_pad_nav_menu_opened() {
+    g_nav = Nav{};
+    g_nav.active = true;
+    g_focus_stack.clear();
 }
 
 // A real touch or mouse click: touch input takes over again.
