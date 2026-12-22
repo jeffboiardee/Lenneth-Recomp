@@ -1,0 +1,91 @@
+{
+  "_comment": "Copy this file to vp-settings.json (beside the game, or in this folder) and change what you like. Every key is optional: a key left out keeps the game's own setting. Keys starting with _ are notes. A setting changed in game (Settings, Extras, fullscreen, aspect ratio) is written back to vp-settings.json. Set VALKYRIE_SETTINGS to use another file.",
+
+  "options": {
+    "_comment": "The in-game Settings screen. text_speed: slow, normal, fast, instant. Volumes 0-100. gamepad: simple, classic (classic reverses the confirm and cancel buttons, as on the PS1).",
+    "text_speed": "normal",
+    "bgm_volume": 50,
+    "se_volume": 50,
+    "voice_volume": 50,
+    "auto_battle": false,
+    "face_display": true,
+    "gamepad": "simple"
+  },
+
+  "extras": {
+    "_comment": "The in-game Extras screen (Options > Extras).",
+    "triple_exp": false,
+    "materialism": false,
+    "double_damage": false,
+    "immunity": false,
+    "quick_healer": false
+  },
+
+  "display": {
+    "_comment": "window_mode: windowed, borderless (fullscreen on the desktop), exclusive (fullscreen that owns the display). resolution: the height the game is drawn at, 720-2160 (or \"1920x1080\"). aspect: auto (the screen's shape) or W:H such as 16:9, 16:10, 21:9, 4:3; applies from the next start. target_fps: 30 (the game's own), 60, 20 or 15; the game runs at the same speed whatever the frame rate.",
+    "window_mode": "windowed",
+    "resolution": 1080,
+    "aspect": "auto",
+    "target_fps": 30
+  },
+
+  "input": {
+    "_comment": "Bindings for the game's pad. confirm_button / cancel_button: the controller buttons for cross (confirm) and circle (cancel). Controller buttons by position: south, east, west, north, or SDL names: a, b, x, y, leftshoulder, rightshoulder, lefttrigger, righttrigger, start, back, guide, leftstick, rightstick, dpup, dpdown, dpleft, dpright (a is always the bottom button, whatever its label). Keyboard keys by SDL name: A-Z, 0-9, F1-F12, Return, Escape, Backspace, Tab, Space, Up, Down, Left, Right, Left Shift, Right Shift, Left Ctrl, Right Ctrl, Left Alt, Right Alt, PageUp, PageDown, Keypad 8, ... Each entry is one name or a list of names; an action listed here loses its default keys / buttons.",
+    "confirm_button": "south",
+    "cancel_button": "east",
+    "controller": {
+      "square": "west",
+      "triangle": "north",
+      "l1": "leftshoulder",
+      "r1": "rightshoulder",
+      "l2": "lefttrigger",
+      "r2": "righttrigger",
+      "start": "start",
+      "select": "back",
+      "up": "dpup",
+      "down": "dpdown",
+      "left": "dpleft",
+      "right": "dpright",
+      "l3": "leftstick",
+      "r3": "rightstick"
+    },
+    "keyboard": {
+      "_comment": "confirm (Return), back (Escape) and next (Tab: the next button) are the menus' own keys; cross, circle, square and triangle are the pad's buttons.",
+      "up": ["Up", "Keypad 8"],
+      "down": ["Down", "Keypad 2"],
+      "left": ["Left", "Keypad 4"],
+      "right": ["Right", "Keypad 6"],
+      "cross": "X",
+      "circle": "Z",
+      "square": "A",
+      "triangle": "S",
+      "l1": ["PageUp", "Left Shift"],
+      "r1": ["PageDown", "Right Shift"],
+      "l2": "Left Ctrl",
+      "r2": "Right Ctrl",
+      "start": "Space",
+      "select": "Left Alt",
+      "confirm": "Return",
+      "back": ["Escape", "Backspace"],
+      "next": "Tab"
+    }
+  },
+
+  "audio": {
+    "_comment": "undubbed_voices: play the voice files in the custom-voices folder in place of the game's voice lines (a file named like the line it replaces; lines without a file keep the game's voice).",
+    "undubbed_voices": false
+  },
+
+  "cheats": {
+    "_comment": "unlock_movie_gallery / unlock_voice_gallery: every movie / voice line in the galleries; false shows only what you have unlocked. The other unlocks are applied in memory only: set back to false and restart, and the game has what you unlocked and saved. win_battle_key / win_battle_button: a keyboard key (e.g. \"F8\") / controller button (e.g. \"guide\") that ends the battle in progress as a victory; empty = none.",
+    "unlock_movie_gallery": true,
+    "unlock_voice_gallery": true,
+    "unlimited_hp_mp_exp": false,
+    "infinite_hp": false,
+    "unlock_all_characters": false,
+    "unlock_all_abilities": false,
+    "unlock_all_items": false,
+    "win_battle_key": "",
+    "win_battle_button": ""
+  }
+}

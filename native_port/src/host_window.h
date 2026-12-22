@@ -7,6 +7,10 @@
 #include <vector>
 #include <string>
 
+// Host key code (not a cocos key) for the vp-settings.json win-battle hotkey / button (cheats.win_battle_key /
+// cheats.win_battle_button), handled by game_main's dispatch_key.
+constexpr int kHostWinBattleKey = 242;
+
 struct HostInputSink {
     // phase: 0 begin, 1 move, 2 end, 3 cancel. x/y are surface pixels, origin top-left (Android convention).
     std::function<void(int phase, int id, float x, float y)> touch;

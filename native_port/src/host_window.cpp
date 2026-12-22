@@ -1,4 +1,5 @@
 #include "host_window.h"
+#include "vp_settings.h"
 
 #include <SDL.h>
 #include <SDL_syswm.h>
@@ -7,7 +8,10 @@
 #include <cstdlib>
 #include <string>
 #include <algorithm>
+#include <cctype>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -24,6 +28,7 @@ constexpr int kEscape = 6, kTab = 8, kReturn = 10, kShift = 12, kRightShift = 13
               kRightCtrl = 15, kAlt = 16, kRightAlt = 17, kPageUp = 22, kPageDown = 25, kLeft = 26, kRight = 27, kUp = 28, kDown = 29, kF1 = 47, kStickPressLeft = 240, kStickPressRight = 241,
               kSpace = 59, kDigit0 = 76, kLetterA = 124;
 }  // namespace keycode
+constexpr int kWinBattleKey = kHostWinBattleKey;
 
 bool host_window_key_from_pad = std::getenv("VALKYRIE_FAKE_CONTROLLER") != nullptr;
 
@@ -89,14 +94,166 @@ int pad_key(Uint8 button) {
     }
 }
 
+// vp-settings.json input bindings. Actions are the buttons of the game's pad (the keys host_window already sends):
+// keyboard keys by SDL name ("X", "Return", "Left Shift", "F8", ...), controller buttons by SDL name ("a", "b", "x",
+// "y", "leftshoulder", "lefttrigger", "dpup", "start", "back", ...) or by position ("south", "east", "west", "north").
+// An action listed in the file loses its default keys / buttons; the others keep theirs.
+struct Action {
+    const char *name;
+    int code;
+};
+const Action kActions[] = {
+    {"up", keycode::kUp},
+    {"down", keycode::kDown},
+    {"left", keycode::kLeft},
+    {"right", keycode::kRight},
+    {"cross", keycode::kLetterA + ('x' - 'a')},
+    {"circle", keycode::kLetterA + ('z' - 'a')},
+    {"square", keycode::kLetterA + ('a' - 'a')},
+    {"triangle", keycode::kLetterA + ('s' - 'a')},
+    {"l1", keycode::kPageUp},
+    {"r1", keycode::kPageDown},
+    {"l2", keycode::kCtrl},
+    {"r2", keycode::kRightCtrl},
+    {"start", keycode::kSpace},
+    {"select", keycode::kAlt},
+    {"confirm", keycode::kReturn},  // keyboard: Return, the menus' confirm
+    {"back", keycode::kEscape},     // keyboard: Escape / Backspace, BACK
+    {"next", keycode::kTab},        // keyboard: Tab, next button
+    {"l3", keycode::kStickPressLeft},
+    {"r3", keycode::kStickPressRight},
+    {"win_battle", kWinBattleKey},
+};
+
+int action_code(const std::string &name) {
+    for (const Action &a : kActions) {
+        if (name == a.name) return a.code;
+    }
+    return -1;
+}
+
+// Physical controller inputs: SDL buttons, then the two triggers.
+constexpr int kTriggerLeft = SDL_CONTROLLER_BUTTON_MAX, kTriggerRight = SDL_CONTROLLER_BUTTON_MAX + 1,
+              kPhysicalCount = SDL_CONTROLLER_BUTTON_MAX + 2;
+
+int physical_from_name(std::string name) {
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return std::tolower(c); });
+    static const std::pair<const char *, const char *> kAliases[] = {
+        {"south", "a"}, {"cross", "a"}, {"east", "b"}, {"circle", "b"}, {"west", "x"}, {"square", "x"},
+        {"north", "y"}, {"triangle", "y"}, {"lb", "leftshoulder"}, {"l1", "leftshoulder"},
+        {"rb", "rightshoulder"}, {"r1", "rightshoulder"}, {"lt", "lefttrigger"}, {"l2", "lefttrigger"},
+        {"rt", "righttrigger"}, {"r2", "righttrigger"}, {"select", "back"}, {"view", "back"},
+        {"share", "back"}, {"minus", "back"}, {"options", "start"}, {"menu", "start"}, {"plus", "start"},
+        {"l3", "leftstick"}, {"r3", "rightstick"}, {"home", "guide"}, {"ps", "guide"},
+        {"up", "dpup"}, {"down", "dpdown"}, {"left", "dpleft"}, {"right", "dpright"},
+    };
+    for (const auto &a : kAliases) {
+        if (name == a.first) name = a.second;
+    }
+    if (name == "lefttrigger") return kTriggerLeft;
+    if (name == "righttrigger") return kTriggerRight;
+    const SDL_GameControllerButton b = SDL_GameControllerGetButtonFromString(name.c_str());
+    return b == SDL_CONTROLLER_BUTTON_INVALID ? -1 : static_cast<int>(b);
+}
+
+struct Bindings {
+    std::unordered_map<SDL_Keycode, int> keys;  // keyboard overrides
+    std::unordered_set<int> moved_codes;        // actions whose default keys no longer apply
+    int pad[kPhysicalCount];                    // controller input -> key code, -1 none
+};
+
+const Bindings &bindings() {
+    static const Bindings *b = [] {
+        auto *out = new Bindings;
+        for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; ++i) out->pad[i] = pad_key(static_cast<Uint8>(i));
+        out->pad[kTriggerLeft] = keycode::kCtrl;
+        out->pad[kTriggerRight] = keycode::kRightCtrl;
+        if (!vp_settings_present()) return out;
+
+        // Controller: confirm / cancel first (the pad's cross / circle), then the map, which may move them again.
+        auto bind_pad = [&](int code, const std::vector<std::string> &names, const char *what) {
+            for (int &slot : out->pad) {
+                if (slot == code) slot = -1;
+            }
+            for (const std::string &n : names) {
+                const int phys = physical_from_name(n);
+                if (phys < 0) {
+                    if (!n.empty()) std::fprintf(stderr, "settings: %s: unknown controller button '%s'\n", what, n.c_str());
+                    continue;
+                }
+                out->pad[phys] = code;
+            }
+        };
+        std::vector<std::string> names;
+        if (vp_settings_strings("input.confirm_button", &names)) bind_pad(action_code("cross"), names, "input.confirm_button");
+        if (vp_settings_strings("input.cancel_button", &names)) bind_pad(action_code("circle"), names, "input.cancel_button");
+        for (const std::string &action : vp_settings_keys("input.controller")) {
+            const int code = action_code(action);
+            const std::string path = "input.controller." + action;
+            if (code < 0) {
+                std::fprintf(stderr, "settings: %s: unknown action\n", path.c_str());
+                continue;
+            }
+            if (vp_settings_strings(path.c_str(), &names)) bind_pad(code, names, path.c_str());
+        }
+        if (vp_settings_strings("cheats.win_battle_button", &names)) {
+            for (const std::string &n : names) {
+                const int phys = physical_from_name(n);
+                if (phys >= 0) out->pad[phys] = kWinBattleKey;
+            }
+        }
+
+        auto bind_keys = [&](int code, const std::vector<std::string> &keys, const char *what) {
+            out->moved_codes.insert(code);
+            for (const std::string &k : keys) {
+                const SDL_Keycode sym = SDL_GetKeyFromName(k.c_str());
+                if (sym == SDLK_UNKNOWN) {
+                    if (!k.empty()) std::fprintf(stderr, "settings: %s: unknown key '%s'\n", what, k.c_str());
+                    continue;
+                }
+                out->keys[sym] = code;
+            }
+        };
+        for (const std::string &action : vp_settings_keys("input.keyboard")) {
+            const int code = action_code(action);
+            const std::string path = "input.keyboard." + action;
+            if (code < 0) {
+                std::fprintf(stderr, "settings: %s: unknown action\n", path.c_str());
+                continue;
+            }
+            if (vp_settings_strings(path.c_str(), &names)) bind_keys(code, names, path.c_str());
+        }
+        if (vp_settings_strings("cheats.win_battle_key", &names)) {
+            for (const std::string &k : names) {
+                const SDL_Keycode sym = SDL_GetKeyFromName(k.c_str());
+                if (sym != SDLK_UNKNOWN) out->keys[sym] = kWinBattleKey;
+            }
+        }
+        return out;
+    }();
+    return *b;
+}
+
+int bound_key(SDL_Keycode sym) {
+    const Bindings &b = bindings();
+    if (auto it = b.keys.find(sym); it != b.keys.end()) return it->second;
+    const int code = cocos_key(sym);
+    // Return and Escape also act as the pad's cross / BACK in game_main; only their own actions move them.
+    return b.moved_codes.count(code) != 0 ? -1 : code;
+}
+
+int bound_pad(Uint8 button) {
+    return button < SDL_CONTROLLER_BUTTON_MAX ? bindings().pad[button] : -1;
+}
+
 // Analog triggers as L2/R2 and the left stick as the D-pad, with press/release edges.
 void pump_axes(const HostInputSink &sink) {
     if (g_pad == nullptr || !sink.key) return;
     host_window_key_from_pad = true;
     struct AxisKey { SDL_GameControllerAxis axis; bool negative; int key; bool down; };
     static AxisKey keys[] = {
-        {SDL_CONTROLLER_AXIS_TRIGGERLEFT, false, keycode::kCtrl, false},
-        {SDL_CONTROLLER_AXIS_TRIGGERRIGHT, false, keycode::kRightCtrl, false},
+        {SDL_CONTROLLER_AXIS_TRIGGERLEFT, false, bindings().pad[kTriggerLeft], false},
+        {SDL_CONTROLLER_AXIS_TRIGGERRIGHT, false, bindings().pad[kTriggerRight], false},
         {SDL_CONTROLLER_AXIS_LEFTX, true, keycode::kLeft, false},
         {SDL_CONTROLLER_AXIS_LEFTX, false, keycode::kRight, false},
         {SDL_CONTROLLER_AXIS_LEFTY, true, keycode::kUp, false},
@@ -118,6 +275,7 @@ void pump_axes(const HostInputSink &sink) {
             }
             continue;
         }
+        if (k.key < 0) continue;  // a trigger bound to nothing (vp-settings.json)
         const int v = SDL_GameControllerGetAxis(g_pad, k.axis);
         // Hysteresis: press past 16000, release only back inside 8000, so a stick resting near the threshold does not
         // chatter (each edge would move the menu focus again).
@@ -198,11 +356,12 @@ constexpr int kMinResolution = 720, kMaxResolution = 2160;
 
 struct DisplayPrefs {
     bool fullscreen = false;
+    bool exclusive = false;        // vp-settings.json display.window_mode "exclusive": SDL_WINDOW_FULLSCREEN
     std::string aspect = "auto";  // "auto" or "W:H"
     int resolution = 1080;         // height in pixels of the 16:9 game area
 };
 
-DisplayPrefs load_prefs() {
+DisplayPrefs load_cfg_prefs() {
     DisplayPrefs prefs;
     const std::string path = display_cfg_path();
     FILE *f = path.empty() ? nullptr : std::fopen(path.c_str(), "r");
@@ -221,6 +380,41 @@ DisplayPrefs load_prefs() {
     return prefs;
 }
 
+// display.cfg, then vp-settings.json's display section over it: window_mode ("windowed", "borderless" = fullscreen
+// on the desktop, "exclusive" = fullscreen that owns the display), resolution (the 16:9 picture's height, 720-2160,
+// or "WxH", of which the height counts) and aspect ("auto" or "W:H").
+DisplayPrefs load_prefs() {
+    DisplayPrefs prefs = load_cfg_prefs();
+    std::string text;
+    if (vp_settings_string("display.window_mode", &text)) {
+        if (text == "windowed" || text == "borderless" || text == "exclusive") {
+            prefs.fullscreen = text != "windowed";
+            prefs.exclusive = text == "exclusive";
+        } else {
+            std::fprintf(stderr, "settings: display.window_mode '%s' not one of windowed, borderless, exclusive\n",
+                         text.c_str());
+        }
+    }
+    int res = 0;
+    if (vp_settings_string("display.resolution", &text)) {
+        int w = 0, h = 0;
+        if (std::sscanf(text.c_str(), "%dx%d", &w, &h) == 2) {
+            res = h;
+        } else {
+            std::sscanf(text.c_str(), "%d", &res);
+        }
+    } else {
+        vp_settings_int("display.resolution", &res);
+    }
+    if (res >= kMinResolution && res <= kMaxResolution) {
+        prefs.resolution = res;
+    } else if (res != 0) {
+        std::fprintf(stderr, "settings: display.resolution %d not from %d to %d\n", res, kMinResolution, kMaxResolution);
+    }
+    if (vp_settings_string("display.aspect", &text) && !text.empty()) prefs.aspect = text;
+    return prefs;
+}
+
 void save_prefs(const DisplayPrefs &prefs) {
     const std::string path = display_cfg_path();
     FILE *f = path.empty() ? nullptr : std::fopen(path.c_str(), "w");
@@ -234,9 +428,10 @@ void save_prefs(const DisplayPrefs &prefs) {
 }
 
 void save_fullscreen_pref(bool on) {
-    DisplayPrefs prefs = load_prefs();
+    DisplayPrefs prefs = load_cfg_prefs();
     prefs.fullscreen = on;
     save_prefs(prefs);
+    vp_settings_set_string("display.window_mode", !on ? "windowed" : load_prefs().exclusive ? "exclusive" : "borderless");
 }
 
 constexpr double kMinAspect = 4.0 / 3.0, kMaxAspect = 32.0 / 9.0;
@@ -303,8 +498,10 @@ void ask_aspect() {
         return;
     }
     if (hit < 0 || hit >= kCount) return;
-    prefs.aspect = kChoices[hit];
-    save_prefs(prefs);
+    DisplayPrefs cfg = load_cfg_prefs();
+    cfg.aspect = kChoices[hit];
+    save_prefs(cfg);
+    vp_settings_set_string("display.aspect", kChoices[hit]);
 }
 
 }  // namespace
@@ -352,9 +549,21 @@ bool host_window_is_fullscreen() {
     return g_window != nullptr && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
 }
 
+namespace {
+// Exclusive fullscreen at the desktop's own mode (the window is smaller than the display).
+Uint32 fullscreen_flag(bool on) {
+    if (!on) return 0;
+    if (!load_prefs().exclusive) return SDL_WINDOW_FULLSCREEN_DESKTOP;
+    SDL_DisplayMode mode;
+    const int display = std::max(0, SDL_GetWindowDisplayIndex(g_window));
+    if (SDL_GetDesktopDisplayMode(display, &mode) == 0) SDL_SetWindowDisplayMode(g_window, &mode);
+    return SDL_WINDOW_FULLSCREEN;
+}
+}  // namespace
+
 void host_window_set_fullscreen(bool on) {
     if (g_window == nullptr || on == host_window_is_fullscreen()) return;
-    if (SDL_SetWindowFullscreen(g_window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) != 0) {
+    if (SDL_SetWindowFullscreen(g_window, fullscreen_flag(on)) != 0) {
         std::fprintf(stderr, "SDL_SetWindowFullscreen failed: %s\n", SDL_GetError());
         return;
     }
@@ -480,7 +689,7 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
     for (int i = 0; i < SDL_NumJoysticks() && g_pad == nullptr; ++i) {
         if (SDL_IsGameController(i)) g_pad = SDL_GameControllerOpen(i);
     }
-    if (load_prefs().fullscreen) SDL_SetWindowFullscreen(g_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+    if (load_prefs().fullscreen) SDL_SetWindowFullscreen(g_window, fullscreen_flag(true));
     return true;
 }
 
@@ -548,7 +757,7 @@ bool host_window_pump(const HostInputSink &sink) {
                     if (e.type == SDL_KEYDOWN) ask_aspect();
                     break;
                 }
-                const int k = cocos_key(e.key.keysym.sym);
+                const int k = bound_key(e.key.keysym.sym);
                 host_window_key_from_pad = false;
                 if (k >= 0 && sink.key) sink.key(k, e.type == SDL_KEYDOWN);
                 break;
@@ -606,7 +815,7 @@ bool host_window_pump(const HostInputSink &sink) {
                 break;
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP: {
-                const int k = pad_key(e.cbutton.button);
+                const int k = bound_pad(e.cbutton.button);
                 host_window_key_from_pad = true;
                 if (k >= 0 && sink.key) sink.key(k, e.type == SDL_CONTROLLERBUTTONDOWN);
                 break;

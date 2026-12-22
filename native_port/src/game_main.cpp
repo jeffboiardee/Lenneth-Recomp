@@ -50,6 +50,8 @@ bool valkyrie_movie_playing();
 void valkyrie_pad_nav_touch();
 void valkyrie_pad_nav_menu_opened();
 void valkyrie_field_select_new_frame();
+void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.json write-back
+void valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: cheats.win_battle_key / win_battle_button
 bool valkyrie_field_select_open();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -750,6 +752,11 @@ void dispatch_key(int key, bool pressed) {
     }
     // Field (towns, dungeons: pad modes 1 to 7): the D-pad / arrow keys walk (dpad_walk_key).
     if ((key == 26 || key == 27 || key == 28 || key == 29) && dpad_walk_key(key - 26, pressed, pad_scene)) return;
+    // The vp-settings.json win-battle hotkey / button (host code 242): never passed on.
+    if (key == kHostWinBattleKey) {
+        if (pressed) valkyrie_cheat_win_battle();
+        return;
+    }
     // L3 / R3 (host codes 240 / 241, not cocos keys): recentre the map screen's camera; never passed on.
     // L3 recentres the map screen's camera; R3 taps its layer button (bottom right), cycling which floors show.
     if (key == 240 || key == 241) {
@@ -1752,6 +1759,7 @@ int main(int argc, char** argv) {
         valkyrie_pad_nav_set_controller(g_controller_present);
         update_dpad_walk();
         valkyrie_field_select_new_frame();
+        valkyrie_settings_frame();
         {
             // The battle menu opening while the keys or a controller are in use focuses its first button (End Turn).
             static bool menu_was_open = false;

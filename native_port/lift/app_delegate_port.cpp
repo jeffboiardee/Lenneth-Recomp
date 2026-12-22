@@ -7,6 +7,7 @@
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
+#include "native_port/src/vp_settings.h"
 
 // Hand port of AppDelegate::applicationDidFinishLaunching (Ghidra 0x3ded60, vaddr 0x2ded60).
 // Option B stand-ins: cricocos2d LibraryContext, and Lib_CPKManager are
@@ -61,6 +62,15 @@ long app_delegate_did_finish_launching(void *self) {
     d[0x109] = 0;
 
     char *config = reinterpret_cast<char *>(lift_load(&LIFT_DATA_AT(0xac0fd0), 0, 8));
+    // vp-settings.json display.target_fps: the game's frame rate setting (Lib_SceneManager::update runs 60 / fps
+    // logic ticks per frame, so the game's speed stays the same): 15, 20, 30 (the game's own) or 60.
+    if (int target = 0; vp_settings_int("display.target_fps", &target)) {
+        if (target == 15 || target == 20 || target == 30 || target == 60) {
+            *reinterpret_cast<int *>(config + 0x78) = target;
+        } else {
+            std::fprintf(stderr, "settings: display.target_fps %d not supported (15, 20, 30 or 60); ignored\n", target);
+        }
+    }
     int fps = *reinterpret_cast<int *>(config + 0x78);
     if (fps > 60) {
         fps = 60;

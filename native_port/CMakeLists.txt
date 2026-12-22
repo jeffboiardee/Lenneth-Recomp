@@ -295,8 +295,10 @@ set(LIFT_GAME_EXCLUDED
     0x43f6f4
     # CMenuOption::InitTitle: compiled inside lift/option_menu_layout_port.cpp (Extras and Licenses removed).
     0x42c64c
-    # CVPSystemData::Load: compiled inside lift/collection_unlock_port.cpp (collection unlocked after loading).
+    # CVPSystemData::Load / Save: compiled inside lift/collection_unlock_port.cpp / system_data_save_port.cpp (collection unlock and
+    # vp-settings.json applied after loading; the unlock kept out of the save).
     0x424e28
+    0x424648
     # CMenuLibrary::CMenuLibrary: compiled inside lift/collection_unlock_port.cpp (Complete Collection hidden).
     0x430a5c
     0x437380
@@ -356,6 +358,7 @@ set_source_files_properties(${LIFT_GAME_GENERATED} PROPERTIES LANGUAGE CXX)
 add_executable(valkyrie_game
     src/game_main.cpp
     src/host_window.cpp
+    src/vp_settings.cpp
     ${LIFT_GAME_GENERATED}
     ${LIFT_GAME_HAND}
 )
