@@ -276,12 +276,12 @@ const Button *step_direction(const Button &from, int dir) {
             if (along > 0) return back;
         }
     }
-    // The settings pages' Next Page (bottom right): Up goes back to the list (its lowest switch on screen), not to the
-    // Back button straight above it.
+    // The settings pages' Next Page (bottom right): Up goes to the list's last item (the list scrolls to it), not to
+    // the Back button straight above it. The rows' switches lie left of it.
     if (dir == 1 && camp_settings_nav_is_next_page(from.ssae)) {
         const Button *row = nullptr;
         for (const Button &b : g_buttons) {
-            if (b.ssae == from.ssae || !navigable(b) || b.cy >= from.cy || b.cy < 120.0f) continue;
+            if (b.ssae == from.ssae || !navigable(b) || b.cy < 120.0f || b.cx > from.cx - 0.5f * from.w) continue;
             if (row == nullptr || b.cy > row->cy) row = &b;
         }
         if (row != nullptr) return row;

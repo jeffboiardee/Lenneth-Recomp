@@ -1,22 +1,24 @@
-// Camp settings pages: vp-settings.json switches in the camp's Options menu, shown with the Extras screen's slide
-// toggles.
+// Settings menus in Options (title screen and camp): vp-settings.json switches shown with the Extras screen's slide
+// toggles, as pages that "Next Page" (the Extras screen's "Purchase Extras" button) goes through.
+//   Cheats & Unlocks: Battle Cheats, Unlocks, and Extras (the game's own DLC switches, run by its own code);
+//   Voices & Display: Display, Voices (Undub and Generated Voices exclude each other).
 //
-// The button reads "Cheats & More". Title > Options gets one too: the Extras slot, switched off there, switched on and moved below Achievements.
+// The buttons. Camp: the menu's hidden slot 2 (CMenuOption +0x100, the bookstore / cloud button) shown right of
+// Licenses is Cheats & Unlocks; the Extras button (slot 4, +0x110) is relabelled Voices & Display. Title: InitTitle
+// switches off the Extras and Licenses slots (+0x110, +0x120); both are switched on in the free row: Cheats & Unlocks
+// left, Voices & Display right. A label: the label art (part camp_txt_list_invo) hidden and a text part of our own
+// added on the button body (StInfoSSAE::AddFont with a text slot configured as setFontConfig would, then SetString).
 //
-// Camp > Options gets a "Cheats & More" button in the free place right of Licenses. It is the menu's own hidden
-// button slot 2 (CMenuOption +0x100: the bookstore / cloud button, hidden in the camp by InitCamp), shown, moved and
-// relabelled: its label art (part camp_txt_list_invo) is hidden and a text part of our own is added on the button
-// body (StInfoSSAE::AddFont with a text slot configured as setFontConfig would, then SetString).
-//
-// Pressing it opens the Extras screen (CMenuDLC) in settings mode: for that one CMenuOption::update the button sits in
+// Pressing one opens the Extras screen (CMenuDLC) in settings mode: for that one CMenuOption::update the button sits in
 // the Extras button's slot (+0x110), so the game's own code builds the CMenuDLC, which the constructor hook marks.
 // In settings mode:
 //   CMenuDLC::getItemInfo (ELF 0x335bd8)      fills the five rows (StItemInfo at +0xf0, 40 bytes each: +0 / +8 / +0x10
-//                                             the board's three strings, +0x18 shown, +0x1c on) from the current page;
+//                                             the board's title and two text lines, +0x18 shown, +0x1c on);
 //   CVPDataBase::IsCheatEnable (ELF 0x321e84) answers with the rows' values (the boards' switches, +0x84, are set from
 //                                             it, by the DLC cheat flag each row stands for: table 0x8dded0);
 //   CMenuDLC::SetCheatEnableUpdate (0x3366d8) writes the rows to vp-settings.json and applies them, in place of the
-//                                             DLC cheat flags (called when the screen closes);
+//                                             DLC cheat flags (called when the screen closes); the Extras page runs the
+//                                             game's own;
 //   CMenuDLC::modeItem (0x336ddc)             turns "Purchase Extras" (+0x68 slot 6) into "Next Page".
 // Changes apply at once: the cheats read their switches live (vp_settings_game_port.cpp, cheat_unlock_port.cpp), as do
 // the gallery unlocks (collection_unlock_port.cpp) and the voice folders.
@@ -98,6 +100,12 @@ struct Page {
     const char *title;
     Row rows[5];
     int count;
+    bool extras = false;  // the game's own Extras (DLC) switches, run by its own code
+};
+struct Menu {
+    const char *label;  // on the Options button
+    const Page *pages;
+    int count;
 };
 
 // Display rows: not plain switches.
@@ -118,12 +126,23 @@ bool sharp_get() {
 void sharp_set(bool on) { vp_settings_set_string("display.filter", on ? "sharp" : "nearest"); }
 bool win_get() { return valkyrie_cheat_win_enabled(); }
 void win_set(bool on) { vp_settings_set_bool("cheats.win_battle", on); }
+// Undub (the Japanese voice track) and generated voices (English voices for silent lines) do not mix: switching one on
+// switches the other off.
+void undub_set(bool on) {
+    vp_settings_set_bool("audio.undub", on);
+    if (on) vp_settings_set_bool("audio.generated_voices", false);
+}
+void generated_set(bool on) {
+    vp_settings_set_bool("audio.generated_voices", on);
+    if (on) vp_settings_set_bool("audio.undub", false);
+}
 
-const Page kPages[] = {
+const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
       {"cheats.unlimited_hp_mp_exp", false, "Unlimited DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
-      {"cheats.win_battle", false, "Enable Win Button", "In battle, F9 or R3 wins at once.", win_get, win_set}},
+      {"cheats.win_battle", false, "Enable Win Button",
+       "Press F9 or the right stick button (R3) immediately|wins the battle.", win_get, win_set}},
      3},
     {"Unlocks",
      {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
@@ -132,17 +151,34 @@ const Page kPages[] = {
       {"cheats.unlock_movie_gallery", true, "All Movies", "Unlock every movie in the Movie Gallery."},
       {"cheats.unlock_voice_gallery", true, "All Voice Lines", "Unlock every line in the Voice Collection."}},
      5},
-    {"Voices and Display",
-     {{"audio.undubbed_voices", false, "Custom Voices", "Your own voice files (custom-voices folder)."},
-      {"audio.generated_voices", false, "Generated Voices", "Additional spoken voices for unvoiced lines."},
-      {"display.window_mode", false, "Fullscreen", "Fill the screen (F11 also switches).", fullscreen_get,
+    {"Extras", {}, 5, true},
+};
+const Page kVoicePages[] = {
+    {"Display",
+     {{"display.window_mode", false, "Fullscreen", "Fill the screen (F11 also switches).", fullscreen_get,
        fullscreen_set},
       {"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
        fps60_set},
       {"display.filter", false, "Sharp Pixels", "Crisp, even pixels. Applied on game restart.", sharp_get, sharp_set}},
-     5},
+     3},
+    {"Voices",
+     {{"audio.undub", false, "Enable Undub",
+       "Use the original Japanese voice track instead|(not compatible with Generated Voices).", nullptr, undub_set},
+      {"audio.undubbed_voices", false, "Custom Voices", "Your own voice files (custom-voices folder) come first."},
+      {"audio.generated_voices", false, "Generated Voices", "Additional spoken voices for unvoiced lines.", nullptr,
+       generated_set}},
+     3},
 };
-constexpr int kPageCount = sizeof kPages / sizeof kPages[0];
+constexpr int kVoicesPage = 1, kUndubRow = 0, kGeneratedRow = 2;
+enum { kMenuCheats, kMenuVoices };
+const Menu kMenus[] = {
+    {"Cheats & Unlocks", kCheatPages, sizeof kCheatPages / sizeof kCheatPages[0]},
+    {"Voices & Display", kVoicePages, sizeof kVoicePages / sizeof kVoicePages[0]},
+};
+int g_menu = kMenuCheats;  // the menu shown (while g_dlc is set)
+int g_page = 0;
+const Page &page() { return kMenus[g_menu].pages[g_page]; }
+int page_count() { return kMenus[g_menu].count; }
 
 bool row_value(const Row &r) {
     if (r.get != nullptr) return r.get();
@@ -183,16 +219,17 @@ void hide_part(void *btn, const char *part) {
 // the anchor must stay visible), with part `hide` (the label art) hidden. Returns the text slot index, or -1.
 int label_button(void *btn, const char *anchor, const char *hide, const char *text, int size = 28,
                  unsigned colour = 0xff3a3a3au, bool edge = false, unsigned shadow = 0xffffffffu, int align = 1,
-                 int dx = 0) {
+                 int dx = 0, int dy = 0, bool drop_shadow = true) {
     const int idx = get<int>(btn, 0x30d0);
     if (idx < 0 || idx >= 0x80) return -1;
     unsigned char *slot = static_cast<unsigned char *>(btn) + 0x8d0 + idx * 0x50;
     std::memset(slot + 0x10, 0, 0x40);
     put<int>(slot, 0x10, dx);
+    put<int>(slot, 0x14, dy);
     put<int>(slot, 0x18, 0);  // font type
     put<int>(slot, 0x1c, size);
     put<int>(slot, 0x20, size);
-    slot[0x24] = 1;                          // shadow
+    slot[0x24] = drop_shadow ? 1 : 0;        // shadow
     slot[0x30] = edge ? 1 : 0;           // outline
     put<unsigned>(slot, 0x2c, shadow);   // shadow / outline colour
     put<unsigned>(slot, 0x38, colour);       // text colour, alpha in the top byte
@@ -227,24 +264,33 @@ constexpr unsigned long kOptLicense = 0x120;  // slot 6
 
 void *g_orig_init_title = nullptr;
 void *g_orig_init_camp = nullptr, *g_orig_option_update = nullptr, *g_orig_option_dtor = nullptr;
-void *g_camp_options = nullptr;  // the camp's CMenuOption while it exists
-bool g_pending = false;          // the next CMenuDLC is the settings page
+void *g_camp_options = nullptr;   // the camp's CMenuOption while it exists
+void *g_title_options = nullptr;  // the title's CMenuOption while it exists
+int g_pending = -1;               // the menu the next CMenuDLC shows, or -1 (the game's own Extras)
 
 bool released(const void *btn) {
     const auto *b = static_cast<const unsigned char *>(btn);
     return b != nullptr && b[6] != 0 && b[5] != 0 && b[0xc] != 0;  // StInfoSSAE::IsRelease
 }
 
-void show_button(void *btn, float x, float y) {
+// The label of one of our Options buttons, drawn to sit with the game's own label art.
+void label_menu_button(void *btn, const char *text) {
+    // The drop shadow in the text's own colour thickens the strokes and softens their edge, like the label art.
+    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff2e2e3au, false, 0xff2e2e3au);
+}
+
+void show_button(void *btn, float x, float y, const char *text) {
     lift_fcall(kSetPos, btn, x, y);
     lift_fcall(kSetDisp, btn, 1);
     lift_fcall(kSetAutoButtonAnime, btn, 1, 0);
     static_cast<unsigned char *>(btn)[5] = 1;
     static_cast<unsigned char *>(btn)[6] = 1;
     lift_fcall(kSetPrio, btn, 10120);
-    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", "Cheats & More", 32, 0xff2e2e3au);
+    label_menu_button(btn, text);
 }
 
+// Camp > Options: slot 2 (the hidden bookstore / cloud button) right of Licenses opens Cheats & Unlocks; the Extras
+// button (slot 4) is relabelled and opens Voices & Display. The game's Extras switches are a page of Cheats & Unlocks.
 lift_x01 hook_init_camp(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_init_camp, a0, a1, a2, a3, a4, a5, a6, a7);
     void *self = reinterpret_cast<void *>(a0);
@@ -252,54 +298,60 @@ lift_x01 hook_init_camp(LIFT_ARGS) {
     void *extras = get<void *>(self, kOptExtras);
     void *license = get<void *>(self, kOptLicense);
     if (ours == nullptr || extras == nullptr || license == nullptr) return r;
-    show_button(ours, get<float>(extras, 0x3c), get<float>(license, 0x40));
+    show_button(ours, get<float>(extras, 0x3c), get<float>(license, 0x40), kMenus[kMenuCheats].label);
+    label_menu_button(extras, kMenus[kMenuVoices].label);
     g_camp_options = self;
     if (g_trace) dump_parts("options button", ours);
     return r;
 }
 
-// Title > Options: the Extras slot (+0x110, switched off there by InitTitle) is switched on, moved to the free
-// place below Achievements (the Licenses slot's place, also unused on the title) and relabelled; the game's own
-// update then opens the Extras screen for it, which the CMenuDLC constructor hook puts in settings mode.
-void *g_title_options = nullptr;  // the title's CMenuOption while it exists
-
+// Title > Options: the Extras slot (+0x110) and the Licenses slot (+0x120), both switched off there by InitTitle, are
+// switched on in the free row below Achievements / Cloud Sync: Cheats & Unlocks left, Voices & Display right.
 lift_x01 hook_init_title(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_init_title, a0, a1, a2, a3, a4, a5, a6, a7);
     void *self = reinterpret_cast<void *>(a0);
-    void *ours = get<void *>(self, kOptExtras);
-    void *left = get<void *>(self, 0xf8);       // slot 1, Settings: the left column
+    void *extras = get<void *>(self, kOptExtras);
     void *license = get<void *>(self, kOptLicense);
-    if (ours == nullptr || left == nullptr || license == nullptr) return r;
-    show_button(ours, get<float>(left, 0x3c), get<float>(license, 0x40));
+    void *left = get<void *>(self, 0xf8);    // slot 1, Settings: the left column
+    void *right = get<void *>(self, 0x100);  // slot 2, Cloud Sync: the right column
+    if (extras == nullptr || license == nullptr || left == nullptr || right == nullptr) return r;
+    const float y = get<float>(license, 0x40);
+    show_button(extras, get<float>(left, 0x3c), y, kMenus[kMenuCheats].label);
+    show_button(license, get<float>(right, 0x3c), y, kMenus[kMenuVoices].label);
     g_title_options = self;
-    if (g_trace) dump_parts("title options button", ours);
+    if (g_trace) dump_parts("title options button", extras);
+    return r;
+}
+
+// One update in which the Extras slot holds `btn` (so the game builds the CMenuDLC for its release), for `menu`.
+lift_x01 open_menu(void *self, unsigned long slot, int menu, LIFT_ARGS) {
+    void *btn = get<void *>(self, slot);
+    void *extras = get<void *>(self, kOptExtras);
+    put(self, slot, extras);
+    put(self, kOptExtras, btn);
+    g_pending = menu;
+    const lift_x01 r = call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
+    put(self, kOptExtras, extras);
+    put(self, slot, btn);
+    g_pending = -1;
+    if (g_trace) std::fprintf(stderr, "camp settings: %s pressed\n", kMenus[menu].label);
     return r;
 }
 
 lift_x01 hook_option_update(LIFT_ARGS) {
     void *self = reinterpret_cast<void *>(a0);
-    if (self == g_title_options && released(get<void *>(self, kOptExtras))) {
-        g_pending = true;  // the game opens the Extras screen
-        const lift_x01 r = call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
-        g_pending = false;
-        if (g_trace) std::fprintf(stderr, "camp settings: Cheats & More pressed (title)\n");
-        return r;
+    if (self == g_title_options) {
+        if (released(get<void *>(self, kOptExtras)))
+            return open_menu(self, kOptExtras, kMenuCheats, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (released(get<void *>(self, kOptLicense)))
+            return open_menu(self, kOptLicense, kMenuVoices, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
+    } else if (self == g_camp_options) {
+        if (released(get<void *>(self, kOptBook)))
+            return open_menu(self, kOptBook, kMenuCheats, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (released(get<void *>(self, kOptExtras)))
+            return open_menu(self, kOptExtras, kMenuVoices, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
     }
-    if (self != g_camp_options || !released(get<void *>(self, kOptBook))) {
-        return call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
-    }
-    // Our button was pressed: let the game's Extras code run for it.
-    void *ours = get<void *>(self, kOptBook);
-    void *extras = get<void *>(self, kOptExtras);
-    put(self, kOptBook, extras);
-    put(self, kOptExtras, ours);
-    g_pending = true;
-    const lift_x01 r = call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
-    put(self, kOptBook, ours);
-    put(self, kOptExtras, extras);
-    g_pending = false;
-    if (g_trace) std::fprintf(stderr, "camp settings: Cheats & More pressed\n");
-    return r;
+    return call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
 lift_x01 hook_option_dtor(LIFT_ARGS) {
@@ -319,15 +371,17 @@ constexpr unsigned long kRowFlags = 0x8dded0;  // u32[5]: the DLC cheat flag of 
 void *g_orig_dlc_ctor = nullptr, *g_orig_dlc_dtor = nullptr, *g_orig_get_item_info = nullptr;
 void *g_orig_is_cheat = nullptr, *g_orig_cheat_update = nullptr, *g_orig_mode_item = nullptr;
 void *g_dlc = nullptr;  // the CMenuDLC in settings mode
-int g_page = 0;
 bool g_values[5] = {};  // the current page's values as shown
+const char *g_extras_text[5][3] = {};  // the Extras rows' texts as the constructor set them
 int g_title_text = -1;  // the text slot of our title on the screen's title button
+
+unsigned char *item_at(void *dlc, int i) { return static_cast<unsigned char *>(dlc) + kItems + i * kItemSize; }
 
 void show_title(void *dlc) {
     void *title = get<void *>(dlc, kTopButtons + 8 * 2);
     if (title == nullptr) return;
     char text[64];
-    std::snprintf(text, sizeof text, "%s  (%d/%d)", kPages[g_page].title, g_page + 1, kPageCount);
+    std::snprintf(text, sizeof text, "%s  (%d/%d)", page().title, g_page + 1, page_count());
     if (g_title_text < 0) {
         g_title_text = label_button(title, "root", "camp_title_sts", text, 36, 0xffffffffu, true,
                                     0xff3c2a1au, 0);
@@ -338,14 +392,34 @@ void show_title(void *dlc) {
 }
 
 void fill_page(void *dlc) {
-    const Page &pg = kPages[g_page];
+    const Page &pg = page();
+    if (pg.extras) {
+        // The game's own rows (texts kept from the constructor) and flags (CVPDataBase::IsCheatEnable).
+        void *db = *reinterpret_cast<void **>(&LIFT_DATA_AT(0xb23d48));  // CVPDataBase::s_pInstance
+        for (int i = 0; i < 5; ++i) {
+            unsigned char *item = item_at(dlc, i);
+            const auto flag = static_cast<uint32_t>(lift_load(&LIFT_DATA_AT(kRowFlags + 4 * i), 0, 4));
+            g_values[i] = db != nullptr && (call_orig(g_orig_is_cheat, reinterpret_cast<uint64_t>(db), flag).a & 1) != 0;
+            put(item, 0x0, g_extras_text[i][0] ? g_extras_text[i][0] : "");
+            put(item, 0x8, g_extras_text[i][1] ? g_extras_text[i][1] : "");
+            put(item, 0x10, g_extras_text[i][2] ? g_extras_text[i][2] : "");
+            put<int>(item, 0x18, 1);
+            put<int>(item, 0x1c, g_values[i] ? 1 : 0);
+        }
+        return;
+    }
     for (int i = 0; i < 5; ++i) {
-        unsigned char *item = static_cast<unsigned char *>(dlc) + kItems + i * kItemSize;
+        unsigned char *item = item_at(dlc, i);
         if (i < pg.count) {
             g_values[i] = row_value(pg.rows[i]);
             put(item, 0x0, pg.rows[i].title);
-            put(item, 0x8, pg.rows[i].text);
-            put(item, 0x10, "");
+            // A '|' splits the text: the rest goes in the board's third text.
+            const char *bar = std::strchr(pg.rows[i].text, '|');
+            static std::string parts[5][2];
+            parts[i][0] = bar ? std::string(pg.rows[i].text, bar) : std::string(pg.rows[i].text);
+            parts[i][1] = bar ? std::string(bar + 1) : std::string();
+            put(item, 0x8, parts[i][0].c_str());
+            put(item, 0x10, parts[i][1].c_str());
             put<int>(item, 0x18, 1);
             put<int>(item, 0x1c, g_values[i] ? 1 : 0);
         } else {
@@ -356,12 +430,21 @@ void fill_page(void *dlc) {
     }
 }
 
-// The rows' switches into vp-settings.json, then applied.
+// The rows' switches into vp-settings.json, then applied (the Extras page: the game's own DLC flags).
 void save_page(void *dlc) {
-    const Page &pg = kPages[g_page];
+    const Page &pg = page();
+    if (pg.extras) {
+        bool changed = false;
+        for (int i = 0; i < 5; ++i) changed |= (get<int>(item_at(dlc, i), 0x1c) != 0) != g_values[i];
+        if (!changed) return;
+        call_orig(g_orig_cheat_update, reinterpret_cast<uint64_t>(dlc));
+        for (int i = 0; i < 5; ++i) g_values[i] = get<int>(item_at(dlc, i), 0x1c) != 0;
+        std::fprintf(stderr, "camp settings: Extras switches updated\n");
+        return;
+    }
     bool changed = false;
     for (int i = 0; i < pg.count; ++i) {
-        const bool on = get<int>(static_cast<unsigned char *>(dlc) + kItems + i * kItemSize, 0x1c) != 0;
+        const bool on = get<int>(item_at(dlc, i), 0x1c) != 0;
         if (on == row_value(pg.rows[i])) continue;
         if (pg.rows[i].set != nullptr) {
             pg.rows[i].set(on);
@@ -377,15 +460,24 @@ void save_page(void *dlc) {
     valkyrie_collection_unlock_apply();
 }
 
+// The boards' switches from g_values.
+void show_values(void *dlc) {
+    for (int i = 0; i < 5; ++i) {
+        if (void *board = get<void *>(dlc, kBoards + 8 * i)) static_cast<unsigned char *>(board)[0x84] = g_values[i] ? 1 : 0;
+    }
+}
+
 lift_x01 hook_dlc_ctor(LIFT_ARGS) {
-    if (g_pending) {
+    if (g_pending >= 0) {
         g_dlc = reinterpret_cast<void *>(a0);
+        g_menu = g_pending;
         g_page = 0;
-        g_pending = false;
+        g_pending = -1;
     }
     const lift_x01 r = call_orig(g_orig_dlc_ctor, a0, a1, a2, a3, a4, a5, a6, a7);
     if (reinterpret_cast<void *>(a0) == g_dlc) {
         fill_page(g_dlc);
+        show_values(g_dlc);
         lift_fcall(kUpdateItemList, g_dlc);
         g_title_text = -1;
         show_title(g_dlc);
@@ -412,20 +504,14 @@ lift_x01 hook_dlc_dtor(LIFT_ARGS) {
 
 lift_x01 hook_get_item_info(LIFT_ARGS) {
     if (reinterpret_cast<void *>(a0) != g_dlc) return call_orig(g_orig_get_item_info, a0, a1, a2, a3, a4, a5, a6, a7);
-    if (g_trace) {
-        for (int i = 0; i < 5; ++i) {
-            const unsigned char *item = static_cast<const unsigned char *>(g_dlc) + kItems + i * kItemSize;
-            const char *s0 = get<const char *>(item, 0), *s1 = get<const char *>(item, 8),
-                       *s2 = get<const char *>(item, 0x10);
-            std::fprintf(stderr, "camp settings: item %d was [%s] [%s] [%s] %d %d\n", i, s0 ? s0 : "-",
-                         s1 ? s1 : "-", s2 ? s2 : "-", get<int>(item, 0x18), get<int>(item, 0x1c));
-        }
+    for (int i = 0; i < 5; ++i) {
+        for (int k = 0; k < 3; ++k) g_extras_text[i][k] = get<const char *>(item_at(g_dlc, i), 8 * k);
     }
     // The screen makes a board only for each row shown now: all five, so a later page with more rows has its boards;
     // the constructor hook then lays out the real page.
     fill_page(g_dlc);
     for (int i = 0; i < 5; ++i) {
-        unsigned char *item = static_cast<unsigned char *>(g_dlc) + kItems + i * kItemSize;
+        unsigned char *item = item_at(g_dlc, i);
         if (get<int>(item, 0x18) == 0) {
             put(item, 0x0, "");
             put(item, 0x8, "");
@@ -437,7 +523,7 @@ lift_x01 hook_get_item_info(LIFT_ARGS) {
 }
 
 lift_x01 hook_is_cheat(LIFT_ARGS) {
-    if (g_dlc != nullptr) {
+    if (g_dlc != nullptr && !page().extras) {
         for (int i = 0; i < 5; ++i) {
             const auto flag = static_cast<uint32_t>(lift_load(&LIFT_DATA_AT(kRowFlags + 4 * i), 0, 4));
             if (static_cast<uint32_t>(a1) == flag) return lift_x01{g_values[i] ? 1u : 0u, 0};
@@ -452,27 +538,52 @@ lift_x01 hook_cheat_update(LIFT_ARGS) {
     return lift_x01{0, 0};
 }
 
+// On the Voices page Undub and Generated Voices exclude each other: switching one on switches the other off at once.
+// A row's switch is its board's +0x84 (the item's +0x1c follows it); checked every frame from modeItem.
+bool switch_on(void *dlc, int row) {
+    void *board = get<void *>(dlc, kBoards + 8 * row);
+    return board != nullptr && static_cast<unsigned char *>(board)[0x84] != 0;
+}
+void set_switch(void *dlc, int row, bool on) {
+    if (void *board = get<void *>(dlc, kBoards + 8 * row)) static_cast<unsigned char *>(board)[0x84] = on ? 1 : 0;
+    put<int>(item_at(dlc, row), 0x1c, on ? 1 : 0);
+}
+void exclusive_switches(void *dlc) {
+    static bool was[2] = {};
+    static const void *seen_dlc = nullptr;
+    static int seen_page = -1;
+    const bool voices = g_menu == kMenuVoices && g_page == kVoicesPage;
+    const bool now[2] = {voices && switch_on(dlc, kUndubRow), voices && switch_on(dlc, kGeneratedRow)};
+    if (voices && seen_dlc == dlc && seen_page == g_page && now[0] && now[1]) {
+        const int off = !was[0] ? kGeneratedRow : kUndubRow;  // the one switched on just now stays on
+        set_switch(dlc, off, false);
+        lift_fcall(kUpdateItemList, dlc);
+        if (g_trace) std::fprintf(stderr, "camp settings: row %d switched off\n", off);
+    }
+    seen_dlc = dlc;
+    seen_page = g_page;
+    was[0] = voices && switch_on(dlc, kUndubRow);
+    was[1] = voices && switch_on(dlc, kGeneratedRow);
+}
+
 // Next Page acts as the game's IsTrigger says (lift/pad_nav_port.cpp): for a tap, on touch-down; for keyboard and
 // controller navigation, only on confirm (focusing it presses it, to show the focus, but does not count). The game's
 // own modeItem then must not see the press (it would open the shop): the button is inactive for that call.
 lift_x01 hook_mode_item(LIFT_ARGS) {
     void *self = reinterpret_cast<void *>(a0);
+    if (self == g_dlc) exclusive_switches(self);
     auto *next = self == g_dlc ? static_cast<unsigned char *>(get<void *>(self, kTopButtons + 8 * 6)) : nullptr;
     if (next == nullptr || lift_fcall(kIsTrigger, next) == 0) {
         return call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
     }
     save_page(self);
-    g_page = (g_page + 1) % kPageCount;
+    g_page = (g_page + 1) % page_count();
     fill_page(self);
-    for (int i = 0; i < 5; ++i) {
-        if (void *board = get<void *>(self, kBoards + 8 * i)) {
-            static_cast<unsigned char *>(board)[0x84] = g_values[i] ? 1 : 0;
-        }
-    }
+    show_values(self);
     lift_fcall(kSoundPlay, 0);
     lift_fcall(kUpdateItemList, self);
     show_title(self);
-    if (g_trace) std::fprintf(stderr, "camp settings: page %d (%s)\n", g_page, kPages[g_page].title);
+    if (g_trace) std::fprintf(stderr, "camp settings: page %d (%s)\n", g_page, page().title);
     const unsigned char active = next[6];
     next[6] = 0;
     const lift_x01 r = call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);

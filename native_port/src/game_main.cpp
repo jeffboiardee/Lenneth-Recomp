@@ -458,6 +458,11 @@ unsigned char* battle_main() {
     if (mgr == nullptr || mgr[0x34] == 0) return nullptr;
     return *reinterpret_cast<unsigned char**>(mgr + 0x10);
 }
+// The title screen and its menus (CMenuManager::IsTitleMenu, ELF 0x3279cc: the title menu at +0x0 is set).
+bool title_menu_active() {
+    unsigned char* mgr = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xb23fa0));
+    return mgr != nullptr && *reinterpret_cast<void**>(mgr) != nullptr;
+}
 bool battle_menu_open() {
     unsigned char* m = battle_main();
     return m != nullptr && *reinterpret_cast<void**>(m + 0x70) != nullptr;
@@ -865,6 +870,17 @@ void dispatch_key(int key, bool pressed) {
     // L2 / R2 (Ctrl / right Ctrl) zoom the map screen while held; they still reach the pad too.
     if (key == 14) g_map_cam.zoom_out = pressed && map_screen_active();
     if (key == 15) g_map_cam.zoom_in = pressed && map_screen_active();
+    // Controller Select / Share / Back / Minus (Alt, 16) on the title screen and in its menus: Escape (BACK), which
+    // on the title opens the close-the-game dialog and in its menus goes back.
+    if (key == 16) {
+        static bool as_back = false;
+        if (pressed) as_back = !pad_scene && title_menu_active();
+        if (as_back) {
+            if (!pressed) as_back = false;
+            dispatch_key(6, pressed);
+            return;
+        }
+    }
     // Escape / Backspace (both arrive as BACK, 6) and controller Select (Alt, 16) press the Skip button while it is
     // shown, as tapping it does; the release is swallowed too.
     if ((key == 6 || key == 16) && pad_scene && !g_prompt_nav) {
