@@ -115,6 +115,39 @@ interpolation, ADSR, reverb). Everything comes from the disc; no save state is n
 - Level: the Android track's RMS minus 3 dB, with a 2 ms look-ahead limiter (no added delay) at -0.3 dBFS.
 - Not modelled: pitch modulation and noise voices (the renderer reports their use).
 
+## Japanese voices (Undub, disc only)
+
+`scripts/undub/make_undub.py <JP disc 1> <JP disc 2>` writes the Japanese voice lines into `custom-undub/` as
+`vo-<soundData ID>.flac` (see `custom-undub/README.md`; the game's `audio.undub` switch plays them).
+
+- Discs: SLPM-86379 / SLPM-86380 (NTSC-J). Same layout as the US discs: `VALKYRIE.BIN` at LBA 150, the same scrambled
+  file table and key. 4590 / 4575 files (last index 4976 / 4983); 4984 distinct numbers over both discs (US: 4867).
+- Voice files are single sound files like the US ones (no XA streaming): header size 0x1c-0x28 (`u32 h`, `u32
+  0x80000004`, the sequence that plays the tone), then at `h` a tone record: `u16 +4` offset of the ADPCM from `h`
+  (0x2c), `+0x1c` ADPCM length, `+0x21` note: 0xf4 / 0xee / 0xe8 = SPU pitch 0x837 / 0x5ce / 0x41b (22642 / 15999 /
+  11315 Hz; this byte alone predicts the Android HCA's rate for 1412 of 1414 US voice files).
+- Numbering: the Japanese release keeps ~120 voice files the US release dropped (extra enemy battle lines, spell
+  chants in more parts), so most files sit 66, 117 or 123 numbers later and a few runs differ in length.
+- The battle voice table: `VALKYRIE.BIN` file 1 (SLZ type 2) holds 1242 u16 file numbers, every character's and
+  enemy's battle lines; on the US disc it is exactly the first column of the Android `CNV_FNo2VoiceIndex` table
+  (0x8fe2a8) except the 32 entries the Android port moved to PSP files. The Japanese file 1 has the same table, same
+  length and order, with Japanese file numbers, so it pairs those files directly.
+- `undub_align.py` (needs both releases' discs and the Android `.so`) pairs the rest by aligning the two file
+  tables: the table's pairs and identical files are anchors, the runs between them are aligned by dynamic
+  programming on file kind and line length. That pairs 2270 IDs (every Android voice ID whose US file is a voice
+  file; 1242 files through the battle voice table). The Android `CNV_FNo2VoiceIndex` rows add 621 IDs: the alternate
+  soundData IDs battles actually play (columns 2-5, mostly the same recording again, e.g. 3441 = file 1526 "To my
+  side, my noble Einherjar!") and the 32 rows moved to PSP files; each gets the Japanese file of its row. Result:
+  `scripts/undub/jp_voice_map.tsv`, 2891 IDs. Disc 1 holds 87 % of those files, disc 2 90 %.
+- Checks: Japanese vs Android line length correlate at 0.89 (log seconds; 73 % within 1.5x: the languages differ in
+  length). Whisper (small, Japanese) on samples, read against the English transcripts: 68 of 69 random event lines
+  (aligned part) say the same thing (one unclear); of 25 random battle-table lines, 21 clearly match (spell names in
+  katakana, the same lines) and 4 are taunts localized freely; 12 of 13 spell names that an earlier, duration-only
+  alignment had wrong now match. The duration-only alignment missed 237 battle-table files, which is why the table
+  is used.
+- ~250 Android IDs in the voice range have no Japanese file (PSP / Android additions and other sounds): they stay
+  English.
+
 ## What stays the Android HCA
 
 soundData.cpk: IDs 0-167 are the music (75 Sound Mode tracks, `soundTable` at 0xaccd68; stereo 44.1 kHz, ~235 kbps),

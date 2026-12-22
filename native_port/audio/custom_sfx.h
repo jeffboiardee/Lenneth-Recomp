@@ -28,14 +28,17 @@ void custom_sfx_preload();
 // Undubbed voice lines (vp-settings.ini audio.undubbed_voices): files that play in place of the game's voice lines,
 // one per soundData.cpk ID. Folder: VALKYRIE_CUSTOM_VOICES, else the first `custom-voices` folder found as above.
 // File: vo-<soundData ID>.<ext> (VALKYRIE_TRACE_VOICES=1 logs each voice line's ID as it plays).
-// "" / null when the setting is off or there is no file.
+// Undub (vp-settings.ini audio.undub): the Japanese voice track, vo-<soundData ID>.<ext> files made from the
+// player's Japanese PS1 discs by scripts/undub/make_undub.py. Folder: VALKYRIE_CUSTOM_UNDUB, else the first
+// `custom-undub` folder found as above. A custom voice file (when audio.undubbed_voices is on) overrides Undub.
+// Both switches are read on every call. "" / null when neither has a file for the line.
 std::string custom_voice_file(int cpk_id);
 std::shared_ptr<CustomPcm> custom_voice_open(int cpk_id);
 
 // Generated voices for unvoiced message lines (vp-settings.ini audio.generated_voices, or
 // VALKYRIE_GENERATED_VOICES=1 / 0): uv-<line id>.<ext> in the same folder, the line id being <file>-<msg> as in
 // docs/unvoiced (scripts/unvoiced/gen_unvoiced.py). An optional aliases.tsv ("<line id>\t<line id>") points lines
-// repeated in several scenes at one file. "" when the setting is off or there is no file.
+// repeated in several scenes at one file. "" when the setting is off, audio.undub is on, or there is no file.
 std::string custom_uvoice_file(const std::string &line_id);
 bool custom_uvoice_enabled();
 // True when generated voices could be switched on while running: a voices folder exists (and the environment does
