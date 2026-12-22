@@ -15,11 +15,11 @@
 
 | Area | What remains | Size |
 |---|---|---|
-| Check in play | Fixes not yet seen in a real run: first-choice focus on dialogs such as the Odin artifact prompt; the Event EXP number and its spacing; the Sealed Critical battle functions; the never-die cheat; the unlock cheats on the skills screen, on a story recruit and on an item pickup; the Technical Arts crash; the field-list and battle-callback crash fixes; PS1 music by ear (above all the 15 crossfaded loops); achievements past the Prologue | Small each |
+| Check in play | Fixes not yet seen in a real run: the Event EXP number and its spacing; the Sealed Critical battle functions; the never-die cheat; the unlock cheats on the skills screen, on a story recruit and on an item pickup; the Technical Arts crash; the field-list and battle-callback crash fixes; PS1 music by ear (above all the 15 crossfaded loops); achievements past the Prologue | Small each |
 | Game coverage | Tested: Prologue, New Game opening, first dungeon and its battles, camp, save / load, world map start. Not yet played: later chapters, other dungeons, towns, recruitment, Sending to Valhalla, the endings, the Seraphic Gate | Large |
 | Deferred bugs | Battle victory sometimes stalls (put off by the player) | Small to medium |
 | Looks | Battle attack names look bold; Extras product names centred instead of left-aligned | Small |
-| Menus | Display Settings button in Options (needs button art or a text overlay); Tips screen buttons by keyboard / controller; touch dialogs inside pad scenes (such as "Skip opening?") need a tap | Small |
+| Menus | First-choice focus on dialogs such as the Odin artifact prompt still does not work (reported 2026-12-22; later); Display Settings button in Options (needs button art or a text overlay); Tips screen buttons by keyboard / controller; touch dialogs inside pad scenes (such as "Skip opening?") need a tap | Small |
 | Frame pacing | World map animations, to be checked in a window | Small to medium |
 | Widescreen | True aspect ratio is not a simple switch (only 3D objects follow the field width); would need a hack across the field background, scrolling, culling, battles and the world map. Waiting on a decision | Large |
 | Code quality | 1,578 Ghidra decompiles to re-translate with asm2c; 98 functions with unsupported instructions; about 120 placeholders | Large, mostly mechanical |
