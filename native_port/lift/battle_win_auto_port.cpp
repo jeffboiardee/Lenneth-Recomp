@@ -6,6 +6,8 @@
 // which it asks IsButtonAny (ELF 0x3278a0). While Action runs in one of them, the time spent in that state is measured
 // on the 60 Hz frame clock (valkyrie_movie_frames: Action itself runs twice per frame) and IsButtonAny answers yes once
 // it is up.
+// The screen's confirm click (CMenuManager::SoundPlay(2), ELF 0x327878, which Action plays when a prompt moves on) is
+// muted, whether the prompt moved on by itself or by a tap.
 // VALKYRIE_TRACE_BATTLEWIN=1 logs the states and the questions.
 #include <cstdint>
 #include <cstdio>
@@ -104,6 +106,12 @@ lift_x01 hook_any(LIFT_ARGS) {
     return r;
 }
 
+void *g_orig_sound = nullptr;
+lift_x01 hook_sound(LIFT_ARGS) {
+    if (g_in_action && static_cast<std::int32_t>(a0) == 2) return lift_x01{0, 0};
+    return call_orig(g_orig_sound, a0, a1, a2, a3, a4, a5, a6, a7);
+}
+
 }  // namespace
 
 void valkyrie_battle_win_auto_install() {
@@ -112,4 +120,5 @@ void valkyrie_battle_win_auto_install() {
     installed = true;
     install(0x34d1ecUL, &g_orig_action, reinterpret_cast<void *>(&hook_action));  // CMenuBattleWinMain::Action
     install(0x3278a0UL, &g_orig_any, reinterpret_cast<void *>(&hook_any));        // CMenuManager::IsButtonAny
+    install(0x327878UL, &g_orig_sound, reinterpret_cast<void *>(&hook_sound));    // CMenuManager::SoundPlay
 }

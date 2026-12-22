@@ -202,7 +202,7 @@ const Select kAspectSelect = {"Aspect Ratio", kAspects, kAspectCount, host_windo
 const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
-      {"cheats.unlimited_hp_mp_exp", false, "Infinite DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
+      {"cheats.unlimited_hp_mp_exp", false, "Infinite DME, MP and EXP", "Unlimited stats for the team during battle."},
       {"cheats.win_battle", false, "Auto-Win Button",
        "Press F9 or right analog (R3) for immediate victory.", win_get, win_set}},
      3},

@@ -22,6 +22,7 @@
 // The hooks replace the function table entries on the first CPK load, so they only exist when the setting is on or
 // VALKYRIE_TRACE_UVOICE=1 (which logs every message started: its id, whether voiced, a file if found, its text;
 // VALKYRIE_TRACE_UVOICE=2 adds every CPK load, decode and MessageEnd).
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -127,8 +128,15 @@ void stop_voice(const char *why) {
     valkyrie::audio::stop(valkyrie::audio::kGeneratedVoice);
 }
 
-// CVPDataBase (the singleton behind the pointer at 0xac0c98) +0xc: the voice volume setting, 0..100.
-float voice_volume() {
+// CVPDataBase (the singleton behind the pointer at 0xac0c98) +0xc: the voice volume setting, 0..100, as the gain the
+// game's own voice lines get: its square root (0.707 at 50, as the CRI voices are played), then kGeneratedBoost, as the
+// generated files are a few dB quieter on average than the game's (peaks past full scale go to the mixer's limiter).
+float voice_setting();
+constexpr float kGeneratedBoost = 1.58f;  // +4 dB
+float voice_volume() { return std::sqrt(voice_setting()) * kGeneratedBoost; }
+
+// The setting as 0..1.
+float voice_setting() {
     std::uint64_t slot = 0;
     std::memcpy(&slot, &LIFT_DATA_AT(0xac0c98UL), sizeof slot);
     const auto *db = slot != 0 ? *reinterpret_cast<const unsigned char *const *>(slot) : nullptr;
@@ -138,11 +146,36 @@ float voice_volume() {
     return v < 0 ? 0.0f : (v > 100 ? 1.0f : static_cast<float>(v) / 100.0f);
 }
 
-// The message's bytes up to its terminator (at most 4 KiB, as the generator reads them).
+// The message's bytes up to its terminator (at most 4 KiB). Control-code parameters may hold 0 bytes
+// (`\x0bsp\x00`, the portrait index of `\x0bcd\x00\x00Name\n`), so they are skipped as the generator's
+// message_end (scripts/unvoiced/gen_unvoiced.py) does.
 std::string message_bytes(const unsigned char *p) {
     std::string s;
     if (p == nullptr) return s;
-    for (std::size_t i = 0; i < 4096 && p[i] != 0; ++i) s.push_back(static_cast<char>(p[i]));
+    constexpr std::size_t kMax = 4096;
+    std::size_t i = 0;
+    while (i < kMax && p[i] != 0) {
+        std::size_t len = 1;
+        if (p[i] == 0x0b) {
+            if (p[i + 1] == 0 || p[i + 2] == 0) break;
+            const char code[3] = {static_cast<char>(p[i + 1]), static_cast<char>(p[i + 2]), 0};
+            len = 3;
+            if (!std::strcmp(code, "cd") || !std::strcmp(code, "vr")) {
+                len += 2;
+            } else if (!std::strcmp(code, "sp") || !std::strcmp(code, "wt") || !std::strcmp(code, "wi") ||
+                       !std::strcmp(code, "rg") || !std::strcmp(code, "cr")) {
+                len += 1;
+            } else if (!std::strcmp(code, "co") && p[i + 3] < 0x20) {
+                len += 1;
+            }
+        } else if (p[i] == 0x0c) {
+            if (p[i + 1] == 0) break;
+            len = 2;
+        }
+        if (i + len > kMax) break;
+        s.append(reinterpret_cast<const char *>(p + i), len);
+        i += len;
+    }
     return s;
 }
 

@@ -60,9 +60,30 @@ def message_table(d):
         start = data + off
         if start >= len(d):
             continue
-        end = d.find(b'\0', start)
-        out.append((mid, d[start:end if end >= 0 else len(d)]))
+        out.append((mid, d[start:message_end(d, start)]))
     return out
+
+
+def message_end(d, i):
+    """The message's end: its NUL terminator, skipping control-code parameters (which may hold 0 bytes, such as
+    `\\x0bsp\\x00` or the portrait index of `\\x0bcd\\x00\\x00Name\\n`). The runtime reader in
+    native_port/lift/unvoiced_voice_port.cpp (message_bytes) follows the same rules."""
+    n = len(d)
+    while i < n and d[i] != 0:
+        if d[i] == 0x0b:
+            code = d[i + 1:i + 3]
+            i += 3
+            if code in (b'cd', b'vr'):
+                i += 2
+            elif code in ONE_BYTE:
+                i += 1
+            elif code == b'co' and i < n and d[i] < 0x20:
+                i += 1
+        elif d[i] == 0x0c:
+            i += 2
+        else:
+            i += 1
+    return min(i, n)
 
 
 ONE_BYTE = {b'sp', b'wt', b'wi', b'rg', b'cr'}
@@ -99,8 +120,14 @@ def parse(s):
                     e = n if e < 0 else e
                     speaker = s[i + 2:e].decode('utf-8', 'replace').strip()
                     i = e + 1
-                elif i < n and s[i] < 0x20:
-                    i += 1
+                else:
+                    # a portrait index (2 bytes), then usually "Name\n"
+                    i += 2
+                    e = s.find(b'\n', i)
+                    name = s[i:e] if 0 <= e - i <= 40 else b''
+                    if name and b'\x0b' not in name and b'\xe3\x80\x8c' not in name:
+                        speaker = name.decode('utf-8', 'replace').strip()
+                        i = e + 1
             # ct (centre) and unknown codes take no parameter
             continue
         if c == 0x0c:

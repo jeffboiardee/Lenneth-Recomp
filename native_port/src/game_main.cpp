@@ -732,6 +732,26 @@ void dispatch_key(int key, bool pressed) {
                      g_frame_no, key, pressed ? "down" : "up", pad_scene, pad_mode(), bm != nullptr,
                      battle_menu_open(), battle_tutorial_open(), valkyrie_pad_nav_has_buttons());
     }
+    // Until the title screen first appears (the logos and the opening credits before it), every key and controller
+    // button is a tap in the middle of the screen, which skips them as on the phone. The release goes there too.
+    {
+        static bool title_seen = false;
+        static int tapping = -1;  // the key whose tap is held down
+        if (!title_seen && title_menu_active()) title_seen = true;
+        if (pressed && !title_seen && tapping < 0) {
+            tapping = key;
+            dispatch_touch(0, 0, g_view_width / 2.0f, g_view_height / 2.0f);
+            return;
+        }
+        if (key == tapping) {
+            if (!pressed) {
+                tapping = -1;
+                dispatch_touch(2, 0, g_view_width / 2.0f, g_view_height / 2.0f);
+            }
+            return;
+        }
+        if (!title_seen) return;  // a second key while one tap is held
+    }
     // World map "tap to listen for the next destination" (WldMap::SeqStartButtonWait, ELF 0x4d4524, pad mode 9): it
     // waits for WldMap::Ctrl's trigger bit 0x80 (square, the controller's X), which a tap also sends. Any face button
     // and Start (Space) answer it, as X.
