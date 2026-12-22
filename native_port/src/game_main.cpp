@@ -52,6 +52,7 @@ void valkyrie_pad_nav_menu_opened();
 void valkyrie_field_select_new_frame();
 void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.json write-back
 bool valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: the win button (cheats.win_battle), in a battle
+bool valkyrie_settings_pages_turn(int dir);  // lift/camp_settings_menu_port.cpp: false when no settings page is open
 bool valkyrie_field_select_open();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -714,6 +715,16 @@ void dispatch_key(int key, bool pressed) {
         if (as_x[key & 0xff]) {
             if (!pressed) as_x[key & 0xff] = false;
             valkyrie_virtual_pad_controller_key(1007, pressed);
+            return;
+        }
+    }
+    // The settings pages (Options > Cheats & Unlocks / Voices & Display): PageUp / L1 / L2 and PageDown / R1 / R2 turn
+    // to the previous / next page; the release is swallowed too.
+    if (key == 22 || key == 14 || key == 25 || key == 15) {
+        static bool turned[256] = {};
+        if (pressed) turned[key] = valkyrie_settings_pages_turn(key == 22 || key == 14 ? -1 : 1);
+        if (turned[key]) {
+            if (!pressed) turned[key] = false;
             return;
         }
     }

@@ -141,8 +141,8 @@ const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
       {"cheats.unlimited_hp_mp_exp", false, "Unlimited DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
-      {"cheats.win_battle", false, "Auto-Win Button",
-       "Press F9 or the right analog button (R3) to|immediately win the battle.", win_get, win_set}},
+      {"cheats.win_battle", false, "Win Battle Button",
+       "Press F9 or right analog button (R3) to win immediately.", win_get, win_set}},
      3},
     {"Unlocks",
      {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
@@ -162,9 +162,9 @@ const Page kVoicePages[] = {
       {"display.filter", false, "Sharp Pixels", "Crisp, even pixels. Applied on game restart.", sharp_get, sharp_set}},
      3},
     {"Voices",
-     {{"audio.undub", false, "Enable Undub",
+     {{"audio.undub", false, "Japanese Voices",
        "Use the original Japanese voice track instead|(not compatible with Generated Voices).", nullptr, undub_set},
-      {"audio.undubbed_voices", false, "Custom Voices", "Your own voice files (custom-voices folder) come first."},
+      {"audio.undubbed_voices", false, "Custom Voices", "Use your own voice files (custom-voices folder)."},
       {"audio.generated_voices", false, "Generated Voices", "Additional spoken voices for unvoiced lines.", nullptr,
        generated_set}},
      3},
@@ -383,8 +383,8 @@ void show_title(void *dlc) {
     char text[64];
     std::snprintf(text, sizeof text, "%s  (%d/%d)", page().title, g_page + 1, page_count());
     if (g_title_text < 0) {
-        g_title_text = label_button(title, "root", "camp_title_sts", text, 36, 0xffffffffu, true,
-                                    0xff3c2a1au, 0);
+        g_title_text = label_button(title, "root", "camp_title_sts", text, 36, 0xff3a3a44u, false,
+                                    0xffffffffu, 0);  // dark grey, a light shadow (like the screens' title art)
     } else {
         CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(title),
                                       reinterpret_cast<const char *>(static_cast<long>(g_title_text)), "%s", text);
@@ -566,24 +566,34 @@ void exclusive_switches(void *dlc) {
     was[1] = voices && switch_on(dlc, kGeneratedRow);
 }
 
-// Next Page acts as the game's IsTrigger says (lift/pad_nav_port.cpp): for a tap, on touch-down; for keyboard and
-// controller navigation, only on confirm (focusing it presses it, to show the focus, but does not count). The game's
-// own modeItem then must not see the press (it would open the shop): the button is inactive for that call.
-lift_x01 hook_mode_item(LIFT_ARGS) {
-    void *self = reinterpret_cast<void *>(a0);
-    if (self == g_dlc) exclusive_switches(self);
-    auto *next = self == g_dlc ? static_cast<unsigned char *>(get<void *>(self, kTopButtons + 8 * 6)) : nullptr;
-    if (next == nullptr || lift_fcall(kIsTrigger, next) == 0) {
-        return call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
-    }
+int g_turn = 0;  // a page turn asked by PageUp / PageDown / L1 / R1 / L2 / R2, done in the next modeItem
+
+void turn_page(void *self, int dir) {
     save_page(self);
-    g_page = (g_page + 1) % page_count();
+    g_page = (g_page + dir + page_count()) % page_count();
     fill_page(self);
     show_values(self);
     lift_fcall(kSoundPlay, 0);
     lift_fcall(kUpdateItemList, self);
     show_title(self);
     if (g_trace) std::fprintf(stderr, "camp settings: page %d (%s)\n", g_page, page().title);
+}
+
+// Next Page acts as the game's IsTrigger says (lift/pad_nav_port.cpp): for a tap, on touch-down; for keyboard and
+// controller navigation, only on confirm (focusing it presses it, to show the focus, but does not count). The game's
+// own modeItem then must not see the press (it would open the shop): the button is inactive for that call.
+lift_x01 hook_mode_item(LIFT_ARGS) {
+    void *self = reinterpret_cast<void *>(a0);
+    if (self == g_dlc) exclusive_switches(self);
+    if (self == g_dlc && g_turn != 0) {
+        turn_page(self, g_turn);
+        g_turn = 0;
+    }
+    auto *next = self == g_dlc ? static_cast<unsigned char *>(get<void *>(self, kTopButtons + 8 * 6)) : nullptr;
+    if (next == nullptr || lift_fcall(kIsTrigger, next) == 0) {
+        return call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
+    }
+    turn_page(self, 1);
     const unsigned char active = next[6];
     next[6] = 0;
     const lift_x01 r = call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
@@ -596,6 +606,14 @@ lift_x01 hook_mode_item(LIFT_ARGS) {
 // For the pad navigation (lift/pad_nav_port.cpp): the settings pages' Next Page button.
 bool camp_settings_nav_is_next_page(const void *ssae) {
     return g_dlc != nullptr && ssae != nullptr && ssae == get<void *>(g_dlc, kTopButtons + 8 * 6);
+}
+
+// PageUp / L1 / L2 (dir -1) and PageDown / R1 / R2 (+1) on a settings page (src/game_main.cpp): false when none is
+// open (the key then does what it did).
+bool valkyrie_settings_pages_turn(int dir) {
+    if (g_dlc == nullptr) return false;
+    g_turn = dir;
+    return true;
 }
 
 void valkyrie_camp_settings_frame() {
