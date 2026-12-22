@@ -1,5 +1,5 @@
 {
-  "_comment": "Most switches below can also be changed in game: Camp > Options > More Settings (pages of switches like the Extras screen; Next Page goes through them). Copy this file to vp-settings.json (beside the game, or in this folder) and change what you like. Every key is optional: a key left out keeps the game's own setting. Keys starting with _ are notes. A setting changed in game (Settings, Extras, fullscreen, aspect ratio) is written back to vp-settings.json. Set VALKYRIE_SETTINGS to use another file.",
+  "_comment": "Most switches below can also be changed in game: Options > More Settings, on the title screen or in the camp (pages of switches like the Extras screen; Next Page goes through them). Copy this file to vp-settings.json (beside the game, or in this folder) and change what you like. Every key is optional: a key left out keeps the game's own setting. Keys starting with _ are notes. A setting changed in game (Settings, Extras, fullscreen, aspect ratio) is written back to vp-settings.json. Set VALKYRIE_SETTINGS to use another file.",
 
   "options": {
     "_comment": "The in-game Settings screen. text_speed: slow, normal, fast, instant. Volumes 0-100. gamepad: simple, classic (classic reverses the confirm and cancel buttons, as on the PS1).",

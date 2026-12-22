@@ -1,6 +1,8 @@
 // Camp settings pages: vp-settings.json switches in the camp's Options menu, shown with the Extras screen's slide
 // toggles.
 //
+// Title > Options gets one too: the Extras slot, switched off there, switched on and moved below Achievements.
+//
 // Camp > Options gets a "More Settings" button in the free place right of Licenses. It is the menu's own hidden
 // button slot 2 (CMenuOption +0x100: the bookstore / cloud button, hidden in the camp by InitCamp), shown, moved and
 // relabelled: its label art (part camp_txt_list_invo) is hidden and a text part of our own is added on the button
@@ -218,6 +220,7 @@ constexpr unsigned long kOptBook = 0x100;     // slot 2: our button
 constexpr unsigned long kOptExtras = 0x110;   // slot 4
 constexpr unsigned long kOptLicense = 0x120;  // slot 6
 
+void *g_orig_init_title = nullptr;
 void *g_orig_init_camp = nullptr, *g_orig_option_update = nullptr, *g_orig_option_dtor = nullptr;
 void *g_camp_options = nullptr;  // the camp's CMenuOption while it exists
 bool g_pending = false;          // the next CMenuDLC is the settings page
@@ -227,6 +230,16 @@ bool released(const void *btn) {
     return b != nullptr && b[6] != 0 && b[5] != 0 && b[0xc] != 0;  // StInfoSSAE::IsRelease
 }
 
+void show_button(void *btn, float x, float y) {
+    lift_fcall(kSetPos, btn, x, y);
+    lift_fcall(kSetDisp, btn, 1);
+    lift_fcall(kSetAutoButtonAnime, btn, 1, 0);
+    static_cast<unsigned char *>(btn)[5] = 1;
+    static_cast<unsigned char *>(btn)[6] = 1;
+    lift_fcall(kSetPrio, btn, 10120);
+    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", "More Settings", 32, 0xff2e2e3au);
+}
+
 lift_x01 hook_init_camp(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_init_camp, a0, a1, a2, a3, a4, a5, a6, a7);
     void *self = reinterpret_cast<void *>(a0);
@@ -234,20 +247,39 @@ lift_x01 hook_init_camp(LIFT_ARGS) {
     void *extras = get<void *>(self, kOptExtras);
     void *license = get<void *>(self, kOptLicense);
     if (ours == nullptr || extras == nullptr || license == nullptr) return r;
-    lift_fcall(kSetPos, ours, get<float>(extras, 0x3c), get<float>(license, 0x40));
-    lift_fcall(kSetDisp, ours, 1);
-    lift_fcall(kSetAutoButtonAnime, ours, 1, 0);
-    static_cast<unsigned char *>(ours)[5] = 1;
-    static_cast<unsigned char *>(ours)[6] = 1;
-    lift_fcall(kSetPrio, ours, 10120);
-    label_button(ours, "camp_btn_list_l02", "camp_txt_list_invo", "More Settings", 32, 0xff2e2e3au);
+    show_button(ours, get<float>(extras, 0x3c), get<float>(license, 0x40));
     g_camp_options = self;
     if (g_trace) dump_parts("options button", ours);
     return r;
 }
 
+// Title > Options: the Extras slot (+0x110, switched off there by InitTitle) is switched on, moved to the free
+// place below Achievements (the Licenses slot's place, also unused on the title) and relabelled; the game's own
+// update then opens the Extras screen for it, which the CMenuDLC constructor hook puts in settings mode.
+void *g_title_options = nullptr;  // the title's CMenuOption while it exists
+
+lift_x01 hook_init_title(LIFT_ARGS) {
+    const lift_x01 r = call_orig(g_orig_init_title, a0, a1, a2, a3, a4, a5, a6, a7);
+    void *self = reinterpret_cast<void *>(a0);
+    void *ours = get<void *>(self, kOptExtras);
+    void *left = get<void *>(self, 0xf8);       // slot 1, Settings: the left column
+    void *license = get<void *>(self, kOptLicense);
+    if (ours == nullptr || left == nullptr || license == nullptr) return r;
+    show_button(ours, get<float>(left, 0x3c), get<float>(license, 0x40));
+    g_title_options = self;
+    if (g_trace) dump_parts("title options button", ours);
+    return r;
+}
+
 lift_x01 hook_option_update(LIFT_ARGS) {
     void *self = reinterpret_cast<void *>(a0);
+    if (self == g_title_options && released(get<void *>(self, kOptExtras))) {
+        g_pending = true;  // the game opens the Extras screen
+        const lift_x01 r = call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
+        g_pending = false;
+        if (g_trace) std::fprintf(stderr, "camp settings: More Settings pressed (title)\n");
+        return r;
+    }
     if (self != g_camp_options || !released(get<void *>(self, kOptBook))) {
         return call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
     }
@@ -267,6 +299,7 @@ lift_x01 hook_option_update(LIFT_ARGS) {
 
 lift_x01 hook_option_dtor(LIFT_ARGS) {
     if (reinterpret_cast<void *>(a0) == g_camp_options) g_camp_options = nullptr;
+    if (reinterpret_cast<void *>(a0) == g_title_options) g_title_options = nullptr;
     return call_orig(g_orig_option_dtor, a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
@@ -430,6 +463,7 @@ void valkyrie_camp_settings_frame() {
     static bool installed = false;
     if (installed) return;
     installed = true;
+    install(0x32c64cUL, &g_orig_init_title, reinterpret_cast<void *>(&hook_init_title));        // CMenuOption::InitTitle
     install(0x32c7fcUL, &g_orig_init_camp, reinterpret_cast<void *>(&hook_init_camp));          // CMenuOption::InitCamp
     install(0x32cd14UL, &g_orig_option_update, reinterpret_cast<void *>(&hook_option_update));  // CMenuOption::update
     install(0x32caa8UL, &g_orig_option_dtor, reinterpret_cast<void *>(&hook_option_dtor));      // CMenuOption::~
