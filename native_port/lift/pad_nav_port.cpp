@@ -46,6 +46,7 @@ void movie_gallery_nav_default_taken();
 int settings_nav_switch(const void *ssae, int dir);
 bool sound_mode_nav_arrow(const void *ssae, int dir);
 const void *sound_mode_nav_default();
+bool camp_settings_nav_is_next_page(const void *ssae);  // lift/camp_settings_menu_port.cpp
 void sound_mode_nav_default_taken();
 
 namespace {
@@ -274,6 +275,16 @@ const Button *step_direction(const Button &from, int dir) {
                                 (back->cy - from.cy) * (dir == 1 ? -1.0f : dir == 2 ? 1.0f : 0.0f);
             if (along > 0) return back;
         }
+    }
+    // The settings pages' Next Page (bottom right): Up goes back to the list (its lowest switch on screen), not to the
+    // Back button straight above it.
+    if (dir == 1 && camp_settings_nav_is_next_page(from.ssae)) {
+        const Button *row = nullptr;
+        for (const Button &b : g_buttons) {
+            if (b.ssae == from.ssae || !navigable(b) || b.cy >= from.cy || b.cy < 120.0f) continue;
+            if (row == nullptr || b.cy > row->cy) row = &b;
+        }
+        if (row != nullptr) return row;
     }
     const float ux = dir == 3 ? -1.0f : dir == 4 ? 1.0f : 0.0f;
     const float uy = dir == 1 ? -1.0f : dir == 2 ? 1.0f : 0.0f;  // y grows downwards

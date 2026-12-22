@@ -1,9 +1,9 @@
 // Camp settings pages: vp-settings.json switches in the camp's Options menu, shown with the Extras screen's slide
 // toggles.
 //
-// Title > Options gets one too: the Extras slot, switched off there, switched on and moved below Achievements.
+// The button reads "Cheats & More". Title > Options gets one too: the Extras slot, switched off there, switched on and moved below Achievements.
 //
-// Camp > Options gets a "More Settings" button in the free place right of Licenses. It is the menu's own hidden
+// Camp > Options gets a "Cheats & More" button in the free place right of Licenses. It is the menu's own hidden
 // button slot 2 (CMenuOption +0x100: the bookstore / cloud button, hidden in the camp by InitCamp), shown, moved and
 // relabelled: its label art (part camp_txt_list_invo) is hidden and a text part of our own is added on the button
 // body (StInfoSSAE::AddFont with a text slot configured as setFontConfig would, then SetString).
@@ -40,6 +40,7 @@ int valkyrie_target_fps();                // app_delegate_port.cpp
 void valkyrie_set_target_fps(int fps);    // app_delegate_port.cpp
 void valkyrie_unlock_cheats_refresh();    // cheat_unlock_port.cpp
 void valkyrie_collection_unlock_apply();  // collection_unlock_port.cpp
+bool valkyrie_cheat_win_enabled();        // vp_settings_game_port.cpp
 
 namespace {
 
@@ -115,28 +116,31 @@ bool sharp_get() {
     return vp_settings_string("display.filter", &v) && v == "sharp";
 }
 void sharp_set(bool on) { vp_settings_set_string("display.filter", on ? "sharp" : "nearest"); }
+bool win_get() { return valkyrie_cheat_win_enabled(); }
+void win_set(bool on) { vp_settings_set_bool("cheats.win_battle", on); }
 
 const Page kPages[] = {
-    {"Cheats",
+    {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
       {"cheats.unlimited_hp_mp_exp", false, "Unlimited DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
-      {"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
+      {"cheats.win_battle", false, "Enable Win Button", "In battle, F9 or R3 wins at once.", win_get, win_set}},
+     3},
+    {"Unlocks",
+     {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
       {"cheats.unlock_all_abilities", false, "All Abilities", "Every skill at its top level. Saves keep yours."},
-      {"cheats.unlock_all_items", false, "All Items", "99 of every item. Saves keep your inventory."}},
+      {"cheats.unlock_all_items", false, "All Items", "99 of every item. Saves keep your inventory."},
+      {"cheats.unlock_movie_gallery", true, "All Movies", "Unlock every movie in the Movie Gallery."},
+      {"cheats.unlock_voice_gallery", true, "All Voice Lines", "Unlock every line in the Voice Collection."}},
      5},
-    {"Collection and Voices",
-     {{"cheats.unlock_movie_gallery", true, "All Movies", "Every movie in the Movie Gallery."},
-      {"cheats.unlock_voice_gallery", true, "All Voice Lines", "Every line in the Voice Collection."},
-      {"audio.undubbed_voices", false, "Custom Voices", "Your own voice files (custom-voices folder)."},
-      {"audio.generated_voices", false, "Generated Voices", "Voices for lines the game leaves silent."}},
-     4},
-    {"Display",
-     {{"display.window_mode", false, "Fullscreen", "Fill the screen (F11 also switches).", fullscreen_get,
+    {"Voices and Display",
+     {{"audio.undubbed_voices", false, "Custom Voices", "Your own voice files (custom-voices folder)."},
+      {"audio.generated_voices", false, "Generated Voices", "Additional spoken voices for unvoiced lines."},
+      {"display.window_mode", false, "Fullscreen", "Fill the screen (F11 also switches).", fullscreen_get,
        fullscreen_set},
       {"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
        fps60_set},
-      {"display.filter", false, "Sharp Pixels", "Crisp, even pixels. From the next start.", sharp_get, sharp_set}},
-     3},
+      {"display.filter", false, "Sharp Pixels", "Crisp, even pixels. Applied on game restart.", sharp_get, sharp_set}},
+     5},
 };
 constexpr int kPageCount = sizeof kPages / sizeof kPages[0];
 
@@ -157,6 +161,7 @@ constexpr unsigned long kSetAutoButtonAnime = 0x2e7fccUL;  // StInfoSSAE::SetAut
 constexpr unsigned long kSetPrio = 0x2e7644UL;             // StInfoSSAE::SetPrio(int)
 constexpr unsigned long kSoundPlay = 0x327878UL;           // CMenuManager::SoundPlay(int)
 constexpr unsigned long kUpdateItemList = 0x33622cUL;      // CMenuDLC::updateItemList()
+constexpr unsigned long kIsTrigger = 0x2e8044UL;           // StInfoSSAE::IsTrigger (hand-ported in pad_nav_port.cpp)
 
 void hide_part(void *btn, const char *part) {
     void *sprite = get<void *>(btn, 0x30);
@@ -237,7 +242,7 @@ void show_button(void *btn, float x, float y) {
     static_cast<unsigned char *>(btn)[5] = 1;
     static_cast<unsigned char *>(btn)[6] = 1;
     lift_fcall(kSetPrio, btn, 10120);
-    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", "More Settings", 32, 0xff2e2e3au);
+    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", "Cheats & More", 32, 0xff2e2e3au);
 }
 
 lift_x01 hook_init_camp(LIFT_ARGS) {
@@ -277,7 +282,7 @@ lift_x01 hook_option_update(LIFT_ARGS) {
         g_pending = true;  // the game opens the Extras screen
         const lift_x01 r = call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
         g_pending = false;
-        if (g_trace) std::fprintf(stderr, "camp settings: More Settings pressed (title)\n");
+        if (g_trace) std::fprintf(stderr, "camp settings: Cheats & More pressed (title)\n");
         return r;
     }
     if (self != g_camp_options || !released(get<void *>(self, kOptBook))) {
@@ -293,7 +298,7 @@ lift_x01 hook_option_update(LIFT_ARGS) {
     put(self, kOptBook, ours);
     put(self, kOptExtras, extras);
     g_pending = false;
-    if (g_trace) std::fprintf(stderr, "camp settings: More Settings pressed\n");
+    if (g_trace) std::fprintf(stderr, "camp settings: Cheats & More pressed\n");
     return r;
 }
 
@@ -380,6 +385,8 @@ lift_x01 hook_dlc_ctor(LIFT_ARGS) {
     }
     const lift_x01 r = call_orig(g_orig_dlc_ctor, a0, a1, a2, a3, a4, a5, a6, a7);
     if (reinterpret_cast<void *>(a0) == g_dlc) {
+        fill_page(g_dlc);
+        lift_fcall(kUpdateItemList, g_dlc);
         g_title_text = -1;
         show_title(g_dlc);
         if (void *next = get<void *>(g_dlc, kTopButtons + 8 * 6)) {
@@ -414,7 +421,18 @@ lift_x01 hook_get_item_info(LIFT_ARGS) {
                          s1 ? s1 : "-", s2 ? s2 : "-", get<int>(item, 0x18), get<int>(item, 0x1c));
         }
     }
+    // The screen makes a board only for each row shown now: all five, so a later page with more rows has its boards;
+    // the constructor hook then lays out the real page.
     fill_page(g_dlc);
+    for (int i = 0; i < 5; ++i) {
+        unsigned char *item = static_cast<unsigned char *>(g_dlc) + kItems + i * kItemSize;
+        if (get<int>(item, 0x18) == 0) {
+            put(item, 0x0, "");
+            put(item, 0x8, "");
+            put(item, 0x10, "");
+            put<int>(item, 0x18, 1);
+        }
+    }
     return lift_x01{0, 0};
 }
 
@@ -434,30 +452,40 @@ lift_x01 hook_cheat_update(LIFT_ARGS) {
     return lift_x01{0, 0};
 }
 
+// Next Page acts as the game's IsTrigger says (lift/pad_nav_port.cpp): for a tap, on touch-down; for keyboard and
+// controller navigation, only on confirm (focusing it presses it, to show the focus, but does not count). The game's
+// own modeItem then must not see the press (it would open the shop): the button is inactive for that call.
 lift_x01 hook_mode_item(LIFT_ARGS) {
     void *self = reinterpret_cast<void *>(a0);
-    if (self == g_dlc) {
-        auto *next = static_cast<unsigned char *>(get<void *>(self, kTopButtons + 8 * 6));
-        if (next != nullptr && next[6] != 0 && next[5] != 0 && next[0xd] != 0) {  // StInfoSSAE::IsTrigger
-            next[0xd] = 0;  // the game does not see it (it would open the shop)
-            save_page(self);
-            g_page = (g_page + 1) % kPageCount;
-            fill_page(self);
-            for (int i = 0; i < 5; ++i) {
-                if (void *board = get<void *>(self, kBoards + 8 * i)) {
-                    static_cast<unsigned char *>(board)[0x84] = g_values[i] ? 1 : 0;
-                }
-            }
-            lift_fcall(kSoundPlay, 0);
-            lift_fcall(kUpdateItemList, self);
-            show_title(self);
-            if (g_trace) std::fprintf(stderr, "camp settings: page %d (%s)\n", g_page, kPages[g_page].title);
+    auto *next = self == g_dlc ? static_cast<unsigned char *>(get<void *>(self, kTopButtons + 8 * 6)) : nullptr;
+    if (next == nullptr || lift_fcall(kIsTrigger, next) == 0) {
+        return call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
+    }
+    save_page(self);
+    g_page = (g_page + 1) % kPageCount;
+    fill_page(self);
+    for (int i = 0; i < 5; ++i) {
+        if (void *board = get<void *>(self, kBoards + 8 * i)) {
+            static_cast<unsigned char *>(board)[0x84] = g_values[i] ? 1 : 0;
         }
     }
-    return call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
+    lift_fcall(kSoundPlay, 0);
+    lift_fcall(kUpdateItemList, self);
+    show_title(self);
+    if (g_trace) std::fprintf(stderr, "camp settings: page %d (%s)\n", g_page, kPages[g_page].title);
+    const unsigned char active = next[6];
+    next[6] = 0;
+    const lift_x01 r = call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
+    next[6] = active;
+    return r;
 }
 
 }  // namespace
+
+// For the pad navigation (lift/pad_nav_port.cpp): the settings pages' Next Page button.
+bool camp_settings_nav_is_next_page(const void *ssae) {
+    return g_dlc != nullptr && ssae != nullptr && ssae == get<void *>(g_dlc, kTopButtons + 8 * 6);
+}
 
 void valkyrie_camp_settings_frame() {
     static bool installed = false;

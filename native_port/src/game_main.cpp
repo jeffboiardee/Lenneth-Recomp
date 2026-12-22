@@ -51,7 +51,7 @@ void valkyrie_pad_nav_touch();
 void valkyrie_pad_nav_menu_opened();
 void valkyrie_field_select_new_frame();
 void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.json write-back
-void valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: cheats.win_battle_key / win_battle_button
+bool valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: the win button (cheats.win_battle), in a battle
 bool valkyrie_field_select_open();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -756,6 +756,15 @@ void dispatch_key(int key, bool pressed) {
     if (key == kHostWinBattleKey) {
         if (pressed) valkyrie_cheat_win_battle();
         return;
+    }
+    // R3 in a battle: the win button, while cheats.win_battle is on.
+    if (key == 241) {
+        static bool as_win = false;
+        if (pressed) as_win = valkyrie_cheat_win_battle();
+        if (as_win) {
+            if (!pressed) as_win = false;
+            return;
+        }
     }
     // L3 / R3 (host codes 240 / 241, not cocos keys): recentre the map screen's camera; never passed on.
     // L3 recentres the map screen's camera; R3 taps its layer button (bottom right), cycling which floors show.
@@ -1519,8 +1528,10 @@ void on_files_dropped(const std::vector<std::string>& paths) {
     }).detach();
 }
 
-// F9: PS1 sound effects on / off, to compare with the Android ones.
+// F9: the win button in a battle while cheats.win_battle is on; otherwise PS1 sound effects on / off, to compare
+// with the Android ones.
 void on_toggle_ps1_sounds() {
+    if (valkyrie_cheat_win_battle()) return;
     if (valkyrie::ps1::cached_count() == 0) {
         set_ps1_status("no PS1 sound effects imported (drop your PS1 disc images on this window)");
         return;

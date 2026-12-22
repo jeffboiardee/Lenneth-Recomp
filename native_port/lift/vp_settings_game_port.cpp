@@ -442,9 +442,23 @@ void valkyrie_cheats_frame() {
     if (cheats().unlimited) apply_unlimited();
 }
 
-// cheats.win_battle_key / cheats.win_battle_button (the host sends kHostWinBattleKey): every enemy still standing
-// falls (DME 0, then Set_DeadPram as when a blow finishes it), and the battle ends as a victory.
-void valkyrie_cheat_win_battle() {
+// cheats.win_battle ("Enable Win Button" in the settings pages), read live. Left out, it is on when a key or button
+// is set in cheats.win_battle_key / win_battle_button (those settings once were the only switch).
+bool valkyrie_cheat_win_enabled() {
+    bool on = false;
+    if (vp_settings_bool("cheats.win_battle", &on)) return on;
+    for (const char *k : {"cheats.win_battle_key", "cheats.win_battle_button"}) {
+        std::string v;
+        if (vp_settings_string(k, &v) && !v.empty()) return true;
+    }
+    return false;
+}
+
+// The win button: F9 / R3 in a battle, or cheats.win_battle_key / win_battle_button (the host sends
+// kHostWinBattleKey), while the switch is on. Every enemy still standing falls (DME 0, then Set_DeadPram as when a
+// blow finishes it), and the battle ends as a victory. False when it did nothing (switch off, or no battle).
+bool valkyrie_cheat_win_battle() {
+    if (!valkyrie_cheat_win_enabled() || !valkyrie_battle_active()) return false;
     int felled = 0;
     each_fighter(1, [&](unsigned char *a) {
         std::uint32_t hp;
@@ -457,4 +471,5 @@ void valkyrie_cheat_win_battle() {
     });
     std::fprintf(stderr, "cheat: win battle (%d enemies felled)\n", felled);
     if (felled > 0 || g_win_countdown == 0) g_win_countdown = 60;
+    return true;
 }
