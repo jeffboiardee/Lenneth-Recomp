@@ -579,8 +579,8 @@ void update_map_camera() {
     }
 }
 
-// World map free movement (WldMap::MainSeq, pad mode 11): the right stick moves like the left one, and L2 is the
-// south button (dispatch_key).
+// World map free movement (WldMap::MainSeq, pad mode 11): the right stick moves like the left one, and L2 / R2 are
+// the south button (dispatch_key).
 bool world_map_nav() { return pad_scene_active() && pad_mode() == 11; }
 
 // The analog stick as last sent to the game (on_left_stick, and on_right_stick on the world map).
@@ -874,12 +874,14 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
-    // World map free movement: L2 (Ctrl) is the south button (A / cross), so the trigger can confirm too.
-    if (key == 14) {
-        static bool as_a = false;
-        if (pressed) as_a = world_map_nav();
-        if (as_a) {
-            if (!pressed) as_a = false;
+    // World map free movement: L2 and R2 (Ctrl / right Ctrl) are the south button (A / cross), so either trigger can
+    // confirm too.
+    if (key == 14 || key == 15) {
+        static bool as_a[2] = {};
+        const int i = key == 15;
+        if (pressed) as_a[i] = world_map_nav();
+        if (as_a[i]) {
+            if (!pressed) as_a[i] = false;
             dispatch_key(147, pressed);
             return;
         }

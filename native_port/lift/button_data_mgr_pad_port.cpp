@@ -4,8 +4,8 @@
 // button's textures are chosen from both on every update), and presses the cursor's button on CJoyPad 5 (circle).
 //
 // The translation (generated/0x4ada94.c, excluded in CMakeLists.txt) is compiled here and wrapped:
-//  - while the keys or a controller are in use in a pad scene, a list that has just appeared with no cursor gets its
-//    first button highlighted (as a first Down press would), so the choice is visible as soon as it opens;
+//  - while the keys or a controller are in use in a pad scene, a list that has just appeared with no cursor shown
+//    gets its first button highlighted (as a first Down press would), so the choice is visible as soon as it opens;
 //  - each call is noted, so game_main swaps controller A and B on their way to the pad while a list is up (the list
 //    confirms on circle, which the controller's B reaches; the other menus confirm on A).
 #include <cstdint>
@@ -69,10 +69,12 @@ lift_x01 button_data_mgr_update_button(uint64_t a0, uint64_t a1, uint64_t a2, ui
             std::fprintf(stderr, "select: frame %d list %p count %ld cursor %d keys %d\n", g_frame, static_cast<void *>(self), count, cursor, keys);
         }
         traced_count = static_cast<int>(count);
-        // Within the window, whenever the list has no cursor (keys and controllers never clear it, so this only
-        // undoes the game's own reset); a cursor the player moved (>= 0) is never touched.
-        if (keys && g_frame - g_fresh_frame <= kHighlightWindow && cursor < 0 && count >= 2) {
-            cursor = 0;
+        // Within the window, whenever the list's cursor is not shown: no cursor (keys and controllers never clear it,
+        // so this only undoes the game's own reset), or a cursor the game placed (Yes in "Exit to World Map?") with
+        // its display flag (+48) off, which the game sets only on an Up / Down press. A cursor the player moved is
+        // shown already and stays where it is.
+        if (keys && g_frame - g_fresh_frame <= kHighlightWindow && (cursor < 0 || self[48] == 0) && count >= 2) {
+            if (cursor < 0 || cursor >= count) cursor = 0;
             std::memcpy(self + 44, &cursor, 4);
             self[48] = 1;
             if (trace) std::fprintf(stderr, "select: frame %d highlighted the first of %ld%s\n", g_frame, count, g_highlighted ? " (again)" : "");
