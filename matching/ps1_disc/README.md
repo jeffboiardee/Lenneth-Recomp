@@ -84,8 +84,8 @@ interpolation, ADSR, reverb). Everything comes from the disc; no save state is n
 
 ## Music (rendered by the sound driver, disc only)
 
-`music/make_music.py <disc image>` renders the 75 Sound Mode tracks into `custom-bgm/` (FLAC with loop tags; see
-`custom-bgm/README.md`). Both discs hold the same music files.
+`music/make_music.py <disc image>` renders the 75 Sound Mode tracks into `custom-ost/` as `bgm-01.flac` ...
+`bgm-75.flac` (FLAC with loop tags; see `custom-ost/README.md`). Both discs hold the same music files.
 
 - Files: `VALKYRIE.BIN` 2212-2291, one per entry of the Android `CCD::changeBGMNo` table (0x8f6bf0, 80 x {file,
   soundData ID}; entry i is file 2212 + i). Android swaps entries 32 and 46 for PSP-era files 1491 / 1490 (on the

@@ -70,10 +70,6 @@ const std::string &ost_dir() {
     static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_OST", "custom-ost");
     return dir;
 }
-const std::string &bgm_dir() {
-    static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_BGM", "custom-bgm");
-    return dir;
-}
 
 // The "key": "value" string pairs of a flat JSON object (nested objects are searched too); enough for a track map.
 std::vector<std::pair<std::string, std::string>> json_pairs(const std::string &text) {
@@ -310,7 +306,7 @@ int custom_ost_track_of_cpk_id(int cpk_id) {
 std::string custom_ost_file(int track) {
     if (track <= 0) return {};
     static const char *const kExt[] = {"mp3", "wav", "flac", "ogg", "MP3", "WAV", "FLAC", "OGG"};
-    for (const std::string *dir : {&ost_dir(), &bgm_dir()}) {
+    for (const std::string *dir : {&ost_dir()}) {
         if (dir->empty()) continue;
         if (std::string f = from_json(*dir, track); !f.empty()) return f;
         for (const char *fmt : {"%s/bgm-%02d.%s", "%s/bgm-%d.%s"}) {
