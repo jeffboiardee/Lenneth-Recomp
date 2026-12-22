@@ -7,7 +7,7 @@ levelled to the game's voices) plus a hard link for every other place that shows
 <out>/manifest.tsv. Resumable: lines whose file exists are skipped. Several worker processes share the work
 (--procs; each loads its own model; device mps or cpu).
 """
-import argparse, csv, hashlib, json, math, os, re, subprocess, sys, tempfile, time
+import argparse, csv, hashlib, json, math, os, re, shutil, subprocess, sys, tempfile, time
 from multiprocessing import Process, Queue
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -70,14 +70,36 @@ def worker(wid, q, done_q, a, voices, device):
             with tempfile.NamedTemporaryFile(suffix='.wav', delete=False, dir=a.out) as tf:
                 tmp = tf.name
             sf.write(tmp, wav, sr)
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp, '-ac', '1', '-ar', '24000', '-c:a', 'libvorbis',
-                            '-q:a', '5', dst + '.part.ogg'], check=True)
+            exe, codec = ogg_encoder()
+            subprocess.run([exe, '-v', 'error', '-y', '-i', tmp, '-ac', '1', '-ar', '24000'] + codec + [dst + '.part.ogg'],
+                           check=True)
             os.replace(dst + '.part.ogg', dst)
             os.remove(tmp)
             done_q.put((rid, True, time.time() - t0, len(wav) / sr))
         except Exception as e:  # keep going; the line is retried on the next run
             done_q.put((rid, False, str(e)[:200], 0))
     done_q.put(None)
+
+
+_encoder = None
+
+
+def ogg_encoder():
+    """An ffmpeg with libvorbis (Homebrew's ffmpeg 9 has none; another install may), else libopus, also in .ogg."""
+    global _encoder
+    if _encoder is None:
+        found = []
+        for exe in [shutil.which('ffmpeg'), '/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg']:
+            if exe and os.path.exists(exe) and exe not in found:
+                found.append(exe)
+        for exe in found:
+            out = subprocess.run([exe, '-hide_banner', '-encoders'], capture_output=True, text=True).stdout
+            if ' libvorbis ' in out:
+                _encoder = (exe, ['-c:a', 'libvorbis', '-q:a', '5'])
+                break
+        else:
+            _encoder = (found[0] if found else 'ffmpeg', ['-c:a', 'libopus', '-b:a', '48k'])
+    return _encoder
 
 
 def main():

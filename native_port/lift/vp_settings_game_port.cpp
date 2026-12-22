@@ -425,7 +425,38 @@ bool valkyrie_cheat_spare_fighter(unsigned char *a) {
 }
 
 namespace {
-int g_win_countdown = 0;  // frames until the felled battle is declared won (the enemies' fall plays first)
+int g_win_countdown = 0;
+
+// Starts the victory as BattlePhageManage (ELF 0x539c14, at 0x53a3c4) does once the last enemy falls: a battle task
+// (one of 127 slots of 176 bytes from battle +1480 +0xc4, in use where battle +0x1b49 + slot is set) that runs
+// ELF 0x547214 after 60 frames, and phase 6. 0x547214 fades the battle music out, loads and starts the victory song
+// (Sound Mode 33) and then goes on to the victory (0x543bf0: phase 7). Not for battle 0x5d (+2304), which the game
+// ends its own way; false then, or when no slot is free.
+bool start_victory(unsigned char *b) {
+    std::int32_t battle_id;
+    std::memcpy(&battle_id, b + 2304, 4);
+    if (battle_id == 0x5d) return false;
+    unsigned char *tasks;
+    std::memcpy(&tasks, b + 1480, 8);
+    if (tasks == nullptr) return false;
+    for (int i = 0; i < 0x7f; ++i) {
+        if (b[0x1b49 + i] != 0) continue;
+        unsigned char *e = tasks + 0xc4 + 176 * i;
+        std::memset(e - 20, 0, 176);
+        b[0x1b49 + i] = 0xff;
+        e[-12] = static_cast<unsigned char>(i + 1);
+        const std::uint16_t zero16 = 0;
+        std::memcpy(e - 11, &zero16, 2);
+        const std::int32_t delay = 60;
+        std::memcpy(e, &delay, 4);
+        const std::uint64_t fn = 0x547214;
+        std::memcpy(e - 20, &fn, 8);
+        const std::int32_t phase = 6;
+        std::memcpy(b + 2500, &phase, 4);
+        return true;
+    }
+    return false;
+}  // frames until the felled battle is declared won (the enemies' fall plays first)
 }  // namespace
 
 // Every frame (valkyrie_settings_frame).
@@ -434,12 +465,17 @@ void valkyrie_cheats_frame() {
         unsigned char *b = valkyrie_battle_active() ? battle_work() : nullptr;
         int phase = -1;
         if (b != nullptr) std::memcpy(&phase, b + 2500, 4);
-        // Phase 7 starts the victory (the battle loop at ELF 0x4faadc then plays it and moves on to 8).
-        if (b != nullptr && phase >= 2 && phase <= 6) {
-            const int win = 7;
-            std::memcpy(b + 2500, &win, 4);
+        if (b != nullptr && phase >= 2 && phase <= 5) {
+            if (start_victory(b)) {
+                std::fprintf(stderr, "cheat: win battle: phase %d -> victory task\n", phase);
+            } else {
+                // Phase 7 starts the victory directly (the battle loop at ELF 0x4faadc then plays it and moves on to
+                // 8), without its music.
+                const int win = 7;
+                std::memcpy(b + 2500, &win, 4);
+                std::fprintf(stderr, "cheat: win battle: phase %d -> victory\n", phase);
+            }
         }
-        std::fprintf(stderr, "cheat: win battle: phase %d -> victory\n", phase);
     }
     if (cheats().unlimited || cheats().never_die) each_fighter(0, refill_fighter);
     // Not on the title screen: no game is loaded there, and the data pointers may name memory the title's menus now
