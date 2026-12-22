@@ -1,8 +1,13 @@
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "native_port/lift/ghidra_shim.h"
 #include "native_port/lift/engine_stubs.h"
 #include "native_port/lift/fn_table.h"
+#include "native_port/src/vp_settings.h"
+
+float valkyrie_view_scale();  // src/game_main.cpp: surface pixels per design unit
 
 // Hand port of VpspCocosDispFrameBufferSprite::create(bool) (vaddr 0x3166fc). Creates the texture the
 // emulated PS1 GPU (xpLibgpu) draws into, backed by a Texture2D (RGB when useAlpha is false's opposite
@@ -13,6 +18,70 @@
 // elsewhere this session, e.g. CommonDialogWindowBase::update).
 
 namespace {
+
+// display.filter in vp-settings.json: how the PS1 picture (drawn by the emulated GPU at fb_disp_w x fb_disp_h,
+// 1440x816) is stretched to the screen. The original uses GL_LINEAR (the "bilinear" choice), which blurs the pixel
+// art; "nearest" (the default) keeps hard pixel edges; "sharp" is sharp-bilinear: each texel keeps a flat centre
+// and only the screen pixels on a texel border blend, so pixels look crisp without uneven widths.
+enum class Filter { kNearest, kSharp, kBilinear };
+
+Filter filter_setting() {
+  std::string v;
+  if (!vp_settings_string("display.filter", &v)) return Filter::kNearest;
+  if (v == "sharp") return Filter::kSharp;
+  if (v == "bilinear" || v == "linear") return Filter::kBilinear;
+  if (v != "nearest") std::fprintf(stderr, "vp-settings: display.filter \"%s\" unknown, using nearest\n", v.c_str());
+  return Filter::kNearest;
+}
+
+// Same attributes and varyings as cocos2d's positionTextureColor_noMVP shader (the sprite's default), with a
+// sharp-bilinear fragment stage. The texture size and the screen pixels per texel are fixed for the run (the
+// surface size is chosen at start), so they are baked in as constants. GLProgram prepends the CC_ uniforms.
+const char kSharpVert[] =
+    "attribute vec4 a_position;\n"
+    "attribute vec2 a_texCoord;\n"
+    "attribute vec4 a_color;\n"
+    "varying lowp vec4 v_fragmentColor;\n"
+    "varying highp vec2 v_texCoord;\n"
+    "void main() {\n"
+    "  gl_Position = CC_PMatrix * a_position;\n"
+    "  v_fragmentColor = a_color;\n"
+    "  v_texCoord = a_texCoord;\n"
+    "}\n";
+
+std::string sharp_frag(int tex_w, int tex_h, float scale_x, float scale_y) {
+  char buf[1024];
+  std::snprintf(buf, sizeof buf,
+                "varying lowp vec4 v_fragmentColor;\n"
+                "varying highp vec2 v_texCoord;\n"
+                "const highp vec2 kTexSize = vec2(%d.0, %d.0);\n"
+                "const highp vec2 kScale = vec2(%.6f, %.6f);\n"  // screen pixels per texel, at least 1
+                "void main() {\n"
+                "  highp vec2 texel = v_texCoord * kTexSize;\n"
+                "  highp vec2 base = floor(texel);\n"
+                "  highp vec2 off = texel - base - 0.5;\n"
+                "  highp vec2 edge = 0.5 - 0.5 / kScale;\n"
+                "  off = (off - clamp(off, -edge, edge)) * kScale + 0.5;\n"
+                "  gl_FragColor = v_fragmentColor * texture2D(CC_Texture0, (base + off) / kTexSize);\n"
+                "}\n",
+                tex_w, tex_h, scale_x, scale_y);
+  return buf;
+}
+
+void use_sharp_shader(Sprite *sprite, int tex_w, int tex_h, float scale_x, float scale_y) {
+  if (scale_x < 1.0f) scale_x = 1.0f;
+  if (scale_y < 1.0f) scale_y = 1.0f;
+  const std::string frag = sharp_frag(tex_w, tex_h, scale_x, scale_y);
+  // cocos2d::GLProgram::createWithByteArrays(const char*, const char*) (autoreleased; compile + link).
+  void *program = reinterpret_cast<void *(*)(const char *, const char *)>(lift_resolve(0x76a148UL))(kSharpVert,
+                                                                                                     frag.c_str());
+  if (program == nullptr) {
+    std::fprintf(stderr, "vp-settings: display.filter sharp: shader failed, using bilinear\n");
+    return;
+  }
+  // cocos2d::Node::setGLProgram(GLProgram*): wraps it in a GLProgramState the sprite keeps.
+  reinterpret_cast<void (*)(void *, void *)>(lift_resolve(0x6ff680UL))(sprite, program);
+}
 
 void *vtable_slot(void *obj, unsigned long offset) {
   return reinterpret_cast<void *>(*reinterpret_cast<unsigned long *>(obj) + offset);
@@ -73,6 +142,11 @@ Sprite *vpsp_cocos_disp_frame_buffer_sprite_create_impl(bool use_rgb) {
   unsigned char tex_params[16];
   std::memcpy(tex_params, reinterpret_cast<void *>(&_DAT_009ca830), 8);
   std::memcpy(tex_params + 8, reinterpret_cast<void *>(&_UNK_009ca838), 8);
+  const Filter filter = filter_setting();
+  if (filter == Filter::kNearest) {
+    const unsigned nearest[2] = {0x2600, 0x2600};  // GL_NEAREST min / mag (the original: GL_LINEAR)
+    std::memcpy(tex_params, nearest, sizeof nearest);
+  }
   cocos2d_Texture2D_setTexParameters(tex, reinterpret_cast<_TexParams *>(tex_params));
 
   auto *sprite = reinterpret_cast<Sprite *>(lift_new(0x4e0));
@@ -93,6 +167,17 @@ Sprite *vpsp_cocos_disp_frame_buffer_sprite_create_impl(bool use_rgb) {
   lift_icall(vtable_slot(sprite, 0x90), sprite, 1280.0f / static_cast<float>(fb_disp_w),
              720.0f / static_cast<float>(fb_disp_h));
   lift_icall(vtable_slot(sprite, 0x138), sprite, lift_load(&PTR_ANCHOR_TOP_LEFT_00bc52e0, 0, 8));
+  if (filter == Filter::kSharp) {
+    const float view = valkyrie_view_scale();
+    use_sharp_shader(sprite, fb_w, fb_h, view * 1280.0f / static_cast<float>(fb_disp_w),
+                     view * 720.0f / static_cast<float>(fb_disp_h));
+  }
+  static bool logged = false;
+  if (!logged) {
+    logged = true;
+    std::fprintf(stderr, "display: PS1 picture %ux%u in a %dx%d texture, filter %s\n", fb_disp_w, fb_disp_h, fb_w,
+                 fb_h, filter == Filter::kNearest ? "nearest" : filter == Filter::kSharp ? "sharp" : "bilinear");
+  }
   return sprite;
 }
 

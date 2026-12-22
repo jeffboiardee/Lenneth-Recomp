@@ -1426,6 +1426,9 @@ bool windowed_from_args(int argc, char** argv) {
 
 }  // namespace
 
+// For lift/vpsp_fb_sprite_create_port.cpp (display.filter "sharp"): surface pixels per design unit.
+float valkyrie_view_scale() { return g_view_scale; }
+
 // For lift/char_data_shadow_edge_port.cpp (battle label edge color).
 bool valkyrie_battle_active() { return battle_main() != nullptr; }
 

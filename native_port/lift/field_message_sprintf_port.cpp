@@ -1,7 +1,7 @@
 // Hand ports of two local sprintf helpers that clang emitted after Field::CFieldMessage::WaitCharSetOff (they have no
 // symbols; the disassembly labels them WaitCharSetOff+0x2c / +0xd0), and of GFontManager::addStringVpProg.
 //
-//   0x459288  (char *buf, size_t buflen, ...)            -> __vsnprintf_chk(buf, 0x20, 0, buflen, "%d", ap)
+//   0x459288  (char *buf, size_t buflen, x2, x3, ...)    -> __vsnprintf_chk(buf, 0x20, 0, buflen, "%d", ap)
 //   0x45932c  (char *buf, size_t buflen, fmt, ...)       -> __vsprintf_chk(buf, 0, buflen, fmt, ap)
 //   0x3b31a4  GFontManager::addStringVpProg(float, float, float, char const*)
 //             -> addStringVpProgFunc(x, y, z, 0xfffff, str)
@@ -108,9 +108,12 @@ void store(char *dst, std::size_t cap, const std::string &s) {
     dst[n] = '\0';
 }
 
-long fieldmsg_snprintf_d(u64 buf, u64 /*buflen*/, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6, u64 a7) {
-    const u64 args[] = {a2, a3, a4, a5, a6, a7};
-    const std::string s = format_int_args("%d", args, 6);
+// The original's va_list starts at x4 (it spills x4..x7 and sets __gr_offs = -0x20): it has four named arguments,
+// like __snprintf_chk(buf, maxlen, flag, slen, ...) without the format. Callers set x1 = -1 and the number in x4;
+// x2 and x3 hold leftovers (reading them showed e.g. "You earned 1800592016Event EXP.").
+long fieldmsg_snprintf_d(u64 buf, u64 /*buflen*/, u64 /*a2*/, u64 /*a3*/, u64 a4, u64 a5, u64 a6, u64 a7) {
+    const u64 args[] = {a4, a5, a6, a7};
+    const std::string s = format_int_args("%d", args, 4);
     store(reinterpret_cast<char *>(buf), 0x20, s);
     return static_cast<long>(s.size());
 }

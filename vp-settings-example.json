@@ -22,11 +22,12 @@
   },
 
   "display": {
-    "_comment": "window_mode: windowed, borderless (fullscreen on the desktop), exclusive (fullscreen that owns the display). resolution: the height the game is drawn at, 720-2160 (or \"1920x1080\"). aspect: auto (the screen's shape) or W:H such as 16:9, 16:10, 21:9, 4:3; applies from the next start. target_fps: 30 (the game's own), 60, 20 or 15; the game runs at the same speed whatever the frame rate.",
+    "_comment": "window_mode: windowed, borderless (fullscreen on the desktop), exclusive (fullscreen that owns the display). resolution: the height the game is drawn at, 720-2160 (or \"1920x1080\"). aspect: auto (the screen's shape) or W:H such as 16:9, 16:10, 21:9, 4:3; applies from the next start. target_fps: 30 (the game's own), 60, 20 or 15; the game runs at the same speed whatever the frame rate. filter: how the pixel-art picture (sprites, backgrounds) is stretched to the screen: nearest (hard pixel edges), sharp (sharp-bilinear: crisp pixels, only their borders blended, so no uneven pixel widths) or bilinear (the original's smooth, blurrier look); menus and text are not affected; applies from the next start.",
     "window_mode": "windowed",
     "resolution": 1080,
     "aspect": "auto",
-    "target_fps": 30
+    "target_fps": 30,
+    "filter": "nearest"
   },
 
   "input": {
