@@ -103,5 +103,8 @@ lift_fn_register lift_reg_lib_game_center_manager_load_game_center_data(
 
 }  // namespace
 
+// For lift/lib_game_center_port.cpp (local achievements): the save folder, ending in '/'.
+std::string valkyrie_writable_dir() { return writable_dir(); }
+
 // Full host path of a save file in the writable directory (used by the type 0 loadBinary/getBinarySize ports).
 std::string valkyrie_save_file_path(const char *name) { return writable_dir() + (name ? name : ""); }

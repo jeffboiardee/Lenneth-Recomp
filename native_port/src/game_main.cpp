@@ -1496,6 +1496,9 @@ void set_ps1_status(const std::string& status) {
     g_ps1_status_new = true;
 }
 
+// For lift/lib_game_center_port.cpp: a short notice in the window title (achievement unlocked), cleared after a while.
+void valkyrie_title_notice(const std::string& text) { set_ps1_status(text); }
+
 void on_files_dropped(const std::vector<std::string>& paths) {
     if (g_ps1_running.exchange(true)) return;  // one import at a time
     set_ps1_status("importing PS1 sound effects...");
