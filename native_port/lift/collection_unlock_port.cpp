@@ -101,3 +101,6 @@ void CMenuLibrary_CMenuLibrary(CMenuLibrary *self) {
 }
 
 static lift_fn_register lift_reg_collection_screen_ctor(0x330a5cUL, reinterpret_cast<void *>(&CMenuLibrary_CMenuLibrary));
+
+// For lift/camp_settings_menu_port.cpp: the gallery switches changed in game.
+void valkyrie_collection_unlock_apply() { unlock_collection(); }

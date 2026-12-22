@@ -25,7 +25,7 @@ bool vp_settings_strings(const char *path, std::vector<std::string> *out);
 // The keys of an object, in file order (comment keys left out).
 std::vector<std::string> vp_settings_keys(const char *path);
 
-// Store a value and rewrite the file when it changed (nothing happens without a settings file).
+// Store a value and rewrite the file when it changed (without a settings file the value holds for this run only).
 void vp_settings_set_bool(const char *path, bool value);
 void vp_settings_set_int(const char *path, int value);
 void vp_settings_set_string(const char *path, const std::string &value);

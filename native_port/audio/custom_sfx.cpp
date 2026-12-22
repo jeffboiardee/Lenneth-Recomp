@@ -90,11 +90,13 @@ void custom_sfx_preload() {
 
 namespace {
 
+// The switch is read every time (the camp settings page changes it while the game runs); the folder is found once.
 const std::string &voice_dir() {
+    static const std::string none;
+    bool on = false;
+    vp_settings_bool("audio.undubbed_voices", &on);
+    if (!on) return none;
     static const std::string &dir = *new std::string([] {
-        bool on = false;
-        vp_settings_bool("audio.undubbed_voices", &on);
-        if (!on) return std::string();
         std::string d = custom_audio_folder("VALKYRIE_CUSTOM_VOICES", "custom-voices");
         std::fprintf(stderr, "[audio] undubbed voices: %s\n", d.empty() ? "no custom-voices folder found" : d.c_str());
         return d;

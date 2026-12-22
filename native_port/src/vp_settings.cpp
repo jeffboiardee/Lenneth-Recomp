@@ -408,7 +408,6 @@ void save(State &st) {
 void set(const char *path, Json v) {
     State &st = state();
     std::lock_guard<std::mutex> lock(st.mu);
-    if (!st.present) return;
     Json *cur = &st.root;
     const std::vector<std::string> parts = split(path);
     for (std::size_t k = 0; k < parts.size(); ++k) {
@@ -431,6 +430,7 @@ void set(const char *path, Json v) {
                                                 : false);
     if (same) return;
     *cur = std::move(v);
+    if (!st.present) return;  // no settings file: kept for this run only
     std::fprintf(stderr, "settings: %s changed in game; written to %s\n", path, st.path.c_str());
     save(st);
 }

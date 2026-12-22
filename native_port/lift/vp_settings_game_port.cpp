@@ -276,13 +276,15 @@ void debug_battle() {
 
 void valkyrie_cheats_frame();
 void valkyrie_unlock_cheats_frame();  // lift/cheat_unlock_port.cpp
+void valkyrie_camp_settings_frame();  // lift/camp_settings_menu_port.cpp
 
 void valkyrie_settings_frame() {
     debug_scan();
     debug_battle();
     valkyrie_unlock_cheats_frame();
+    valkyrie_camp_settings_frame();
+    valkyrie_cheats_frame();  // also without a settings file: the camp settings page can turn cheats on for the run
     if (!vp_settings_present()) return;
-    valkyrie_cheats_frame();
     unsigned char *db = database();
     if (db == nullptr) return;
     unsigned char *save = system_save();
@@ -332,10 +334,8 @@ struct Cheats {
     bool never_die = cheat("cheats.infinite_hp");
 };
 
-const Cheats &cheats() {
-    static const Cheats c;
-    return c;
-}
+// Read every time (cheap): the camp settings page (camp_settings_menu_port.cpp) changes them while the game runs.
+Cheats cheats() { return Cheats{}; }
 
 unsigned char *battle_work() {
     auto *slot = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac3850));

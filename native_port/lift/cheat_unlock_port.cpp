@@ -102,10 +102,9 @@ struct Flags {
     bool items = setting("cheats.unlock_all_items");
     bool any() const { return chars || skills || items; }
 };
-const Flags &flags() {
-    static const Flags f;
-    return f;
-}
+// Read at the first frame, and again when the camp settings page changes a switch (valkyrie_unlock_cheats_refresh).
+Flags g_flags{false, false, false};  // read at the first frame, not during static initialisation
+const Flags &flags() { return g_flags; }
 
 // ---- The genuine copy --------------------------------------------------------------------------------------------
 
@@ -339,8 +338,10 @@ lift_x01 after_load(void *orig, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t 
     if (g_load_depth == 0 && data_ready()) {
         take_genuine();
         apply_all();
-        std::fprintf(stderr, "cheat: unlock-all applied after %s (characters %d, abilities %d, items %d)\n", what,
-                     flags().chars, flags().skills, flags().items);
+        if (flags().any()) {
+            std::fprintf(stderr, "cheat: unlock-all applied after %s (characters %d, abilities %d, items %d)\n",
+                         what, flags().chars, flags().skills, flags().items);
+        }
     }
     return r;
 }
@@ -460,8 +461,27 @@ void valkyrie_unlock_cheats_frame() {
     static bool installed = false;
     if (!installed) {
         installed = true;
-        if (flags().any()) install_hooks();
+        g_flags = Flags{};
+        install_hooks();  // always: the switches can be turned on in game (camp settings page)
     }
     trace_party();
     if (g.valid && flags().chars && data_ready()) follow_roster();
+}
+
+// The camp settings page changed an unlock switch: the genuine data goes back in with the old switches, is taken
+// afresh (memory is then all genuine), and the new switches are applied to it. Before any save is loaded or a new
+// game reaches a load hook, memory is genuine already.
+void valkyrie_unlock_cheats_refresh() {
+    const Flags now;
+    if (now.chars == g_flags.chars && now.skills == g_flags.skills && now.items == g_flags.items) return;
+    if (!data_ready()) {
+        g_flags = now;
+        return;
+    }
+    if (g.valid) put_genuine();
+    take_genuine();
+    g_flags = now;
+    apply_all();
+    std::fprintf(stderr, "cheat: unlock-all switches now characters %d, abilities %d, items %d\n", g_flags.chars,
+                 g_flags.skills, g_flags.items);
 }
