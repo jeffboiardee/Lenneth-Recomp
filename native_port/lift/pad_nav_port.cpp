@@ -99,6 +99,7 @@ struct Nav {
 // menu asks; a menu left underneath another (Collection under Sound Mode) still has its buttons hit-tested.
 std::unordered_map<const void *, unsigned> g_queried;
 unsigned g_tick = 0;
+std::unordered_map<const void *, unsigned> g_first_seen;  // cursor update each button was first listed
 constexpr unsigned kQueryWindow = 120;  // cursor updates (1 s)
 bool g_touch_ok = false;  // the focused button's touch counts for IsTouch this update (see pad_nav_touch_counts)
 // In battles the screen keeps its hidden buttons touchable but parked outside the 1280x720 view (attack buttons
@@ -120,6 +121,7 @@ std::vector<const void *> g_focus_stack;
 bool g_auto_focus = false;
 const void *g_long_tap_req = nullptr;  // a long tap asked for on this button (valkyrie_pad_nav_long_tap)
 int g_settled = 0;
+unsigned g_set_changed_tick = 0;  // cursor update the button set last changed (trace)
 constexpr int kAutoFocusUpdates = 12;  // 6 frames
 // Up / Down scrolled a recycled-row list a row (scroll_nav_loop_step): the move, tried again after this many updates.
 int g_loop_retry = 0;
@@ -626,21 +628,33 @@ void pad_nav_apply_cursor() {
     }
     g_seen.clear();
     ++g_tick;
-    // Buttons the game asked about lately; the others (a menu left underneath) are not navigated to.
+    // Buttons the game asked about lately; the others (a menu left underneath) are not navigated to. A button the
+    // game has not asked about since a newer button appeared (a new screen opened while the one left plays its
+    // closing animation, still hit-tested) is dropped after kStaleBehind updates instead of kQueryWindow: the new
+    // screen's first choice was focused only a second after it opened. (Not relative to the busiest button: a
+    // tutorial page is asked about only now and then while its Back button is asked about every update.)
     {
+        constexpr unsigned kStaleBehind = 20;  // cursor updates
+        for (const Button &b : g_buttons) g_first_seen.emplace(b.ssae, g_tick);
         bool any = false;
+        unsigned newest = 0;  // when the newest button the game has asked about appeared
         for (const Button &b : g_buttons) {
             auto q = g_queried.find(b.ssae);
-            if (q != g_queried.end() && g_tick - q->second <= kQueryWindow) any = true;
+            if (q != g_queried.end() && g_tick - q->second <= kQueryWindow) {
+                any = true;
+                newest = std::max(newest, g_first_seen[b.ssae]);
+            }
         }
         if (any) {
             g_buttons.erase(std::remove_if(g_buttons.begin(), g_buttons.end(),
-                                           [](const Button &b) {
+                                           [newest](const Button &b) {
                                                auto q = g_queried.find(b.ssae);
-                                               return q == g_queried.end() || g_tick - q->second > kQueryWindow;
+                                               if (q == g_queried.end() || g_tick - q->second > kQueryWindow) return true;
+                                               return q->second < newest && g_tick - q->second > kStaleBehind;
                                            }),
                             g_buttons.end());
         }
+        if (g_first_seen.size() > 4096) g_first_seen.clear();
         if (g_queried.size() > 4096) g_queried.clear();
     }
     g_trigger_ok = nullptr;
@@ -765,6 +779,7 @@ void pad_nav_apply_cursor() {
             pos.push_back(b.cx + 1000.0f * b.cy);
         }
         g_settled = !now.empty() && now == last && pos == last_pos ? g_settled + 1 : 0;
+        if (now != last) g_set_changed_tick = g_tick;
         last.swap(now);
         last_pos.swap(pos);
     }
@@ -830,6 +845,8 @@ void pad_nav_apply_cursor() {
             int choices = 0;
             for (const Button &b : g_buttons) choices += navigable(b) && !is_back_button(b) ? 1 : 0;
             if (choices >= 2) {
+                if (std::getenv("VALKYRIE_NAV_TRACE") != nullptr)
+                    std::fprintf(stderr, "nav: auto focus %u updates after the buttons changed\n", g_tick - g_set_changed_tick);
                 move_focus(first_button());
                 g_nav.chime = false;
                 focus = find(g_nav.focus);
