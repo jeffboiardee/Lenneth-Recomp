@@ -1,6 +1,6 @@
 # Roadmap to "playable"
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 **Run it:** `./play.sh` builds the game and opens it in a window (`./play.sh --help` lists the options).
 
@@ -11,20 +11,21 @@
 - **Missing:** about 120 placeholder functions stop the game, naming the function, if they are ever called; 72 more call targets have no address, all in code the game doesn't reach (deep cocos2d, CRIWARE, JNI, HTTP).
 - **Temporary stand-ins:** 9 files still hold placeholders (marked TEMP).
 
-## What's left (2026-12-21)
+## What's left (2026-12-22)
 
 | Area | What remains | Size |
 |---|---|---|
-| Crashes | Field message list crash (stack arguments) and the battle callback crashes fixed from the user's `crash.log`; need a check in play | Small |
-| Game coverage | Tested so far: Prologue, New Game opening, first dungeon, its battles, camp, save / load, world map start. The rest of the game (later chapters, other dungeons, towns, recruitment, Sending to Valhalla, the ending, the Seraphic Gate) has not been played | Large |
+| Check in play | Fixes not yet seen in a real run: first-choice focus on dialogs such as the Odin artifact prompt; the Event EXP number and its spacing; the Sealed Critical battle functions; the never-die cheat; the unlock cheats on the skills screen, on a story recruit and on an item pickup; the Technical Arts crash; the field-list and battle-callback crash fixes; PS1 music by ear (above all the 15 crossfaded loops); achievements past the Prologue | Small each |
+| Game coverage | Tested: Prologue, New Game opening, first dungeon and its battles, camp, save / load, world map start. Not yet played: later chapters, other dungeons, towns, recruitment, Sending to Valhalla, the endings, the Seraphic Gate | Large |
+| Deferred bugs | Battle victory sometimes stalls (put off by the player) | Small to medium |
+| Looks | Battle attack names look bold; Extras product names centred instead of left-aligned | Small |
+| Menus | Display Settings button in Options (needs button art or a text overlay); Tips screen buttons by keyboard / controller; touch dialogs inside pad scenes (such as "Skip opening?") need a tap | Small |
+| Frame pacing | World map animations, to be checked in a window | Small to medium |
+| Widescreen | True aspect ratio is not a simple switch (only 3D objects follow the field width); would need a hack across the field background, scrolling, culling, battles and the world map. Waiting on a decision | Large |
 | Code quality | 1,578 Ghidra decompiles to re-translate with asm2c; 98 functions with unsupported instructions; about 120 placeholders | Large, mostly mechanical |
-| Frame pacing | World map animations | Small to medium |
-| Looks | Bold battle attack names; soft (filtered) sprites | Small |
-| Menus | Display Settings button in Options; Tips screen buttons by keyboard / controller | Small |
-| Audio | Custom soundtrack in game to be checked by ear; PS1 music from the discs (later) | Small / large |
-| Later ideas | Controller button icons; PS1 disc sprites; savestates; F12 report | Optional |
+| Later ideas | Controller button icons; custom voices for unvoiced lines (`custom-voices/uv-<file>-<msg>`, not hooked); savestates; F12 report | Optional |
 | Platforms | Windows and Linux builds (skipped for now) | Medium |
-| Cleanup | Temporary crash handler and the other TEMP placeholders | Small |
+| Cleanup | Temporary crash handler, the 9 TEMP placeholders, the cheat port's debug watch | Small |
 
 ## Status by step
 
