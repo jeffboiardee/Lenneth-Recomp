@@ -32,9 +32,19 @@ def clean_name(s):
     return s.strip(' .:')
 
 
+NAME_NOUNS = {'man', 'woman', 'priest', 'girl', 'boy', 'voice', 'soldier', 'knight', 'mage', 'vampire'}
+
+
 def is_name(s):
-    return bool(s) and len(s) <= 24 and len(s.split()) <= 3 and s[0].isupper() and \
-        not re.search(r'[.!?,…"“”\'~0-9]', s.replace("'s ", ' '))
+    """A speaker name: up to three words, each capitalized ("Fuyuki's Father") except a few nouns after a capitalized
+    word ("Old man", "Woman's voice"). Narration first lines ("It is insane") and labels fail."""
+    if not s or len(s) > 24 or not re.fullmatch(r"[A-Z][A-Za-z'-]*( [A-Za-z][A-Za-z'-]*){0,2}", s):
+        return False
+    words = s.split()
+    if words[0] in {'It', 'Her', 'His', 'Each', 'There', "There's", 'The', 'And', 'Like', 'You', 'Which', 'This',
+                    'That', 'What', 'When', 'Where', 'Who', 'But', 'So', 'If', 'In', 'On', 'At', 'Yes', 'No'}:
+        return False
+    return all(w[0].isupper() or w in NAME_NOUNS for w in words[1:])
 
 
 def clean_text(t):
@@ -67,6 +77,8 @@ def main():
         raw = r['text'] or ''
         segs = raw.split(' / ')
         spk = clean_name(r['speaker'] or '')
+        if spk and not is_name(spk):
+            spk = ''
         body = segs
         first = clean_name(segs[0])
         if not spk and len(segs) > 1 and is_name(first):
