@@ -18,10 +18,13 @@
 // (valkyrie_settings_frame, called every frame by src/game_main.cpp).
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
 #include "native_port/lift/data_image.h"
+#include "native_port/lift/fn_table.h"
 #include "native_port/src/vp_settings.h"
 
 namespace {
@@ -151,8 +154,133 @@ void valkyrie_settings_after_system_load() {
     apply(db, system_save());
 }
 
+namespace {
+// Debug: VALKYRIE_SCAN=<frame>:<v1>,<v2>,... lists where .data / .bss hold those values as u16 or u32 at that frame
+// (to find game state such as the party's stats).
+void debug_scan() {
+    static const char *spec = std::getenv("VALKYRIE_SCAN");
+    static int frame = 0;
+    ++frame;
+    if (spec == nullptr) return;
+    int at = 0;
+    if (std::sscanf(spec, "%d:", &at) != 1 || at != frame) return;
+    const char *p = std::strchr(spec, ':');
+    while (p != nullptr && *p != '\0') {
+        ++p;
+        const unsigned v = static_cast<unsigned>(std::strtoul(p, nullptr, 10));
+        int hits = 0;
+        for (unsigned long a = 0xac6000UL; a + 4 <= 0xc90c18UL && hits < 64; a += 2) {
+            std::uint16_t h;
+            std::uint32_t w;
+            std::memcpy(&h, &LIFT_DATA_AT(a), 2);
+            std::memcpy(&w, &LIFT_DATA_AT(a), 4);
+            if (h == v || (a % 4 == 0 && w == v)) {
+                std::fprintf(stderr, "scan %u: 0x%lx %s\n", v, a, w == v ? "u32" : "u16");
+                ++hits;
+            }
+        }
+        p = std::strchr(p, ',');
+    }
+    // The buffers CVPDataBase (and CCommonMemory, GOT 0xac1c60) point to (+0x10..+0x80), 0x8000 bytes each.
+    for (int which = 0; which < 2; ++which) {
+    unsigned char *db = database();
+    if (which == 1) {
+        auto *slot = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac1c60));
+        db = slot != nullptr ? *reinterpret_cast<unsigned char **>(slot) : nullptr;
+        std::fprintf(stderr, "scan common memory %p\n", static_cast<void *>(db));
+        unsigned char *com = db != nullptr ? *reinterpret_cast<unsigned char **>(db + 24) : nullptr;
+        unsigned char *sv = *reinterpret_cast<unsigned char **>(database() + 0x28);
+        if (com != nullptr && sv != nullptr) {
+            std::fprintf(stderr, "scan mirror +8 %u +12 %u | common +0x168 %u +0x16c %u +0x164 %u +0x170 %u\n",
+                         *reinterpret_cast<std::uint32_t *>(sv + 8), *reinterpret_cast<std::uint32_t *>(sv + 12),
+                         *reinterpret_cast<std::uint32_t *>(com + 0x168), *reinterpret_cast<std::uint32_t *>(com + 0x16c),
+                         *reinterpret_cast<std::uint32_t *>(com + 0x164), *reinterpret_cast<std::uint32_t *>(com + 0x170));
+        }
+    }
+    if (db == nullptr) continue;
+    for (unsigned off : which == 0 ? std::initializer_list<unsigned>{0x28, 0x30} : std::initializer_list<unsigned>{24, 56, 104}) {
+        unsigned char *buf;
+        std::memcpy(&buf, db + off, 8);
+        std::fprintf(stderr, "scan db+0x%x = %p\n", off, static_cast<void *>(buf));
+        if (buf == nullptr || reinterpret_cast<std::uintptr_t>(buf) < 0x100000000ULL) continue;
+        const char *q = std::strchr(spec, ':');
+        while (q != nullptr && *q != '\0') {
+            ++q;
+            const unsigned v = static_cast<unsigned>(std::strtoul(q, nullptr, 10));
+            int hits = 0;
+            for (unsigned k = 0; k + 4 <= 0x8000 && hits < 16; k += 2) {
+                std::uint16_t h;
+                std::memcpy(&h, buf + k, 2);
+                if (h == v) {
+                    std::fprintf(stderr, "scan %u: db+0x%x -> +0x%x\n", v, off, k);
+                    ++hits;
+                }
+            }
+            q = std::strchr(q, ',');
+        }
+    }
+    }
+}
+
+// Debug: VALKYRIE_DUMP_BATTLE=<frame>[,<frame>...]: the PS1 battle's two CHAR_ACTION groups (battle work at GOT
+// 0xac3850: party pointers +1728, count +2296; enemies +1760, count +2300) with each one's u32s around HP (+2016).
+void debug_battle() {
+    static const char *spec = std::getenv("VALKYRIE_DUMP_BATTLE");
+    static int frame = 0;
+    ++frame;
+    if (spec == nullptr) return;
+    bool now = false;
+    for (const char *p = spec; p != nullptr && *p != '\0'; p = std::strchr(p, ',') ? std::strchr(p, ',') + 1 : nullptr) {
+        if (std::atoi(p) == frame) now = true;
+    }
+    if (!now) return;
+    auto *slot = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac3850));
+    unsigned char *b = slot != nullptr ? *reinterpret_cast<unsigned char **>(slot) : nullptr;
+    std::fprintf(stderr, "battle @%d: work %p phase %d flag2560 %d\n", frame, static_cast<void *>(b),
+                 b != nullptr ? *reinterpret_cast<int *>(b + 2500) : -1, b != nullptr ? b[2560] : -1);
+    // VALKYRIE_TEST_PARTY_HP=<hp> (with VALKYRIE_DUMP_BATTLE): the party's DME set to <hp> at the first dump.
+    static bool hp_set = false;
+    if (const char *t = std::getenv("VALKYRIE_TEST_PARTY_HP"); t != nullptr && b != nullptr && !hp_set) {
+        hp_set = true;
+        int count;
+        std::memcpy(&count, b + 2296, 4);
+        for (int i = 0; i < count && i < 8; ++i) {
+            unsigned char *a;
+            std::memcpy(&a, b + 1728 + i * 8, 8);
+            const std::uint32_t hp = static_cast<std::uint32_t>(std::atoi(t));
+            if (a != nullptr) std::memcpy(a + 2016, &hp, 4);
+        }
+        std::fprintf(stderr, "battle: party DME set to %s\n", t);
+    }
+    if (b == nullptr) return;
+    for (int g = 0; g < 2; ++g) {
+        int count;
+        std::memcpy(&count, b + (g == 0 ? 2296 : 2300), 4);
+        std::fprintf(stderr, "battle group %d: %d\n", g, count);
+        for (int i = 0; i < count && i < 8; ++i) {
+            unsigned char *a;
+            std::memcpy(&a, b + (g == 0 ? 1728 : 1760) + i * 8, 8);
+            if (a == nullptr) continue;
+            std::fprintf(stderr, "  [%d] %p side %d:", i, static_cast<void *>(a), a[420]);
+            for (int off = 1984; off < 2064; off += 4) {
+                std::int32_t v;
+                std::memcpy(&v, a + off, 4);
+                std::fprintf(stderr, " %d:%d", off, v);
+            }
+            std::fprintf(stderr, "\n");
+        }
+    }
+}
+
+}  // namespace
+
+void valkyrie_cheats_frame();
+
 void valkyrie_settings_frame() {
+    debug_scan();
+    debug_battle();
     if (!vp_settings_present()) return;
+    valkyrie_cheats_frame();
     unsigned char *db = database();
     if (db == nullptr) return;
     unsigned char *save = system_save();
@@ -178,5 +306,153 @@ void valkyrie_settings_frame() {
     }
 }
 
-// cheats.win_battle_key / cheats.win_battle_button (the host sends kHostWinBattleKey).
-void valkyrie_cheat_win_battle() { std::fprintf(stderr, "cheat: win battle (not available yet)\n"); }
+// ---- Gameplay cheats (vp-settings.json "cheats") ------------------------------------------------------------------
+//
+// The PS1 battle's work area (GOT 0xac3850 -> pointer) holds the fighters as CHAR_ACTION pointers: the party at +1728
+// (count +2296), the enemies at +1760 (count +2300); a fighter's DME (HP) is the u32 at +2016, its maximum at +2020,
+// and Check_EnemyAllDead (ELF 0x52f298) counts a side as beaten when every DME is 0. Set_DeadPram (ELF 0x4e3d5c)
+// puts a fighter in its dying state (lift/cheat_dead_port.cpp wraps it for cheats.infinite_hp).
+// Outside battle (CVPDataBase +0x28 = SAVEDATA, +0x30 = PARTYDATA[] of 0xec bytes per character, CampDataBaseManager):
+// SAVEDATA +0x8 Materialize Points (getMatPower / addMatPower, ELF 0x362638 / 0x362690, capped at 999,999,999),
+// +0xc the Exp. Orb (getExpJewel, 0x3632cc); PARTYDATA +0xac DME, +0xb0 its maximum.
+bool valkyrie_battle_active();  // src/game_main.cpp
+
+namespace {
+
+bool cheat(const char *name) {
+    bool on = false;
+    vp_settings_bool(name, &on);
+    return on;
+}
+
+struct Cheats {
+    bool unlimited = cheat("cheats.unlimited_hp_mp_exp");
+    bool never_die = cheat("cheats.infinite_hp");
+};
+
+const Cheats &cheats() {
+    static const Cheats c;
+    return c;
+}
+
+unsigned char *battle_work() {
+    auto *slot = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac3850));
+    return slot != nullptr ? *reinterpret_cast<unsigned char **>(slot) : nullptr;
+}
+
+// Calls fn(CHAR_ACTION*) for each fighter of a side (0 party, 1 enemies) of the battle in progress.
+template <class Fn>
+void each_fighter(int side, Fn fn) {
+    unsigned char *b = valkyrie_battle_active() ? battle_work() : nullptr;
+    if (b == nullptr) return;
+    int count;
+    std::memcpy(&count, b + (side == 0 ? 2296 : 2300), 4);
+    for (int i = 0; i < count && i < 16; ++i) {
+        unsigned char *a;
+        std::memcpy(&a, b + (side == 0 ? 1728 : 1760) + i * 8, 8);
+        if (a != nullptr) fn(a);
+    }
+}
+
+void refill_fighter(unsigned char *a) {
+    std::uint32_t hp, max;
+    std::memcpy(&hp, a + 2016, 4);
+    std::memcpy(&max, a + 2020, 4);
+    if (hp > 0 && hp < max) std::memcpy(a + 2016, &max, 4);
+}
+
+constexpr std::uint32_t kResourceMax = 999999;
+
+unsigned char *common_memory() {
+    auto *slot = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac1c60));
+    return slot != nullptr ? *reinterpret_cast<unsigned char **>(slot) : nullptr;
+}
+
+void refill_party(unsigned char *party) {
+    if (party == nullptr) return;
+    for (int i = 0; i < 64; ++i) {  // every character's DME at its maximum
+        unsigned char *c = party + i * 0xec;
+        std::uint16_t hp, max;
+        std::memcpy(&hp, c + 0xac, 2);
+        std::memcpy(&max, c + 0xb0, 2);
+        if (max != 0 && hp != 0 && hp < max) std::memcpy(c + 0xac, &max, 2);
+    }
+}
+
+void top_up(unsigned char *p) {
+    std::uint32_t v;
+    std::memcpy(&v, p, 4);
+    if (v < kResourceMax) std::memcpy(p, &kResourceMax, 4);
+}
+
+// The game keeps two copies: the Android side's (CVPDataBase) and the PS1 game's work area (CCommonMemory, GOT
+// 0xac1c60: +24 the work memory, Materialize Points at +0x168; +104 its PARTYDATA array), which the camp shows.
+void apply_unlimited() {
+    if (unsigned char *db = database()) {
+        unsigned char *save, *party;
+        std::memcpy(&save, db + 0x28, 8);
+        std::memcpy(&party, db + 0x30, 8);
+        if (save != nullptr) {
+            top_up(save + 0x8);  // Materialize Points
+            top_up(save + 0xc);  // Exp. Orb (the Android version's own)
+        }
+        refill_party(party);
+    }
+    if (unsigned char *cm = common_memory()) {
+        unsigned char *work, *party;
+        std::memcpy(&work, cm + 24, 8);
+        std::memcpy(&party, cm + 104, 8);
+        if (work != nullptr) top_up(work + 0x168);
+        refill_party(party);
+    }
+}
+
+}  // namespace
+
+// cheats.infinite_hp: a party member about to die keeps full DME instead (lift/cheat_dead_port.cpp).
+bool valkyrie_cheat_spare_fighter(unsigned char *a) {
+    if (!cheats().never_die || a == nullptr || a[420] != 0) return false;  // +420: 1 for enemies
+    std::uint32_t max;
+    std::memcpy(&max, a + 2020, 4);
+    if (max == 0) return false;
+    std::memcpy(a + 2016, &max, 4);
+    return true;
+}
+
+namespace {
+int g_win_countdown = 0;  // frames until the felled battle is declared won (the enemies' fall plays first)
+}  // namespace
+
+// Every frame (valkyrie_settings_frame).
+void valkyrie_cheats_frame() {
+    if (g_win_countdown > 0 && --g_win_countdown == 0) {
+        unsigned char *b = valkyrie_battle_active() ? battle_work() : nullptr;
+        int phase = -1;
+        if (b != nullptr) std::memcpy(&phase, b + 2500, 4);
+        // Phase 7 starts the victory (the battle loop at ELF 0x4faadc then plays it and moves on to 8).
+        if (b != nullptr && phase >= 2 && phase <= 6) {
+            const int win = 7;
+            std::memcpy(b + 2500, &win, 4);
+        }
+        std::fprintf(stderr, "cheat: win battle: phase %d -> victory\n", phase);
+    }
+    if (cheats().unlimited || cheats().never_die) each_fighter(0, refill_fighter);
+    if (cheats().unlimited) apply_unlimited();
+}
+
+// cheats.win_battle_key / cheats.win_battle_button (the host sends kHostWinBattleKey): every enemy still standing
+// falls (DME 0, then Set_DeadPram as when a blow finishes it), and the battle ends as a victory.
+void valkyrie_cheat_win_battle() {
+    int felled = 0;
+    each_fighter(1, [&](unsigned char *a) {
+        std::uint32_t hp;
+        std::memcpy(&hp, a + 2016, 4);
+        if (hp == 0) return;
+        const std::uint32_t zero = 0;
+        std::memcpy(a + 2016, &zero, 4);
+        reinterpret_cast<void (*)(void *)>(lift_resolve(0x4e3d5cUL))(a);  // Set_DeadPram
+        ++felled;
+    });
+    std::fprintf(stderr, "cheat: win battle (%d enemies felled)\n", felled);
+    if (felled > 0 || g_win_countdown == 0) g_win_countdown = 60;
+}
