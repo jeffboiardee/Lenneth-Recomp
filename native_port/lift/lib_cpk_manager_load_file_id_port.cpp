@@ -49,6 +49,8 @@ std::uint64_t content_key(const void *data, std::size_t size) {
 }
 }  // namespace
 
+void valkyrie_uvoice_note_load(const void *buffer, std::size_t size, int archive, int file_id);
+
 int valkyrie_cpk_id_of_buffer(const void *buffer, std::size_t size) {
     if (buffer == nullptr || size <= 0x10000) return -1;
     std::lock_guard<std::mutex> lock(g_loaded_mu);
@@ -101,6 +103,7 @@ undefined4 fine_lib_Lib_CPKManager_loadFileIDsub(Lib_CPKManager *self, int archi
     }
     std::memcpy(buffer, bytes.data(), bytes.size());
     *out = buffer;
+    valkyrie_uvoice_note_load(buffer, bytes.size(), archive_index, file_id);  // generated voices (unvoiced_voice_port)
     if (std::memcmp(bytes.data(), "HCA", 3) == 0) {
         std::lock_guard<std::mutex> lock(g_loaded_mu);
         if (bytes.size() > 0x10000) {

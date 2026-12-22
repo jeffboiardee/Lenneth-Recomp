@@ -32,4 +32,14 @@ void custom_sfx_preload();
 std::string custom_voice_file(int cpk_id);
 std::shared_ptr<CustomPcm> custom_voice_open(int cpk_id);
 
+// Generated voices for unvoiced message lines (vp-settings.json audio.generated_voices, or
+// VALKYRIE_GENERATED_VOICES=1 / 0): uv-<line id>.<ext> in the same folder, the line id being <file>-<msg> as in
+// docs/unvoiced (scripts/unvoiced/gen_unvoiced.py). An optional aliases.tsv ("<line id>\t<line id>") points lines
+// repeated in several scenes at one file. "" when the setting is off or there is no file.
+std::string custom_uvoice_file(const std::string &line_id);
+bool custom_uvoice_enabled();
+// True when generated voices could be switched on while running: a voices folder exists (and the environment does
+// not force them off).
+bool custom_uvoice_possible();
+
 }  // namespace valkyrie::audio

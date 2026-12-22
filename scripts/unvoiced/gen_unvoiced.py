@@ -294,9 +294,11 @@ def main():
                 'event script passes to `MessageAccess::setCurrentByMsgId` when it shows the line. Both are known at '
                 'run time when the line is shown, so the pair identifies it uniquely.\n\n'
                 'Custom voice file name: `custom-voices/uv-<file>-<msg>.{wav,flac,ogg,mp3}` (e.g. `uv-3611-0017.wav`). '
-                'The current custom-voices support only replaces lines the game already voices (`vo-<soundData id>`); '
-                'playing a file for an unvoiced line needs a hook in the field message code, which does not exist yet. '
-                'The `custom_voice_name` column is the name proposed for that hook.\n\n'
+                'With `audio.generated_voices` on in vp-settings.json, the game plays that file when the line opens '
+                '(field and event messages, Valhalla, world map; `native_port/lift/unvoiced_voice_port.cpp`); '
+                '`VALKYRIE_TRACE_UVOICE=1` logs each line id as it opens. Lines repeated in several scenes are listed '
+                'once: `scripts/unvoiced/write_aliases.py` writes `custom-voices/aliases.tsv` so the other places play '
+                'the listed line\'s file. The `custom_voice_name` column is the file name.\n\n'
                 'Sources other than field scenes use the file number of the container and the message id the same way '
                 '(battle tutorial 1988, god camp / Valhalla 4807, world map 4797).\n\n')
         w.write('## Counts by area\n\n| area | voiced | unvoiced |\n|---|---|---|\n')
