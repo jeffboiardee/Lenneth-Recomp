@@ -36,6 +36,12 @@ const void *g_last_list = nullptr;
 int g_select_frame = -1000;    // frame a list was last updated in a pad scene
 
 constexpr int kNewListGap = 15;  // frames without this list: it was closed and opened again
+// How long after a list appears its first button may still be highlighted: some lists (a question with Yes / No in
+// the message box, e.g. "Will you offer up the artifact to Lord Odin?") are updated before their buttons exist or
+// have the cursor cleared by the game once the text is out, so the first update alone is not enough.
+constexpr int kHighlightWindow = 180;  // host frames (3 s)
+int g_fresh_frame = -1000;  // frame the current list appeared
+bool g_highlighted = false;  // the current list has had its first button highlighted
 
 lift_x01 button_data_mgr_update_button(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                                        uint64_t a6, uint64_t a7, double d0, double d1, double d2, double d3, double d4,
@@ -44,6 +50,10 @@ lift_x01 button_data_mgr_update_button(uint64_t a0, uint64_t a1, uint64_t a2, ui
     const bool fresh = self != g_last_list || g_frame - g_last_frame > kNewListGap;
     g_last_list = self;
     g_last_frame = g_frame;
+    if (fresh) {
+        g_fresh_frame = g_frame;
+        g_highlighted = false;
+    }
     bool keys = false;
     if (self != nullptr && valkyrie_field_select_scene(&keys)) {
         unsigned char *begin = nullptr, *end = nullptr;
@@ -54,11 +64,19 @@ lift_x01 button_data_mgr_update_button(uint64_t a0, uint64_t a1, uint64_t a2, ui
         const long count = begin != nullptr && end > begin ? (end - begin) / 0x48 : 0;
         if (count >= 2) g_select_frame = g_frame;  // a choice (not a single button)
         static const bool trace = std::getenv("VALKYRIE_TRACE_SELECT") != nullptr;
-        if (trace && fresh) std::fprintf(stderr, "select: list %p count %ld cursor %d keys %d\n", static_cast<void *>(self), count, cursor, keys);
-        if (keys && fresh && cursor < 0 && count >= 2) {
+        static int traced_count = -1;
+        if (trace && (fresh || count != traced_count)) {
+            std::fprintf(stderr, "select: frame %d list %p count %ld cursor %d keys %d\n", g_frame, static_cast<void *>(self), count, cursor, keys);
+        }
+        traced_count = static_cast<int>(count);
+        // Within the window, whenever the list has no cursor (keys and controllers never clear it, so this only
+        // undoes the game's own reset); a cursor the player moved (>= 0) is never touched.
+        if (keys && g_frame - g_fresh_frame <= kHighlightWindow && cursor < 0 && count >= 2) {
             cursor = 0;
             std::memcpy(self + 44, &cursor, 4);
             self[48] = 1;
+            if (trace) std::fprintf(stderr, "select: frame %d highlighted the first of %ld%s\n", g_frame, count, g_highlighted ? " (again)" : "");
+            g_highlighted = true;
         }
     }
     return asm_3ada94(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);
