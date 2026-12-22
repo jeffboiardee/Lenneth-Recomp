@@ -1,15 +1,21 @@
 #pragma once
 // Player-supplied soundtrack: audio files that play in place of the game's music, one per Sound Mode track.
 //
-// Folder: VALKYRIE_CUSTOM_OST if set, else the first `custom-ost` folder found next to the executable, in the
-// working directory, or at the source tree's root (development builds).
+// Folders, in this order (a track found in the first wins):
+//   1. VALKYRIE_CUSTOM_OST if set, else the first `custom-ost` folder found next to the executable, in the working
+//      directory, or at the source tree's root (development builds): the player's own picks;
+//   2. VALKYRIE_CUSTOM_BGM if set, else the first `custom-bgm` folder found the same way: the PS1 soundtrack rendered
+//      from the player's own disc (matching/ps1_disc/music/make_music.py).
 // A track's file is, in this order:
 //   1. named in a JSON file in the folder (any *.json): {"1": "Dragon Dance.flac", "bgm-02": "x.ogg", ...}; keys are
 //      the Sound Mode track number ("1", "01", "bgm-01"); a path is relative to the folder unless absolute;
 //   2. bgm-01.<ext> (or bgm-1.<ext>), <ext> one of mp3, wav, flac, ogg.
 // The track number is the one shown in Collection > Sound Mode (the game's soundTable order, from 1).
+// A file loops whole, or, when it carries LOOPSTART and LOOPLENGTH (or LOOPEND) tags in samples (the RPG Maker
+// convention; FLAC / Ogg comments, ID3 TXXX), it plays its intro once and then repeats that region. It loops only
+// where the game's own track loops (jingles play once).
 // When there is no file for a track (or it cannot be decoded) the game's own music plays.
-// VALKYRIE_CUSTOM_OST=0 turns the feature off.
+// VALKYRIE_CUSTOM_OST=0 / VALKYRIE_CUSTOM_BGM=0 turn a folder off.
 
 #include <cstddef>
 #include <cstdint>
@@ -25,6 +31,9 @@ public:
     // Frames decoded so far, and whether decoding has finished (the count is then final).
     virtual std::size_t available(bool *finished) const = 0;
     virtual const std::int16_t *frames() const = 0;
+    // The loop region in output frames ([start, end)), from the file's LOOPSTART / LOOPLENGTH tags; end 0 = none.
+    virtual std::size_t loop_start() const { return 0; }
+    virtual std::size_t loop_end() const { return 0; }
 };
 
 // The Sound Mode track (1-based) whose music is soundData.cpk file `cpk_id`, or 0.
