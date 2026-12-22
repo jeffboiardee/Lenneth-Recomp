@@ -207,7 +207,7 @@ int custom_sfx_id_of(const void *data, int size) {
     // Nothing to look up unless the folder has a file for one of the covered IDs (checked once).
     static const bool any = [] {
         for (int id = 172; id <= 378; ++id)
-            if (!valkyrie::audio::custom_sfx_file(id).empty()) return true;
+            if (valkyrie::audio::custom_sfx_possible(id)) return true;
         return false;
     }();
     if (!any || data == nullptr || size <= 0) return 0;

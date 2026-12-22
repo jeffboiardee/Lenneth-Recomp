@@ -16,8 +16,12 @@
 
 namespace valkyrie::audio {
 
-// The custom file for a soundData.cpk ID, or "".
+// The custom file for a soundData.cpk ID, or "". With Undub on (audio.undub), se-<id>.<ext> in the custom-undub
+// folder comes first (the Japanese release's sounds with Lenneth's voice: 373, 375, 376), then custom-sfx.
 std::string custom_sfx_file(int cpk_id);
+
+// Whether an ID has a file in either folder, whatever the Undub switch (it changes while the game runs).
+bool custom_sfx_possible(int cpk_id);
 
 // The decoded file for an ID (decoded once, then kept); null when there is none or it cannot be decoded.
 std::shared_ptr<CustomPcm> custom_sfx_open(int cpk_id);

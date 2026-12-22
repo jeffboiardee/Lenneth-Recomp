@@ -23,20 +23,19 @@ const std::string &sfx_dir() {
 
 // Never destroyed: the preload thread may still be decoding when the process exits.
 std::mutex &g_mu = *new std::mutex;
-auto &g_decoded = *new std::unordered_map<int, std::shared_ptr<CustomPcm>>;  // by soundData ID; null = failed
+auto &g_decoded = *new std::unordered_map<std::string, std::shared_ptr<CustomPcm>>;  // by file; null = failed
 
-}  // namespace
+const std::string &undub_folder();  // below
+const std::string &undub_dir();
 
-std::string custom_sfx_file(int cpk_id) {
-    if (cpk_id < 0 || cpk_id >= kMaxId || sfx_dir().empty()) return {};
-    // Looked up once per ID: the game plays the same few sounds over and over.
-    static std::mutex &mu = *new std::mutex;
-    static auto &known = *new std::unordered_map<int, std::string>;
-    std::lock_guard<std::mutex> lock(mu);
+// se-<id>.<ext> in a folder, looked up once per ID (the game plays the same few sounds over and over); each folder
+// has its own cache.
+std::string se_lookup(const std::string &dir, int cpk_id, std::unordered_map<int, std::string> &known) {
+    if (dir.empty()) return {};
     if (auto it = known.find(cpk_id); it != known.end()) return it->second;
     std::string found;
     for (const char *ext : {"wav", "flac", "ogg", "mp3", "WAV", "FLAC", "OGG", "MP3"}) {
-        const std::string p = sfx_dir() + "/se-" + std::to_string(cpk_id) + "." + ext;
+        const std::string p = dir + "/se-" + std::to_string(cpk_id) + "." + ext;
         if (custom_audio_is_file(p)) {
             found = p;
             break;
@@ -46,14 +45,36 @@ std::string custom_sfx_file(int cpk_id) {
     return found;
 }
 
+std::mutex &g_se_mu = *new std::mutex;
+auto &g_se_sfx = *new std::unordered_map<int, std::string>;
+auto &g_se_undub = *new std::unordered_map<int, std::string>;
+
+}  // namespace
+
+// With Undub on, se-<id> in custom-undub (the Japanese release's own sounds, e.g. Lenneth's voice in effects 373, 375
+// and 376) comes first; then custom-sfx.
+std::string custom_sfx_file(int cpk_id) {
+    if (cpk_id < 0 || cpk_id >= kMaxId) return {};
+    const std::string &ud = undub_dir();
+    std::lock_guard<std::mutex> lock(g_se_mu);
+    if (std::string p = se_lookup(ud, cpk_id, g_se_undub); !p.empty()) return p;
+    return se_lookup(sfx_dir(), cpk_id, g_se_sfx);
+}
+
+bool custom_sfx_possible(int cpk_id) {
+    if (cpk_id < 0 || cpk_id >= kMaxId) return false;
+    std::lock_guard<std::mutex> lock(g_se_mu);
+    return !se_lookup(sfx_dir(), cpk_id, g_se_sfx).empty() || !se_lookup(undub_folder(), cpk_id, g_se_undub).empty();
+}
+
 std::shared_ptr<CustomPcm> custom_sfx_open(int cpk_id) {
     const std::string path = custom_sfx_file(cpk_id);
     if (path.empty()) return nullptr;
     std::lock_guard<std::mutex> lock(g_mu);
-    if (auto it = g_decoded.find(cpk_id); it != g_decoded.end()) return it->second;
+    if (auto it = g_decoded.find(path); it != g_decoded.end()) return it->second;
     auto pcm = custom_audio_decode(path);
     if (!pcm) std::fprintf(stderr, "[audio] custom SFX: cannot decode %s; the game's sound plays\n", path.c_str());
-    g_decoded[cpk_id] = pcm;
+    g_decoded[path] = pcm;
     return pcm;
 }
 

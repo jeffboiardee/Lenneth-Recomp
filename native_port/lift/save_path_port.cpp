@@ -24,6 +24,7 @@
 // (Divergence) and a missing file, the normal first-run case, behaves as in the original (nothing loaded).
 
 std::string lift_string_to_std(const void *blob);
+std::string valkyrie_save_name_remap(const std::string &name);  // lift/save_pages_port.cpp: the save page
 
 namespace {
 
@@ -68,7 +69,7 @@ lift_string file_utils_android_get_writable_path(const void *) {
 }
 
 lift_string lib_file_manager_get_save_path_static(const void *name) {
-    return to_blob(writable_dir() + lift_string_to_std(name));
+    return to_blob(writable_dir() + valkyrie_save_name_remap(lift_string_to_std(name)));
 }
 
 struct DataReturn {
@@ -107,4 +108,6 @@ lift_fn_register lift_reg_lib_game_center_manager_load_game_center_data(
 std::string valkyrie_writable_dir() { return writable_dir(); }
 
 // Full host path of a save file in the writable directory (used by the type 0 loadBinary/getBinarySize ports).
-std::string valkyrie_save_file_path(const char *name) { return writable_dir() + (name ? name : ""); }
+std::string valkyrie_save_file_path(const char *name) {
+    return writable_dir() + valkyrie_save_name_remap(name ? name : "");
+}

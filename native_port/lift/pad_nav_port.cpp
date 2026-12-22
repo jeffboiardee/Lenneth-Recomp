@@ -48,6 +48,10 @@ bool sound_mode_nav_arrow(const void *ssae, int dir);
 const void *sound_mode_nav_default();
 bool camp_settings_nav_is_next_page(const void *ssae);  // lift/camp_settings_menu_port.cpp
 void sound_mode_nav_default_taken();
+bool save_pages_nav_is_arrow(const void *ssae);  // lift/save_pages_port.cpp
+bool save_pages_nav_edge(const void *ssae, int dir);
+const void *save_pages_nav_default();
+void save_pages_nav_default_taken();
 
 namespace {
 
@@ -207,6 +211,7 @@ bool is_battle_back(const Button &b) {
 // Whether navigation may focus b: with a controller in use, not Back, a battle menu's return arrow or the page arrows
 // (B and L1 / R1 do their job).
 bool navigable(const Button &b) {
+    if (save_pages_nav_is_arrow(b.ssae)) return false;  // the Load / Save screens' page arrows: Left / Right turn
     return !back_by_controller() || (!is_back_button(b) && !is_battle_back(b) && !is_page_arrow(b));
 }
 
@@ -693,6 +698,16 @@ void pad_nav_apply_cursor() {
             }
         }
     }
+    // The Load / Save screens: after Left / Right past the end of the tab row turned the page, the new page's tab.
+    if (const void *d = save_pages_nav_default()) {
+        if (const Button *b = find(d)) {
+            save_pages_nav_default_taken();
+            if (g_nav.active) {
+                g_nav.came_from = nullptr;
+                move_focus(b);
+            }
+        }
+    }
     // With a controller the menus' Back button is not drawn (StInfoSSAE +0x6f alpha, as the field's buttons fade);
     // without one it is put back.
     {
@@ -893,7 +908,10 @@ void pad_nav_apply_cursor() {
                     visible = &b;
             }
         }
-        const Button *to = visible == nullptr && action <= 4 ? step_direction(*focus, action) : nullptr;
+        // Left / Right past the end of the Load / Save screens' tab row turns the page instead (the new page's tab is
+        // focused once it is turned, above).
+        const bool turned = visible == nullptr && (action == 3 || action == 4) && save_pages_nav_edge(focus->ssae, action);
+        const Button *to = visible == nullptr && action <= 4 && !turned ? step_direction(*focus, action) : nullptr;
         // Up / Down with no further row of a recycled-row list in view: the list moves a row and the move is tried
         // again once it has (the rows are laid out again at its next update).
         const bool onward = to != nullptr && scroll_nav_same_list(focus->ssae, to->ssae) &&
@@ -902,6 +920,7 @@ void pad_nav_apply_cursor() {
             scroll_nav_loop_step(focus->ssae, action == 2 ? 1 : -1, focus->h)) {
             g_loop_retry = action;
             g_loop_retry_wait = 4;
+        } else if (turned) {
         } else if (visible != nullptr) move_focus(visible);
         else if (action <= 4) move_focus(to, action);
         else move_focus(step_order(*focus, action == 6));

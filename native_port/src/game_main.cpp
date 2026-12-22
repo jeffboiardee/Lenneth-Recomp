@@ -53,6 +53,7 @@ void valkyrie_field_select_new_frame();
 void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.ini write-back
 bool valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: the win button (cheats.win_battle), in a battle
 bool valkyrie_settings_pages_turn(int dir);  // lift/camp_settings_menu_port.cpp: false when no settings page is open
+bool valkyrie_save_pages_turn(int dir);  // lift/save_pages_port.cpp: false when no Load / Save screen is open
 bool valkyrie_field_select_open();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -718,11 +719,14 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
-    // The settings pages (Options > Cheats & Unlocks / Voices & Display): PageUp / L1 / L2 and PageDown / R1 / R2 turn
-    // to the previous / next page; the release is swallowed too.
+    // The settings pages (Options > Cheats & Unlocks / Voices & Display) and the Load / Save screens: PageUp / L1 / L2
+    // and PageDown / R1 / R2 turn to the previous / next page; the release is swallowed too.
     if (key == 22 || key == 14 || key == 25 || key == 15) {
         static bool turned[256] = {};
-        if (pressed) turned[key] = valkyrie_settings_pages_turn(key == 22 || key == 14 ? -1 : 1);
+        if (pressed) {
+            const int dir = key == 22 || key == 14 ? -1 : 1;
+            turned[key] = valkyrie_settings_pages_turn(dir) || valkyrie_save_pages_turn(dir);
+        }
         if (turned[key]) {
             if (!pressed) turned[key] = false;
             return;

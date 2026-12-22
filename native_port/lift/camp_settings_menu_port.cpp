@@ -140,9 +140,9 @@ void generated_set(bool on) {
 const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
-      {"cheats.unlimited_hp_mp_exp", false, "Unlimited DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
+      {"cheats.unlimited_hp_mp_exp", false, "Infinite DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
       {"cheats.win_battle", false, "Auto-Win Button",
-       "Press F9 or right analog (R3) to claim victory.", win_get, win_set}},
+       "Press F9 or right analog (R3) for immediate victory.", win_get, win_set}},
      3},
     {"Unlocks",
      {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
@@ -602,6 +602,12 @@ lift_x01 hook_mode_item(LIFT_ARGS) {
 }
 
 }  // namespace
+
+// For lift/save_pages_port.cpp: a text label on a button (see label_button).
+int valkyrie_label_button(void *btn, const char *anchor, const char *hide, const char *text, int size,
+                          unsigned colour, unsigned shadow) {
+    return label_button(btn, anchor, hide, text, size, colour, false, shadow);
+}
 
 // For the pad navigation (lift/pad_nav_port.cpp): the settings pages' Next Page button.
 bool camp_settings_nav_is_next_page(const void *ssae) {
