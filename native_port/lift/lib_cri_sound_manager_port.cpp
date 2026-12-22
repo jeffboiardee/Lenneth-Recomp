@@ -187,7 +187,8 @@ std::uint64_t fnv1a(const unsigned char *p, std::size_t n) {
 }
 
 // A voice line's soundData.cpk ID for its undubbed file (audio/custom_sfx.h), or 0. voice_id: the game's voice
-// number (-1 for a sound effect).
+// number (-1: do not look). Story and event lines (Field::CFieldMessage::MessageMain_Voice -> PlayVoice -> PlaySE)
+// reach play_se_game with voice number -1, so it looks them up by content as well (0).
 int voice_line_id(const void *data, int size, int voice_id, int kind) {
     if (voice_id < 0) return 0;
     const int id = valkyrie_cpk_id_of_hca(data, static_cast<std::size_t>(size));
@@ -381,7 +382,7 @@ int play_se_game(void *self, void *data, int size, int /*unused*/, int slot, flo
     }
     if (static_cast<unsigned>(slot) > 15) return slot;
     valkyrie::audio::play(voice_of(self, 0xa0 + slot * 8), data, static_cast<std::size_t>(size), volume, 0.0f, 0,
-                          custom_sfx_id_of(data, size), voice_line_id(data, size, voice_id, kind));
+                          custom_sfx_id_of(data, size), voice_line_id(data, size, voice_id < 0 ? 0 : voice_id, kind));
     field<std::int32_t>(self, 0x120 + slot * 4) = slot;
     return slot;
 }
