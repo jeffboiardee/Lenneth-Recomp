@@ -1,7 +1,11 @@
 // Settings menus in Options (title screen and camp): vp-settings.ini switches shown with the Extras screen's slide
 // toggles, as pages that "Next Page" (the Extras screen's "Purchase Extras" button) goes through.
 //   Cheats & Unlocks: Battle Cheats, Unlocks, and Extras (the game's own DLC switches, run by its own code);
-//   Voices & Display: Display, Voices (Undub and Generated Voices exclude each other).
+//   Voices & Display: Display (2 pages), Voices (Undub and Generated Voices exclude each other).
+// A row can also be a choice (Display Resolution, Aspect Ratio): its board shows a "Select" button (the board's own
+// purchase button, +0x70, which settings mode never shows otherwise) in place of the switch, and the current value as
+// its text. Select opens the choice's pages in the same screen, a row per value with the current one switched on;
+// switching one on picks it, and Back (or cancel) returns to the page the choice came from.
 //
 // The buttons. Camp: the menu's hidden slot 2 (CMenuOption +0x100, the bookstore / cloud button) shown right of
 // Licenses is Cheats & Unlocks; the Extras button (slot 4, +0x110) is relabelled Voices & Display. Title: InitTitle
@@ -88,6 +92,19 @@ const bool g_trace = std::getenv("VALKYRIE_TRACE_CAMPSET") != nullptr;
 
 // ---- The pages ---------------------------------------------------------------------------------------------------
 
+struct Choice {
+    const char *value;  // as written to vp-settings.ini
+    const char *label;  // the row's title
+    const char *text;   // the row's text
+};
+struct Select {
+    const char *title;  // the choice pages' title
+    const Choice *choices;
+    int count;
+    std::string (*get)();                  // the current value
+    void (*set)(const std::string &);      // ... and how to change it (also writes vp-settings.ini)
+    int (*match)(const std::string &);     // the choice the current value stands for, or -1
+};
 struct Row {
     const char *key;
     bool fallback;  // the value when the key is not in vp-settings.ini
@@ -95,6 +112,7 @@ struct Row {
     const char *text;
     bool (*get)() = nullptr;      // for settings that are not plain switches: the current value
     void (*set)(bool) = nullptr;  // ... and how to change it (also writes vp-settings.ini)
+    const Select *select = nullptr;  // a choice: a Select button, the current value as the text
 };
 struct Page {
     const char *title;
@@ -137,6 +155,50 @@ void generated_set(bool on) {
     if (on) vp_settings_set_bool("audio.undub", false);
 }
 
+// Display Resolution: display.resolution; the height counts (the width follows the aspect ratio).
+const Choice kResolutions[] = {
+    {"1280x720", "1280 \u00d7 720", "HD. Applied on game restart."},
+    {"1920x1080", "1920 \u00d7 1080", "Full HD. Applied on game restart."},
+    {"1920x1200", "1920 \u00d7 1200", "WUXGA. Applied on game restart."},
+    {"2560x1440", "2560 \u00d7 1440", "QHD. Applied on game restart."},
+    {"3440x1440", "3440 \u00d7 1440", "Ultrawide QHD. Applied on game restart."},
+    {"3840x2160", "3840 \u00d7 2160", "4K UHD. Applied on game restart."},
+    {"5120x2880", "5120 \u00d7 2880", "5K. Applied on game restart."},
+};
+constexpr int kResolutionCount = sizeof kResolutions / sizeof kResolutions[0];
+int resolution_match(const std::string &v) {
+    for (int i = 0; i < kResolutionCount; ++i) {
+        if (v == kResolutions[i].value) return i;
+    }
+    const int h = host_window_resolution_height();  // a height alone: the first size of that height
+    for (int i = 0; i < kResolutionCount; ++i) {
+        int w = 0, ch = 0;
+        if (std::sscanf(kResolutions[i].value, "%dx%d", &w, &ch) == 2 && ch == h) return i;
+    }
+    return -1;
+}
+// Aspect Ratio: display.aspect.
+const Choice kAspects[] = {
+    {"auto", "Match display", "The shape of your screen. Applied on game restart."},
+    {"4:3", "4:3", "The original's shape. Applied on game restart."},
+    {"3:2", "3:2", "Applied on game restart."},
+    {"16:10", "16:10", "Applied on game restart."},
+    {"16:9", "16:9", "Widescreen. Applied on game restart."},
+    {"21:9", "21:9", "Ultrawide. Applied on game restart."},
+    {"32:9", "32:9", "Super ultrawide. Applied on game restart."},
+};
+constexpr int kAspectCount = sizeof kAspects / sizeof kAspects[0];
+int aspect_match(const std::string &v) {
+    for (int i = 0; i < kAspectCount; ++i) {
+        if (v == kAspects[i].value) return i;
+    }
+    return -1;
+}
+const Select kResolutionSelect = {"Display Resolution", kResolutions, kResolutionCount, host_window_resolution_pref,
+                                  host_window_set_resolution_pref, resolution_match};
+const Select kAspectSelect = {"Aspect Ratio", kAspects, kAspectCount, host_window_aspect_pref,
+                              host_window_set_aspect_pref, aspect_match};
+
 const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
@@ -157,10 +219,14 @@ const Page kVoicePages[] = {
     {"Display",
      {{"display.window_mode", false, "Fullscreen", "Fill the screen (F11 also switches).", fullscreen_get,
        fullscreen_set},
-      {"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
+      {"display.resolution", false, "Display Resolution", "", nullptr, nullptr, &kResolutionSelect},
+      {"display.aspect", false, "Aspect Ratio", "", nullptr, nullptr, &kAspectSelect}},
+     3},
+    {"Display",
+     {{"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
        fps60_set},
       {"display.filter", false, "Sharp Pixels", "Crisp, even pixels. Applied on game restart.", sharp_get, sharp_set}},
-     3},
+     2},
     {"Voices",
      {{"audio.undub", false, "Japanese Voices",
        "Use the original Japanese voice track instead|(not compatible with Generated Voices).", nullptr, undub_set},
@@ -169,7 +235,7 @@ const Page kVoicePages[] = {
        generated_set}},
      3},
 };
-constexpr int kVoicesPage = 1, kUndubRow = 0, kGeneratedRow = 2;
+constexpr int kVoicesPage = 2, kUndubRow = 0, kGeneratedRow = 2;
 enum { kMenuCheats, kMenuVoices };
 const Menu kMenus[] = {
     {"Cheats & Unlocks", kCheatPages, sizeof kCheatPages / sizeof kCheatPages[0]},
@@ -177,10 +243,39 @@ const Menu kMenus[] = {
 };
 int g_menu = kMenuCheats;  // the menu shown (while g_dlc is set)
 int g_page = 0;
-const Page &page() { return kMenus[g_menu].pages[g_page]; }
-int page_count() { return kMenus[g_menu].count; }
+// A choice's pages (while g_select is set): its values, a row each, in pages of up to five.
+const Select *g_select = nullptr;
+int g_select_page = 0;
+int select_pages(const Select &c) { return (c.count + 4) / 5; }
+int select_per_page(const Select &c) { return (c.count + select_pages(c) - 1) / select_pages(c); }
+int select_first(const Select &c, int pg) { return pg * select_per_page(c); }
+int select_rows(const Select &c, int pg) {
+    const int n = c.count - select_first(c, pg);
+    return n < select_per_page(c) ? n : select_per_page(c);
+}
+const Page &page() {
+    if (g_select == nullptr) return kMenus[g_menu].pages[g_page];
+    static Page choice_page;
+    choice_page = Page{g_select->title, {}, select_rows(*g_select, g_select_page)};
+    for (int i = 0; i < choice_page.count; ++i) {
+        const Choice &c = g_select->choices[select_first(*g_select, g_select_page) + i];
+        choice_page.rows[i] = Row{c.value, false, c.label, c.text};
+    }
+    return choice_page;
+}
+int page_count() { return g_select != nullptr ? select_pages(*g_select) : kMenus[g_menu].count; }
+int &page_index() { return g_select != nullptr ? g_select_page : g_page; }
+
+// The label of a choice's current value.
+std::string select_label(const Select &c) {
+    const std::string v = c.get();
+    const int i = c.match(v);
+    return i >= 0 ? c.choices[i].label : v;
+}
 
 bool row_value(const Row &r) {
+    if (g_select != nullptr) return g_select->match(g_select->get()) == g_select->match(r.key);  // a choice page
+    if (r.select != nullptr) return false;
     if (r.get != nullptr) return r.get();
     bool on = r.fallback;
     vp_settings_bool(r.key, &on);
@@ -381,7 +476,7 @@ void show_title(void *dlc) {
     void *title = get<void *>(dlc, kTopButtons + 8 * 2);
     if (title == nullptr) return;
     char text[64];
-    std::snprintf(text, sizeof text, "%s  (%d/%d)", page().title, g_page + 1, page_count());
+    std::snprintf(text, sizeof text, "%s  (%d/%d)", page().title, page_index() + 1, page_count());
     if (g_title_text < 0) {
         g_title_text = label_button(title, "root", "camp_title_sts", text, 36, 0xff3a3a44u, false,
                                     0xffffffffu, 0);  // dark grey, a light shadow (like the screens' title art)
@@ -413,11 +508,12 @@ void fill_page(void *dlc) {
         if (i < pg.count) {
             g_values[i] = row_value(pg.rows[i]);
             put(item, 0x0, pg.rows[i].title);
-            // A '|' splits the text: the rest goes in the board's third text.
+            // A '|' splits the text: the rest goes in the board's third text. A choice shows its value.
             const char *bar = std::strchr(pg.rows[i].text, '|');
             static std::string parts[5][2];
             parts[i][0] = bar ? std::string(pg.rows[i].text, bar) : std::string(pg.rows[i].text);
             parts[i][1] = bar ? std::string(bar + 1) : std::string();
+            if (pg.rows[i].select != nullptr) parts[i][0] = select_label(*pg.rows[i].select);
             put(item, 0x8, parts[i][0].c_str());
             put(item, 0x10, parts[i][1].c_str());
             put<int>(item, 0x18, 1);
@@ -442,8 +538,10 @@ void save_page(void *dlc) {
         std::fprintf(stderr, "camp settings: Extras switches updated\n");
         return;
     }
+    if (g_select != nullptr) return;  // a choice applies when picked
     bool changed = false;
     for (int i = 0; i < pg.count; ++i) {
+        if (pg.rows[i].select != nullptr) continue;
         const bool on = get<int>(item_at(dlc, i), 0x1c) != 0;
         if (on == row_value(pg.rows[i])) continue;
         if (pg.rows[i].set != nullptr) {
@@ -467,18 +565,77 @@ void show_values(void *dlc) {
     }
 }
 
+// The Select buttons of the page's choice rows: the board's purchase button (+0x70) shown as a button, its switch
+// (+0x68) hidden, as CDLCBoard::AdjustItemInfo does for a row not bought; labelled "Select" once per board.
+constexpr unsigned long kBoardSwitch = 0x68, kBoardButton = 0x70;
+const char *const kSelectAnchor = "btl_btn_cmd_frame";  // as on Next Page: the "Purchase" text art hidden
+const char *const kSelectHide = "camp_btn_txt_trans";
+void *g_select_labelled[5] = {};
+void show_select_buttons(void *dlc) {
+    const Page &pg = page();
+    for (int i = 0; i < pg.count && g_select == nullptr; ++i) {
+        if (pg.rows[i].select == nullptr) continue;
+        void *board = get<void *>(dlc, kBoards + 8 * i);
+        if (board == nullptr) continue;
+        auto *button = get<unsigned char *>(board, kBoardButton);
+        auto *sw = get<unsigned char *>(board, kBoardSwitch);
+        if (button == nullptr || sw == nullptr) continue;
+        put<uint16_t>(sw, 5, 0);
+        lift_fcall(kSetDisp, sw, 0);
+        lift_fcall(kSetAutoButtonAnime, button, 1, 0);
+        put<uint16_t>(button, 5, 0x101);
+        lift_fcall(kSetDisp, button, 1);
+        if (g_select_labelled[i] != button) {
+            g_select_labelled[i] = button;
+            if (g_trace) dump_parts("select button", button);
+            label_button(button, kSelectAnchor, kSelectHide, "Select", 26);
+        }
+    }
+}
+
+// updateItemList, then the Select buttons. updateItemList lays out only the rows shown: the boards past them keep
+// their last page's look, so they are hidden (AdjustItemInfo shows a board again when a page needs it).
+void update_list(void *dlc) {
+    lift_fcall(kUpdateItemList, dlc);
+    for (int i = page().count; i < 5; ++i) {
+        void *board = get<void *>(dlc, kBoards + 8 * i);
+        if (board == nullptr) continue;
+        for (unsigned long part : {0x68UL, 0x70UL, 0x78UL}) {
+            auto *ssae = get<unsigned char *>(board, part);
+            if (ssae == nullptr) continue;
+            put<uint16_t>(ssae, 5, 0);
+            lift_fcall(kSetDisp, ssae, 0);
+        }
+    }
+    show_select_buttons(dlc);
+}
+
+// The choice row whose Select button `btn` is, on the page shown, or -1.
+int select_row_of(const void *btn) {
+    if (g_dlc == nullptr || g_select != nullptr || btn == nullptr) return -1;
+    const Page &pg = page();
+    for (int i = 0; i < pg.count; ++i) {
+        if (pg.rows[i].select == nullptr) continue;
+        void *board = get<void *>(g_dlc, kBoards + 8 * i);
+        if (board != nullptr && get<void *>(board, kBoardButton) == btn) return i;
+    }
+    return -1;
+}
+
 lift_x01 hook_dlc_ctor(LIFT_ARGS) {
     if (g_pending >= 0) {
         g_dlc = reinterpret_cast<void *>(a0);
         g_menu = g_pending;
         g_page = 0;
+        g_select = nullptr;
+        for (void *&b : g_select_labelled) b = nullptr;
         g_pending = -1;
     }
     const lift_x01 r = call_orig(g_orig_dlc_ctor, a0, a1, a2, a3, a4, a5, a6, a7);
     if (reinterpret_cast<void *>(a0) == g_dlc) {
         fill_page(g_dlc);
         show_values(g_dlc);
-        lift_fcall(kUpdateItemList, g_dlc);
+        update_list(g_dlc);
         g_title_text = -1;
         show_title(g_dlc);
         if (void *next = get<void *>(g_dlc, kTopButtons + 8 * 6)) {
@@ -498,7 +655,10 @@ lift_x01 hook_dlc_ctor(LIFT_ARGS) {
 // The destructor calls SetCheatEnableUpdate, so settings mode ends after it.
 lift_x01 hook_dlc_dtor(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_dlc_dtor, a0, a1, a2, a3, a4, a5, a6, a7);
-    if (reinterpret_cast<void *>(a0) == g_dlc) g_dlc = nullptr;
+    if (reinterpret_cast<void *>(a0) == g_dlc) {
+        g_dlc = nullptr;
+        g_select = nullptr;
+    }
     return r;
 }
 
@@ -552,12 +712,12 @@ void exclusive_switches(void *dlc) {
     static bool was[2] = {};
     static const void *seen_dlc = nullptr;
     static int seen_page = -1;
-    const bool voices = g_menu == kMenuVoices && g_page == kVoicesPage;
+    const bool voices = g_menu == kMenuVoices && g_page == kVoicesPage && g_select == nullptr;
     const bool now[2] = {voices && switch_on(dlc, kUndubRow), voices && switch_on(dlc, kGeneratedRow)};
     if (voices && seen_dlc == dlc && seen_page == g_page && now[0] && now[1]) {
         const int off = !was[0] ? kGeneratedRow : kUndubRow;  // the one switched on just now stays on
         set_switch(dlc, off, false);
-        lift_fcall(kUpdateItemList, dlc);
+        update_list(dlc);
         if (g_trace) std::fprintf(stderr, "camp settings: row %d switched off\n", off);
     }
     seen_dlc = dlc;
@@ -568,15 +728,54 @@ void exclusive_switches(void *dlc) {
 
 int g_turn = 0;  // a page turn asked by PageUp / PageDown / L1 / R1 / L2 / R2, done in the next modeItem
 
-void turn_page(void *self, int dir) {
-    save_page(self);
-    g_page = (g_page + dir + page_count()) % page_count();
+// The page shown again, after a page turn or a choice opened or closed.
+void show_page(void *self) {
     fill_page(self);
     show_values(self);
-    lift_fcall(kSoundPlay, 0);
-    lift_fcall(kUpdateItemList, self);
+    update_list(self);
     show_title(self);
-    if (g_trace) std::fprintf(stderr, "camp settings: page %d (%s)\n", g_page, page().title);
+}
+
+void turn_page(void *self, int dir) {
+    save_page(self);
+    page_index() = (page_index() + dir + page_count()) % page_count();
+    lift_fcall(kSoundPlay, 0);
+    show_page(self);
+    if (g_trace) std::fprintf(stderr, "camp settings: page %d (%s)\n", page_index(), page().title);
+}
+
+// Select pressed on choice row `row`: the choice's pages, from the one with the current value.
+int g_select_pressed = -1;  // the row whose Select button was released (hook_is_release), or -1
+bool g_cancel_pressed = false;  // Back or cancel while a choice is open (hook_is_release, hook_is_cancel)
+void open_select(void *self, int row) {
+    save_page(self);
+    g_select = page().rows[row].select;
+    const int cur = g_select->match(g_select->get());
+    g_select_page = cur >= 0 ? cur / select_per_page(*g_select) : 0;
+    lift_fcall(kSoundPlay, 0);
+    show_page(self);
+    if (g_trace) std::fprintf(stderr, "camp settings: choice %s opened\n", g_select->title);
+}
+void close_select(void *self) {
+    if (g_trace) std::fprintf(stderr, "camp settings: choice %s closed\n", g_select->title);
+    g_select = nullptr;
+    show_page(self);
+}
+// On a choice page: a switch turned on picks its value (one turned off, the current one, keeps it); either closes.
+bool pick_choice(void *self) {
+    const Page &pg = page();
+    for (int i = 0; i < pg.count; ++i) {
+        if (switch_on(self, i) == g_values[i]) continue;
+        const Choice &c = g_select->choices[select_first(*g_select, g_select_page) + i];
+        if (switch_on(self, i)) {
+            g_select->set(c.value);
+            std::fprintf(stderr, "camp settings: %s = %s\n", g_select->title, c.value);
+        }
+        lift_fcall(kSoundPlay, 0);
+        close_select(self);
+        return true;
+    }
+    return false;
 }
 
 // Next Page acts as the game's IsTrigger says (lift/pad_nav_port.cpp): for a tap, on touch-down; for keyboard and
@@ -589,6 +788,18 @@ lift_x01 hook_mode_item(LIFT_ARGS) {
         turn_page(self, g_turn);
         g_turn = 0;
     }
+    if (self == g_dlc) {
+        if (g_select != nullptr && g_cancel_pressed) {
+            lift_fcall(kSoundPlay, 1);
+            close_select(self);
+        } else if (g_select != nullptr) {
+            pick_choice(self);
+        } else if (g_select_pressed >= 0 && g_select_pressed < page().count) {
+            open_select(self, g_select_pressed);
+        }
+        g_select_pressed = -1;
+        g_cancel_pressed = false;
+    }
     auto *next = self == g_dlc ? static_cast<unsigned char *>(get<void *>(self, kTopButtons + 8 * 6)) : nullptr;
     if (next == nullptr || lift_fcall(kIsTrigger, next) == 0) {
         return call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
@@ -598,6 +809,45 @@ lift_x01 hook_mode_item(LIFT_ARGS) {
     next[6] = 0;
     const lift_x01 r = call_orig(g_orig_mode_item, a0, a1, a2, a3, a4, a5, a6, a7);
     next[6] = active;
+    return r;
+}
+
+// StInfoSSAE::IsRelease (ELF 0x2e8094): a Select button's release opens its choice, unseen by the game (it would start
+// a purchase); while a choice is open, Back's release returns to the page instead of closing the screen.
+void *g_orig_is_release = nullptr, *g_orig_is_cancel = nullptr;
+lift_x01 hook_is_release(LIFT_ARGS) {
+    lift_x01 r = call_orig(g_orig_is_release, a0, a1, a2, a3, a4, a5, a6, a7);
+    if (g_dlc == nullptr || (r.a & 1) == 0) return r;
+    const void *btn = reinterpret_cast<void *>(a0);
+    const int row = select_row_of(btn);
+    if (row >= 0) {
+        g_select_pressed = row;
+        return lift_x01{0, r.b};
+    }
+    if (g_select != nullptr && btn == get<void *>(g_dlc, kTopButtons + 8 * 1)) {
+        g_cancel_pressed = true;
+        return lift_x01{0, r.b};
+    }
+    return r;
+}
+// StInfoSSAE::IsTrigger (ELF 0x2e8044), which modeItem asks of Back: likewise while a choice is open.
+void *g_orig_is_trigger = nullptr;
+lift_x01 hook_is_trigger(LIFT_ARGS) {
+    lift_x01 r = call_orig(g_orig_is_trigger, a0, a1, a2, a3, a4, a5, a6, a7);
+    if (g_dlc != nullptr && g_select != nullptr && (r.a & 1) != 0 &&
+        reinterpret_cast<void *>(a0) == get<void *>(g_dlc, kTopButtons + 8 * 1)) {
+        g_cancel_pressed = true;
+        return lift_x01{0, r.b};
+    }
+    return r;
+}
+// CMenuManager::IsButtonCancel (ELF 0x327854): likewise while a choice is open.
+lift_x01 hook_is_cancel(LIFT_ARGS) {
+    lift_x01 r = call_orig(g_orig_is_cancel, a0, a1, a2, a3, a4, a5, a6, a7);
+    if (g_dlc != nullptr && g_select != nullptr && (r.a & 1) != 0) {
+        g_cancel_pressed = true;
+        return lift_x01{0, r.b};
+    }
     return r;
 }
 
@@ -632,6 +882,9 @@ void valkyrie_camp_settings_frame() {
     install(0x32caa8UL, &g_orig_option_dtor, reinterpret_cast<void *>(&hook_option_dtor));      // CMenuOption::~
     install(0x3356b8UL, &g_orig_dlc_ctor, reinterpret_cast<void *>(&hook_dlc_ctor));            // CMenuDLC::CMenuDLC
     install(0x3363f8UL, &g_orig_dlc_dtor, reinterpret_cast<void *>(&hook_dlc_dtor));            // CMenuDLC::~
+    install(0x2e8094UL, &g_orig_is_release, reinterpret_cast<void *>(&hook_is_release));        // StInfoSSAE::IsRelease
+    install(0x2e8044UL, &g_orig_is_trigger, reinterpret_cast<void *>(&hook_is_trigger));        // StInfoSSAE::IsTrigger
+    install(0x327854UL, &g_orig_is_cancel, reinterpret_cast<void *>(&hook_is_cancel));          // CMenuManager::IsButtonCancel
     install(0x335bd8UL, &g_orig_get_item_info, reinterpret_cast<void *>(&hook_get_item_info));  // getItemInfo
     install(0x321e84UL, &g_orig_is_cheat, reinterpret_cast<void *>(&hook_is_cheat));            // IsCheatEnable
     install(0x3366d8UL, &g_orig_cheat_update, reinterpret_cast<void *>(&hook_cheat_update));    // SetCheatEnableUpdate

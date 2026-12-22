@@ -353,7 +353,7 @@ std::string display_cfg_path() {
 #endif
 }
 
-constexpr int kMinResolution = 720, kMaxResolution = 2160;
+constexpr int kMinResolution = 720, kMaxResolution = 2880;
 
 struct DisplayPrefs {
     bool fullscreen = false;
@@ -382,7 +382,7 @@ DisplayPrefs load_cfg_prefs() {
 }
 
 // display.cfg, then vp-settings.ini's display section over it: window_mode ("windowed", "borderless" = fullscreen
-// on the desktop, "exclusive" = fullscreen that owns the display), resolution (the 16:9 picture's height, 720-2160,
+// on the desktop, "exclusive" = fullscreen that owns the display), resolution (the 16:9 picture's height, 720-2880,
 // or "WxH", of which the height counts) and aspect ("auto" or "W:H").
 DisplayPrefs load_prefs() {
     DisplayPrefs prefs = load_cfg_prefs();
@@ -544,6 +544,28 @@ bool host_view_size(const std::string &choice, const std::string &resolution, bo
     std::fprintf(stderr, "aspect ratio %s: picture %dx%d, rendered at %dx%d\n", text.c_str(), size->layout_w,
                  size->layout_h, size->surface_w, size->surface_h);
     return true;
+}
+
+// The display settings as they apply at the next start (Options > Voices & Display): display.resolution ("WxH" or
+// a height) and display.aspect ("auto" or "W:H"), written to vp-settings.ini and display.cfg.
+std::string host_window_resolution_pref() {
+    std::string text;
+    if (vp_settings_string("display.resolution", &text) && !text.empty()) return text;
+    return std::to_string(load_prefs().resolution);
+}
+int host_window_resolution_height() { return load_prefs().resolution; }
+std::string host_window_aspect_pref() { return load_prefs().aspect; }
+void host_window_set_resolution_pref(const std::string &text) {
+    vp_settings_set_string("display.resolution", text);
+    DisplayPrefs cfg = load_cfg_prefs();
+    cfg.resolution = load_prefs().resolution;
+    save_prefs(cfg);
+}
+void host_window_set_aspect_pref(const std::string &text) {
+    vp_settings_set_string("display.aspect", text);
+    DisplayPrefs cfg = load_cfg_prefs();
+    cfg.aspect = text;
+    save_prefs(cfg);
 }
 
 bool host_window_is_fullscreen() {

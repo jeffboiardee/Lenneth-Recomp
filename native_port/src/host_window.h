@@ -55,6 +55,11 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
 
 // Fullscreen (desktop resolution, picture letterboxed to keep its aspect). The choice is saved and restored at the next
 // start; F11 / Alt+Return / Cmd+Return / Cmd+Ctrl+F toggle it.
+std::string host_window_resolution_pref();  // display.resolution as set ("WxH" or a height)
+int host_window_resolution_height();         // ... the height it gives
+std::string host_window_aspect_pref();       // display.aspect ("auto" or "W:H")
+void host_window_set_resolution_pref(const std::string &text);  // both apply from the next start
+void host_window_set_aspect_pref(const std::string &text);
 bool host_window_is_fullscreen();
 void host_window_set_fullscreen(bool on);
 
