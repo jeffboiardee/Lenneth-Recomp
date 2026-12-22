@@ -141,8 +141,8 @@ const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
       {"cheats.unlimited_hp_mp_exp", false, "Unlimited DME, MP and EXP", "MP and the Exp. Orb stay full, and DME too."},
-      {"cheats.win_battle", false, "Enable Win Button",
-       "Press F9 or the right stick button (R3) immediately|wins the battle.", win_get, win_set}},
+      {"cheats.win_battle", false, "Auto-Win Button",
+       "Press F9 or the right analog button (R3) to|immediately win the battle.", win_get, win_set}},
      3},
     {"Unlocks",
      {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
@@ -276,7 +276,7 @@ bool released(const void *btn) {
 // The label of one of our Options buttons, drawn to sit with the game's own label art.
 void label_menu_button(void *btn, const char *text) {
     // The drop shadow in the text's own colour thickens the strokes and softens their edge, like the label art.
-    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff2e2e3au, false, 0xff2e2e3au);
+    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0xff4a4a56u);
 }
 
 void show_button(void *btn, float x, float y, const char *text) {
