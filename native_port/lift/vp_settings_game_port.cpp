@@ -279,6 +279,7 @@ void debug_battle() {
 }  // namespace
 
 void valkyrie_cheats_frame();
+void valkyrie_battle_input_tick();   // lift/battle_win_auto_port.cpp
 void valkyrie_unlock_cheats_frame();  // lift/cheat_unlock_port.cpp
 void valkyrie_camp_settings_frame();  // lift/camp_settings_menu_port.cpp
 void valkyrie_save_pages_install();   // lift/save_pages_port.cpp
@@ -476,6 +477,7 @@ bool start_victory(unsigned char *b) {
 
 // Every frame (valkyrie_settings_frame).
 void valkyrie_cheats_frame() {
+    valkyrie_battle_input_tick();
     if (g_win_countdown > 0 && --g_win_countdown == 0) {
         unsigned char *b = valkyrie_battle_active() ? battle_work() : nullptr;
         int phase = -1;
@@ -523,8 +525,20 @@ void play_win_cue() {
 // The win button: F9 / R3 in a battle, or cheats.win_battle_key / win_battle_button (the host sends
 // kHostWinBattleKey), while the switch is on. Every enemy still standing falls (DME 0, then Set_DeadPram as when a
 // blow finishes it), and the battle ends as a victory. False when it did nothing (switch off, or no battle).
+
+bool valkyrie_battle_input_ready();  // lift/battle_win_auto_port.cpp
+
+// The win button: once the battle takes commands (the battle field assembled, the party in place: before that a press
+// does nothing), and once per battle (a press after it was won does nothing either, so its sound plays once).
 bool valkyrie_cheat_win_battle() {
     if (!valkyrie_cheat_win_enabled() || !valkyrie_battle_active()) return false;
+    static const void *won = nullptr;  // the battle (its work area) the button last won
+    const void *b = battle_work();
+    if (b == won || !valkyrie_battle_input_ready()) {
+        std::fprintf(stderr, "cheat: win battle: %s\n", b == won ? "already won" : "not taking commands yet");
+        return true;  // the key is still the win button: not passed on
+    }
+    won = b;
     int felled = 0;
     each_fighter(1, [&](unsigned char *a) {
         std::uint32_t hp;

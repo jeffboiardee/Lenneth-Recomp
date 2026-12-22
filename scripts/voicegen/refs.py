@@ -59,6 +59,37 @@ def pitch(path):
     return float(np.median(f0)) if len(f0) else 0.0
 
 
+def reverb_tail(path, sf):
+    """Median decay tail of a clip in 10 ms frames: from the end of each loud run (peak - 15 dB) to silence
+    (peak - 40 dB). Dry speech stops within ~150 ms; reverb and echo (caves, temples, the Seraphic Gate) ring
+    for 200 ms and more, and a clone made from such a reference rings on every line."""
+    y, sr = sf.read(path, dtype='float32')
+    if y.ndim > 1:
+        y = y.mean(1)
+    hop = sr // 100
+    n = len(y) // hop
+    if n < 20:
+        return None
+    e = np.sqrt(np.mean(y[:n * hop].reshape(n, hop) ** 2, axis=1)) + 1e-9
+    db = 20 * np.log10(e)
+    pk = db.max()
+    tails, i = [], 0
+    while i < n:
+        if db[i] > pk - 15 and (i + 1 >= n or db[i + 1] <= pk - 15):
+            j = i + 1
+            while j < n and pk - 40 < db[j] <= pk - 15:
+                j += 1
+            if j < n and db[j] <= pk - 40:
+                tails.append(j - i)
+            i = j
+        else:
+            i += 1
+    return float(np.median(tails)) if tails else None
+
+
+MAX_TAIL = 20  # frames; clips above this are reverberant and never used as references
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--repo', default=os.path.abspath(os.path.join(HERE, '..', '..')))
@@ -147,6 +178,9 @@ def main():
             return h >= 3 and w[:h] == w[h:2 * h]
         good = [f for f in fs if 1.5 <= float(clips[f]['seconds']) <= 10 and float(tr[f]['logprob']) > -0.55
                 and len(norm(tr[f]['text'])) >= 6 and not repeats(tr[f]['text'])]
+        # Dry clips only: a reverberant or echoing reference is cloned with its room.
+        tails = {f: reverb_tail(os.path.join(W, 'voices', f'f{f}.wav'), sf) for f in good}
+        good = [f for f in good if tails[f] is not None and tails[f] < MAX_TAIL]
         if not good:
             continue
         def rank(f):

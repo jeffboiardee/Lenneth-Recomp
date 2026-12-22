@@ -36,7 +36,8 @@ texts come from `docs/unvoiced/` (git-ignored) at run time.
   - The remaining event clips are clustered into a pool of extra voices, each with a pitch-based gender guess.
 - **Voices**:
   - A character with clips is cloned from a 6-11 s reference of their clearest clips, conversational lines first
-    and spell incantations last.
+    and spell incantations last. Only dry clips qualify: a clip whose speech decays for 200 ms or more
+    (reverb or echo from caves, temples and the like) is never a reference, since the clone keeps the room.
   - Any other speaker (NPCs) gets a pool voice of their gender, picked by a hash of the name, so the same NPC
     always sounds the same.
 
