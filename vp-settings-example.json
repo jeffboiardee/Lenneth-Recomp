@@ -77,7 +77,7 @@
   },
 
   "cheats": {
-    "_comment": "unlock_movie_gallery / unlock_voice_gallery: every movie / voice line in the galleries; false shows only what you have unlocked. The other unlocks are applied in memory only: set back to false and restart, and the game has what you unlocked and saved. win_battle_key / win_battle_button: a keyboard key (e.g. \"F8\") / controller button (e.g. \"guide\") that ends the battle in progress as a victory; empty = none.",
+    "_comment": "unlock_movie_gallery / unlock_voice_gallery: every movie / voice line in the galleries; false shows only what you have unlocked. unlimited_hp_mp_exp: Materialize Points and the Exp. Orb stay at 999,999 and DME stays full (what you have when you save is kept). infinite_hp: nobody in the party can die in battle. unlock_all_characters / unlock_all_abilities / unlock_all_items: not active yet (planned: applied in memory only, so setting them back to false and restarting gives back what you unlocked and saved). win_battle_key / win_battle_button: a keyboard key (e.g. \"F8\") / controller button (e.g. \"guide\") that ends the battle in progress as a victory; empty = none.",
     "unlock_movie_gallery": true,
     "unlock_voice_gallery": true,
     "unlimited_hp_mp_exp": false,
