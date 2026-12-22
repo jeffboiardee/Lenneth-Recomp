@@ -568,6 +568,9 @@ void show_values(void *dlc) {
 // The Select buttons of the page's choice rows: the board's purchase button (+0x70) shown as a button, its switch
 // (+0x68) hidden, as CDLCBoard::AdjustItemInfo does for a row not bought; labelled "Select" once per board.
 constexpr unsigned long kBoardSwitch = 0x68, kBoardButton = 0x70;
+constexpr unsigned long kDlcScroll = 0xb8;               // CMenuDLC: the boards' ScrollModule
+constexpr unsigned long kAddScrollMaxVal = 0x3b4358UL;   // ScrollModule::addScrollMaxVal(int)
+constexpr int kListPadding = 24;
 const char *const kSelectAnchor = "btl_btn_cmd_frame";  // as on Next Page: the "Purchase" text art hidden
 const char *const kSelectHide = "camp_btn_txt_trans";
 void *g_select_labelled[5] = {};
@@ -608,6 +611,9 @@ void update_list(void *dlc) {
         }
     }
     show_select_buttons(dlc);
+    // Bottom padding: the list's scroll range ends with the last board flush against the clip (and a little cut);
+    // ScrollModule::addScrollMaxVal (ELF 0x3b4358) adds to it only when the list scrolls at all.
+    if (void *scroll = get<void *>(dlc, kDlcScroll)) lift_fcall(kAddScrollMaxVal, scroll, kListPadding);
 }
 
 // The choice row whose Select button `btn` is, on the page shown, or -1.

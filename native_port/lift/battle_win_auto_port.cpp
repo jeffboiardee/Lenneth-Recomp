@@ -1,5 +1,5 @@
 // The victory screens (CMenuBattleWinMain: "Purify Completion", then the experience tally) go on by themselves: each
-// waits for a tap (CMenuManager::IsButtonAny) and gave no cue that it does. The first moves on after 5 seconds, the
+// waits for a tap (CMenuManager::IsButtonAny) and gave no cue that it does. The first moves on after 4 seconds, the
 // second after 3 (and so the battle ends); a tap or key still moves on at once.
 //
 // CMenuBattleWinMain::Action (ELF 0x34d1ec) runs the screen by its state (+264); the two prompts are the states in
@@ -62,7 +62,7 @@ int g_prompt_state = -1;
 const void *g_screen = nullptr;
 
 constexpr long kTicksPerSecond = 60;
-constexpr long kFirstWait = 5 * kTicksPerSecond;
+constexpr long kFirstWait = 4 * kTicksPerSecond;
 constexpr long kSecondWait = 3 * kTicksPerSecond;
 
 lift_x01 hook_action(LIFT_ARGS) {
