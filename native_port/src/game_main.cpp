@@ -601,10 +601,11 @@ void send_key_to_game(int key, bool pressed) {
     reinterpret_cast<void (*)(void*, void*)>(lift_resolve(kEventDispatcherDispatch))(dispatcher, event);
 }
 
-// Field (towns, dungeons: pad modes 1 / 4 / 5): the D-pad / arrow keys walk, through the game's analog path at a walk
-// tilt (it sets the same direction bits, so message choices still move). She runs (full tilt) when a direction is
-// pressed again within kDoubleTapFrames of letting it go, or after a direction has been held kHoldRunFrames; until
-// every direction is let go. Directions pressed elsewhere keep their press and release on the usual path.
+// Field (towns and dungeons: pad modes 1 to 7; Field::CampCheck sets 1 or 2, and 4 / 5 are seen while walking; 8 is
+// the map screen, 9 / 11 the world map): the D-pad / arrow keys walk, through the game's analog path at a walk tilt
+// (it sets the same direction bits, so message choices still move). Left / Right run (full tilt) when pressed again
+// within kDoubleTapFrames of letting go, or after a direction has been held kHoldRunFrames; until every direction is
+// let go. Up / Down always run. Directions pressed elsewhere keep their press and release on the usual path.
 struct DpadWalk {
     bool held[4] = {};   // left, right, up, down
     bool taken[4] = {};  // the press went to the walk path, so its release does too
@@ -616,17 +617,22 @@ constexpr int kDoubleTapFrames = 18;  // 0.3 s
 constexpr int kHoldRunFrames = 180;   // 3 s
 constexpr float kWalkTilt = 0.45f;    // inside the walk band (virtual_pad_update_port.cpp, 0.3 .. 0.6)
 
+bool dpad_walk_mode() {
+    const int mode = pad_mode();
+    return mode >= 1 && mode <= 7;
+}
+
 void dpad_walk_send() {
     const float tilt = g_dpad.running ? 1.0f : kWalkTilt;
     valkyrie_virtual_pad_axis(0, ((g_dpad.held[1] ? 1.0f : 0.0f) - (g_dpad.held[0] ? 1.0f : 0.0f)) * tilt);
-    valkyrie_virtual_pad_axis(1, ((g_dpad.held[3] ? 1.0f : 0.0f) - (g_dpad.held[2] ? 1.0f : 0.0f)) * tilt);
+    valkyrie_virtual_pad_axis(1, (g_dpad.held[3] ? 1.0f : 0.0f) - (g_dpad.held[2] ? 1.0f : 0.0f));  // always a run
 }
 
 bool dpad_any_held() { return g_dpad.held[0] || g_dpad.held[1] || g_dpad.held[2] || g_dpad.held[3]; }
 
 // A direction key (0 left, 1 right, 2 up, 3 down): true when the walk path took it.
 bool dpad_walk_key(int d, bool pressed, bool pad_scene) {
-    if (pressed) g_dpad.taken[d] = pad_scene && (pad_mode() == 1 || pad_mode() == 4 || pad_mode() == 5);
+    if (pressed) g_dpad.taken[d] = pad_scene && dpad_walk_mode();
     if (!g_dpad.taken[d]) return false;
     if (pressed) {
         if (!g_dpad.held[d] && g_frame_no - g_dpad.released_at[d] <= kDoubleTapFrames) g_dpad.running = true;
@@ -718,7 +724,7 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
-    // Field (towns, dungeons: pad modes 1 / 4 / 5): the D-pad / arrow keys walk (dpad_walk_key).
+    // Field (towns, dungeons: pad modes 1 to 7): the D-pad / arrow keys walk (dpad_walk_key).
     if ((key == 26 || key == 27 || key == 28 || key == 29) && dpad_walk_key(key - 26, pressed, pad_scene)) return;
     // L3 / R3 (host codes 240 / 241, not cocos keys): recentre the map screen's camera; never passed on.
     // L3 recentres the map screen's camera; R3 taps its layer button (bottom right), cycling which floors show.
