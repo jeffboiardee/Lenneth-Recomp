@@ -4,7 +4,7 @@
 // option, an Extra, fullscreen) is written back to the file, keeping the rest of it as it was.
 //
 // Where: VALKYRIE_SETTINGS (a file path; "0" = none), else vp-settings.json beside the executable, in the app
-// bundle's Resources, in the working directory, or in the repository root (as the custom-ost folder).
+// bundle's Resources, in the working directory, or in the repository root (as the custom-bgm folder).
 //
 // Paths name nested keys with dots: "options.bgm_volume". Keys starting with '_' are comments.
 #pragma once

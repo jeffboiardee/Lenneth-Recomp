@@ -22,7 +22,7 @@ setting applies. When a track has no file here (or the file cannot be decoded), 
 plays. Files can be added while the game runs; they are picked up the next time that track starts.
 
 The game looks for this folder next to the executable, in the working directory, and at the source tree's root.
-`VALKYRIE_CUSTOM_OST=<folder>` points it elsewhere; `VALKYRIE_CUSTOM_OST=0` turns custom music off.
+`VALKYRIE_CUSTOM_BGM=<folder>` points it elsewhere; `VALKYRIE_CUSTOM_BGM=0` turns custom music off.
 
 ## PS1 soundtrack
 

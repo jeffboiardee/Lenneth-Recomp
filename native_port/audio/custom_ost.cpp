@@ -67,7 +67,7 @@ std::string exe_dir() {
 }
 
 const std::string &ost_dir() {
-    static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_OST", "custom-ost");
+    static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_BGM", "custom-bgm");
     return dir;
 }
 

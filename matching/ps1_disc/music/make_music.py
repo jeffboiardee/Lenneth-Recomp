@@ -145,7 +145,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('disc')
     ap.add_argument('--repo', default=REPO, help='checkout with extracted/ (the Android data)')
-    ap.add_argument('--out', default=None, help='output folder (default: <repo>/custom-ost)')
+    ap.add_argument('--out', default=None, help='output folder (default: <repo>/custom-bgm)')
     ap.add_argument('--tracks', default=None)
     ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument('--tail', type=float, default=5.0, help='seconds between the loop start and the loop region')
@@ -153,7 +153,7 @@ def main():
                     'ogg (Vorbis q8, ~3 MB)')
     ap.add_argument('--headroom-db', type=float, default=3.0, help='level below the Android track (dB RMS)')
     a = ap.parse_args()
-    a.out = a.out or os.path.join(a.repo, 'custom-ost')
+    a.out = a.out or os.path.join(a.repo, 'custom-bgm')
     os.makedirs(a.out, exist_ok=True)
     tracks = [t for t in track_map(a.repo) if a.tracks is None or t['track'] in parse_tracks(a.tracks)]
     work = tempfile.mkdtemp(prefix='vp-music-')

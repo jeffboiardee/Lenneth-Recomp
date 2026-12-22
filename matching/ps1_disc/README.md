@@ -84,8 +84,8 @@ interpolation, ADSR, reverb). Everything comes from the disc; no save state is n
 
 ## Music (rendered by the sound driver, disc only)
 
-`music/make_music.py <disc image>` renders the 75 Sound Mode tracks into `custom-ost/` as `bgm-01.flac` ...
-`bgm-75.flac` (FLAC with loop tags; see `custom-ost/README.md`). Both discs hold the same music files.
+`music/make_music.py <disc image>` renders the 75 Sound Mode tracks into `custom-bgm/` as `bgm-01.flac` ...
+`bgm-75.flac` (FLAC with loop tags; see `custom-bgm/README.md`). Both discs hold the same music files.
 
 - Files: `VALKYRIE.BIN` 2212-2291, one per entry of the Android `CCD::changeBGMNo` table (0x8f6bf0, 80 x {file,
   soundData ID}; entry i is file 2212 + i). Android swaps entries 32 and 46 for PSP-era files 1491 / 1490 (on the
@@ -126,7 +126,7 @@ soundData.cpk: IDs 0-167 are the music (75 Sound Mode tracks, `soundTable` at 0x
 - ~376 voices with no match on the discs (compressed there, or added in the PSP release: not settled).
 - 123 table sounds whose file numbers do not exist on the PS1 discs (PSP / Android additions), and ~65 that differ.
 
-Players can replace the music with their own files instead: `custom-ost/README.md`.
+Players can replace the music with their own files instead: `custom-bgm/README.md`.
 
 ## Next
 
