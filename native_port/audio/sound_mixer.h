@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 // Host audio back end for the game's sound manager (fine_lib::Lib_CRISoundManager, ported in
@@ -20,7 +21,11 @@
 // VALKYRIE_TRACE_AUDIO=1 logs every play/stop request.
 namespace valkyrie::audio {
 
-constexpr int kVoiceCount = 36;
+constexpr int kVoiceCount = 37;
+// The last voice is the host's own: generated voices for unvoiced message lines (lift/unvoiced_voice_port.cpp).
+constexpr int kGeneratedVoice = 36;
+
+class CustomPcm;
 constexpr int kOutputRate = 48000;
 
 // CRI player status values as the game reads them (criAtomExPlayer_GetStatus).
@@ -35,6 +40,8 @@ enum Status : int { kStop = 0, kPrep = 1, kPlaying = 2, kPlayEnd = 3, kError = 4
 // voice_line_id: the soundData.cpk ID of a voice line, or 0; its undubbed file (custom_voice_file) then plays instead.
 bool play(int voice, const void *data, std::size_t size, float volume, float pan_deg, int music_track = 0,
           int sfx_id = 0, int voice_line_id = 0);
+// Starts `voice` on a decoded custom file (plays once). false when pcm is null.
+bool play_file(int voice, std::shared_ptr<CustomPcm> pcm, float volume, float pan_deg);
 // Stops the voice (fading out over the fade-out time if a fader is attached). Its status becomes kStop.
 void stop(int voice);
 int status(int voice);

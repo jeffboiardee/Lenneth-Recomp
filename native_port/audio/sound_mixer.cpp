@@ -431,6 +431,10 @@ Voice *voice_at(int id) {
 
 }  // namespace
 
+namespace {
+bool start_voice(int id, std::unique_ptr<HcaStream> stream, bool ok, std::size_t size, float volume, float pan_deg);
+}  // namespace
+
 bool play(int id, const void *data, std::size_t size, float volume, float pan_deg, int music_track, int sfx_id,
           int voice_line_id) {
     Mixer &m = mixer();
@@ -466,6 +470,21 @@ bool play(int id, const void *data, std::size_t size, float volume, float pan_de
             stream->set_custom(std::move(pcm), false);
         }
     }
+    return start_voice(id, std::move(stream), ok, size, volume, pan_deg);
+}
+
+bool play_file(int id, std::shared_ptr<CustomPcm> pcm, float volume, float pan_deg) {
+    if (!pcm) return false;
+    auto stream = std::make_unique<HcaStream>();
+    stream->set_custom(std::move(pcm), false);
+    return start_voice(id, std::move(stream), true, 0, volume, pan_deg);
+}
+
+namespace {
+
+// Starts voice `id` on a prepared stream (ok = false: the data was not playable; the voice ends at once).
+bool start_voice(int id, std::unique_ptr<HcaStream> stream, bool ok, std::size_t size, float volume, float pan_deg) {
+    Mixer &m = mixer();
     std::lock_guard<std::mutex> lock(m.mu);
     ensure_initialised(m);
     Voice *v = voice_at(id);
@@ -506,6 +525,8 @@ bool play(int id, const void *data, std::size_t size, float volume, float pan_de
     v->status = kPlaying;
     return true;
 }
+
+}  // namespace
 
 void stop(int id) {
     Mixer &m = mixer();

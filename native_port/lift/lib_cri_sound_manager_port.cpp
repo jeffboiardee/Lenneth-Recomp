@@ -39,6 +39,8 @@
 int valkyrie_cpk_id_of_buffer(const void *buffer, std::size_t size);  // lib_cpk_manager_load_file_id_port.cpp
 int valkyrie_cpk_id_of_hca(const void *buffer, std::size_t size);     // lib_cpk_manager_load_file_id_port.cpp
 
+void valkyrie_uvoice_game_voice();
+
 namespace {
 
 constexpr unsigned long kSingleton = 0xb1d6a0;
@@ -371,6 +373,7 @@ bool is_play_se_any(void *self) {
 // ---- PSX game SE (pspSas emulation) -----------------------------------------------------------------------
 
 int play_se_game(void *self, void *data, int size, int /*unused*/, int slot, float volume, int voice_id, int kind) {
+    if (voice_id >= 0) valkyrie_uvoice_game_voice();  // a generated line gives way (unvoiced_voice_port.cpp)
     if (kind == 0) {
         check_voice_col(-1, voice_id, -1);
     } else {

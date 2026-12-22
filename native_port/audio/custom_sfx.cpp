@@ -90,16 +90,64 @@ void custom_sfx_preload() {
 
 namespace {
 
+const std::string &voices_folder() {
+    static const std::string &dir = *new std::string(custom_audio_folder("VALKYRIE_CUSTOM_VOICES", "custom-voices"));
+    return dir;
+}
+
 const std::string &voice_dir() {
     static const std::string &dir = *new std::string([] {
         bool on = false;
         vp_settings_bool("audio.undubbed_voices", &on);
         if (!on) return std::string();
-        std::string d = custom_audio_folder("VALKYRIE_CUSTOM_VOICES", "custom-voices");
+        const std::string &d = voices_folder();
         std::fprintf(stderr, "[audio] undubbed voices: %s\n", d.empty() ? "no custom-voices folder found" : d.c_str());
         return d;
     }());
     return dir;
+}
+
+// Generated voices for unvoiced lines: the folder when audio.generated_voices is on (VALKYRIE_GENERATED_VOICES=1 / 0
+// overrides the setting), else "".
+const std::string &uvoice_dir() {
+    static const std::string &dir = *new std::string([] {
+        bool on = false;
+        vp_settings_bool("audio.generated_voices", &on);
+        if (const char *e = std::getenv("VALKYRIE_GENERATED_VOICES"); e != nullptr && *e != '\0') on = *e != '0';
+        if (!on) return std::string();
+        const std::string &d = voices_folder();
+        std::fprintf(stderr, "[audio] generated voices: %s\n", d.empty() ? "no custom-voices folder found" : d.c_str());
+        return d;
+    }());
+    return dir;
+}
+
+// aliases.tsv in the folder: "<line id>\t<line id of its file>" per line, for identical lines in several scenes.
+const std::unordered_map<std::string, std::string> &uvoice_aliases() {
+    static const auto &map = *new std::unordered_map<std::string, std::string>([] {
+        std::unordered_map<std::string, std::string> m;
+        if (uvoice_dir().empty()) return m;
+        std::FILE *f = std::fopen((uvoice_dir() + "/aliases.tsv").c_str(), "r");
+        if (f == nullptr) return m;
+        char line[256];
+        while (std::fgets(line, sizeof line, f) != nullptr) {
+            std::string l(line);
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+            const std::size_t tab = l.find('\t');
+            if (tab != std::string::npos && tab > 0 && l[0] != '#') m[l.substr(0, tab)] = l.substr(tab + 1);
+        }
+        std::fclose(f);
+        return m;
+    }());
+    return map;
+}
+
+std::string uvoice_lookup(const std::string &id) {
+    for (const char *ext : {"wav", "flac", "ogg", "mp3", "WAV", "FLAC", "OGG", "MP3"}) {
+        const std::string p = uvoice_dir() + "/uv-" + id + "." + ext;
+        if (custom_audio_is_file(p)) return p;
+    }
+    return {};
 }
 
 }  // namespace
@@ -130,5 +178,22 @@ std::shared_ptr<CustomPcm> custom_voice_open(int cpk_id) {
     if (!pcm) std::fprintf(stderr, "[audio] undubbed voice: cannot decode %s; the game's voice plays\n", path.c_str());
     return pcm;
 }
+
+std::string custom_uvoice_file(const std::string &line_id) {
+    if (line_id.empty() || uvoice_dir().empty()) return {};
+    static std::mutex &mu = *new std::mutex;
+    static auto &known = *new std::unordered_map<std::string, std::string>;
+    std::lock_guard<std::mutex> lock(mu);
+    if (auto it = known.find(line_id); it != known.end()) return it->second;
+    std::string found = uvoice_lookup(line_id);
+    if (found.empty()) {
+        const auto &aliases = uvoice_aliases();
+        if (auto it = aliases.find(line_id); it != aliases.end()) found = uvoice_lookup(it->second);
+    }
+    known[line_id] = found;
+    return found;
+}
+
+bool custom_uvoice_enabled() { return !uvoice_dir().empty(); }
 
 }  // namespace valkyrie::audio

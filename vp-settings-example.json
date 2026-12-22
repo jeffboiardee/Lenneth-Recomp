@@ -74,7 +74,9 @@
 
   "audio": {
     "_comment": "undubbed_voices: play your own voice files in place of the game's voice lines. Put them in a folder named custom-voices beside the game (or in this folder), one per line, named vo-<soundData ID>.wav (or .flac, .ogg, .mp3), e.g. vo-3441.wav. Run with VALKYRIE_TRACE_VOICES=1 to see each line's ID as it plays. Lines without a file keep the game's voice.",
-    "undubbed_voices": false
+    "undubbed_voices": false,
+    "_comment_generated": "generated_voices: play a voice file for message lines the game leaves unvoiced. Files go in the same custom-voices folder, named uv-<line id>.wav (or .flac, .ogg, .mp3), the line id being <scene file>-<message id> as listed in docs/unvoiced (scripts/unvoiced/gen_unvoiced.py), e.g. uv-3611-0017.wav. An optional aliases.tsv there (scripts/unvoiced/write_aliases.py) lets lines repeated in several scenes share one file. A line plays when its message box opens and stops when the box moves on or closes, or when the game plays a voice of its own; the Voice volume setting applies. Run with VALKYRIE_TRACE_UVOICE=1 to see each line's id as it opens.",
+    "generated_voices": false
   },
 
   "cheats": {
