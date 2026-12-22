@@ -34,6 +34,9 @@
 int settings_nav_hold_x(const void *ssae, float *x);
 bool settings_nav_adjust(const void *ssae, int dir);
 bool settings_nav_reveal(const void *ssae, float cy, float h);
+bool valkyrie_settings_pages_reveal(const void *ssae);  // lift/camp_settings_menu_port.cpp
+void common_dialog_nav_install();                         // lift/common_dialog_nav_port.cpp
+bool common_dialog_nav_button(const void *ssae, bool *no);
 bool scroll_nav_reveal(const void *ssae, float cy, float h);
 bool scroll_nav_loop_step(const void *ssae, int dir, float h);
 bool scroll_nav_first_visible_pending(const void *focus, float *top, float *bottom, float *left, float *right);
@@ -468,7 +471,9 @@ void move_focus(const Button *to, int dir = 0) {
             g_nav.chime = false;  // the game plays its own sound for the selection
         }
     }
-    if (!settings_nav_reveal(to->ssae, to->cy, to->h)) scroll_nav_reveal(to->ssae, to->cy, to->h);
+    if (!settings_nav_reveal(to->ssae, to->cy, to->h) && !valkyrie_settings_pages_reveal(to->ssae)) {
+        scroll_nav_reveal(to->ssae, to->cy, to->h);
+    }
 }
 
 // The frame the press animation is held on (see kHoldShare), or -1 when the animation is too short.
@@ -644,6 +649,14 @@ void pad_nav_apply_cursor() {
         g_buttons.swap(g_seen);
     }
     g_seen.clear();
+    // A pop-up dialog (CommonDialog) on screen: only its buttons are navigated, not the screen's behind it.
+    common_dialog_nav_install();
+    if (std::any_of(g_buttons.begin(), g_buttons.end(),
+                    [](const Button &b) { return common_dialog_nav_button(b.ssae, nullptr); })) {
+        g_buttons.erase(std::remove_if(g_buttons.begin(), g_buttons.end(),
+                                       [](const Button &b) { return !common_dialog_nav_button(b.ssae, nullptr); }),
+                        g_buttons.end());
+    }
     ++g_tick;
     // Buttons the game asked about lately; the others (a menu left underneath) are not navigated to. A button the
     // game has not asked about since a newer button appeared (a new screen opened while the one left plays its

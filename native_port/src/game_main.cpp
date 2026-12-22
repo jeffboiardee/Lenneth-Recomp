@@ -463,6 +463,8 @@ unsigned char* battle_main() {
     return *reinterpret_cast<unsigned char**>(mgr + 0x10);
 }
 // The title screen and its menus (CMenuManager::IsTitleMenu, ELF 0x3279cc: the title menu at +0x0 is set).
+bool title_menu_active();
+bool g_title_seen = false;  // the title screen has appeared since the start (the main loop sets it)
 bool title_menu_active() {
     unsigned char* mgr = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xb23fa0));
     return mgr != nullptr && *reinterpret_cast<void**>(mgr) != nullptr;
@@ -735,9 +737,8 @@ void dispatch_key(int key, bool pressed) {
     // Until the title screen first appears (the logos and the opening credits before it), every key and controller
     // button is a tap in the middle of the screen, which skips them as on the phone. The release goes there too.
     {
-        static bool title_seen = false;
         static int tapping = -1;  // the key whose tap is held down
-        if (!title_seen && title_menu_active()) title_seen = true;
+        const bool title_seen = g_title_seen || title_menu_active();
         if (pressed && !title_seen && tapping < 0) {
             tapping = key;
             dispatch_touch(0, 0, g_view_width / 2.0f, g_view_height / 2.0f);
@@ -1523,11 +1524,11 @@ bool valkyrie_title_active() { return title_menu_active(); }
 // For lift/button_data_mgr_pad_port.cpp: field choice lists are the pad scene's (not a battle's), and the first
 // choice is highlighted when one opens while the keys or a controller are in use (not after a touch or click).
 bool valkyrie_field_select_scene(bool* keys_in_use) {
-    // By pad mode, not battle_main(): field messages run in modes 1 / 2 (towns, dungeons), battles in 0, the map
-    // screen in 8.
+    // Field messages run in modes 1 / 2 (towns, dungeons) and in 0 while an event script runs (a chest's "Will you
+    // offer up the artifact to Lord Odin?"); battles also run in 0 (excluded by battle_main()), the map screen in 8.
     *keys_in_use = !g_pad_touch_override;
     const int mode = pad_mode();
-    return pad_scene_active() && mode > 0 && mode != 8;
+    return pad_scene_active() && mode != 8 && battle_main() == nullptr;
 }
 
 // TEMP-DEBUG: backtrace on crash while bringing up the input layer. Remove before finishing.
@@ -1815,6 +1816,8 @@ int main(int argc, char** argv) {
             if (slow_ms > 0 && frame > 0 && ms > slow_ms) std::fprintf(stderr, "slow frame %d: %ld ms\n", frame - 1, ms);
             last = now;
         }
+        // The title screen has appeared (checked every frame: keys are taps until then, see dispatch_key).
+        if (!g_title_seen && title_menu_active()) g_title_seen = true;
         update_arrow_tap();
         update_prompt_nav();
         update_map_camera();

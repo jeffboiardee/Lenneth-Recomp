@@ -21,9 +21,11 @@
 // VALKYRIE_TRACE_AUDIO=1 logs every play/stop request.
 namespace valkyrie::audio {
 
-constexpr int kVoiceCount = 37;
-// The last voice is the host's own: generated voices for unvoiced message lines (lift/unvoiced_voice_port.cpp).
+constexpr int kVoiceCount = 38;
+// The last voices are the host's own: generated voices for unvoiced message lines (lift/unvoiced_voice_port.cpp), and
+// cues of the host's features (the Auto-Victory button's sound, lift/vp_settings_game_port.cpp).
 constexpr int kGeneratedVoice = 36;
+constexpr int kCueVoice = 37;
 
 class CustomPcm;
 constexpr int kOutputRate = 48000;

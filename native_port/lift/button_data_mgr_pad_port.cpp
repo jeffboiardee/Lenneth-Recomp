@@ -36,10 +36,6 @@ const void *g_last_list = nullptr;
 int g_select_frame = -1000;    // frame a list was last updated in a pad scene
 
 constexpr int kNewListGap = 15;  // frames without this list: it was closed and opened again
-// How long after a list appears its first button may still be highlighted: some lists (a question with Yes / No in
-// the message box, e.g. "Will you offer up the artifact to Lord Odin?") are updated before their buttons exist or
-// have the cursor cleared by the game once the text is out, so the first update alone is not enough.
-constexpr int kHighlightWindow = 180;  // host frames (3 s)
 int g_fresh_frame = -1000;  // frame the current list appeared
 bool g_highlighted = false;  // the current list has had its first button highlighted
 
@@ -69,11 +65,14 @@ lift_x01 button_data_mgr_update_button(uint64_t a0, uint64_t a1, uint64_t a2, ui
             std::fprintf(stderr, "select: frame %d list %p count %ld cursor %d keys %d\n", g_frame, static_cast<void *>(self), count, cursor, keys);
         }
         traced_count = static_cast<int>(count);
-        // Within the window, whenever the list's cursor is not shown: no cursor (keys and controllers never clear it,
+        // Some lists (a question with Yes / No in the message box, e.g. "Will you offer up the artifact to Lord Odin?")
+        // are updated before their buttons exist, or have the cursor cleared by the game once the text is out (a
+        // 3 s window after the list appeared missed long questions), so this applies for as long as the list is up.
+        // Whenever the list's cursor is not shown: no cursor (keys and controllers never clear it,
         // so this only undoes the game's own reset), or a cursor the game placed (Yes in "Exit to World Map?") with
         // its display flag (+48) off, which the game sets only on an Up / Down press. A cursor the player moved is
         // shown already and stays where it is.
-        if (keys && g_frame - g_fresh_frame <= kHighlightWindow && (cursor < 0 || self[48] == 0) && count >= 2) {
+        if (keys && (cursor < 0 || self[48] == 0) && count >= 2) {
             if (cursor < 0 || cursor >= count) cursor = 0;
             std::memcpy(self + 44, &cursor, 4);
             self[48] = 1;

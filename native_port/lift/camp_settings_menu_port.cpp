@@ -235,7 +235,7 @@ const Select kAspectSelect = {"Aspect Ratio", kAspects, kAspectCount, host_windo
 const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
-      {"cheats.unlimited_hp_mp_exp", false, "Infinite DME, MP and EXP", "Unlimited stats for the team during battle."},
+      {"cheats.unlimited_hp_mp_exp", false, "Infinite DME, MP and EXP", "Unlimited stats for the party while in battle."},
       {"cheats.win_battle", false, "Auto-Victory Button",
        "Press F9 or right analog (R3) for immediate victory.", win_get, win_set}},
      3},
@@ -256,9 +256,9 @@ const Page kVoicePages[] = {
       {"display.aspect", false, "Aspect Ratio", "", nullptr, nullptr, &kAspectSelect}},
      3},
     {"Display",
-     {{"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
+     {{"display.filter", false, "Texture Filtering", "", nullptr, nullptr, &kFilterSelect},
+      {"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
        fps60_set},
-      {"display.filter", false, "Texture Filtering", "", nullptr, nullptr, &kFilterSelect},
       {"options.face_display", true, "Show Portraits", "Show the speaker's portrait in message windows.", portraits_get,
        portraits_set}},
      3},
@@ -405,8 +405,8 @@ bool released(const void *btn) {
 
 // The label of one of our Options buttons, drawn to sit with the game's own label art.
 void label_menu_button(void *btn, const char *text) {
-    // The drop shadow in the text's own colour thickens the strokes and softens their edge, like the label art.
-    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0xff4a4a56u);
+    // A faint drop shadow in the text's own colour (about a third opaque) softens the edge, like the label art.
+    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0x584a4a56u);
 }
 
 void show_button(void *btn, float x, float y, const char *text) {
@@ -651,6 +651,31 @@ void update_list(void *dlc) {
     if (void *scroll = get<void *>(dlc, kDlcScroll)) lift_fcall(kAddScrollMaxVal, scroll, kListPadding);
 }
 
+// Keyboard / controller focus on a row's switch or Select button scrolls the rows' list: the first row to the top, the
+// last to the bottom (so the whole row shows), the others in proportion. Applied at the next modeItem while no touch
+// holds the list (ScrollModule +0xfe); pad_nav_port.cpp leaves these rows to us (valkyrie_settings_pages_reveal).
+constexpr unsigned long kMoveFunc = 0x3b4c54UL;   // ScrollModule::moveFunc(float)
+constexpr unsigned long kRegistPos = 0x3b4c20UL;  // ScrollModule::registPos()
+int g_reveal_row = -1;
+
+void apply_row_reveal(void *dlc) {
+    if (g_reveal_row < 0) return;
+    auto *scroll = static_cast<unsigned char *>(get<void *>(dlc, kDlcScroll));
+    if (scroll == nullptr) {
+        g_reveal_row = -1;
+        return;
+    }
+    if (scroll[0xfe] != 0) return;
+    const int n = page().count;
+    const float max = get<float>(scroll, 0xe0);
+    const float to = n > 1 && g_reveal_row < n ? max * static_cast<float>(g_reveal_row) / static_cast<float>(n - 1) : 0.0f;
+    const float now = get<float>(scroll, 0xdc);
+    g_reveal_row = -1;
+    if (max <= 0 || to == now) return;
+    lift_fcall(kMoveFunc, scroll, to - now);
+    lift_fcall(kRegistPos, scroll);
+}
+
 // The choice row whose Select button `btn` is, on the page shown, or -1.
 int select_row_of(const void *btn) {
     if (g_dlc == nullptr || g_select != nullptr || btn == nullptr) return -1;
@@ -666,6 +691,7 @@ int select_row_of(const void *btn) {
 lift_x01 hook_dlc_ctor(LIFT_ARGS) {
     if (g_pending >= 0) {
         g_dlc = reinterpret_cast<void *>(a0);
+        g_reveal_row = -1;
         g_menu = g_pending;
         g_page = 0;
         g_select = nullptr;
@@ -698,6 +724,7 @@ lift_x01 hook_dlc_dtor(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_dlc_dtor, a0, a1, a2, a3, a4, a5, a6, a7);
     if (reinterpret_cast<void *>(a0) == g_dlc) {
         g_dlc = nullptr;
+        g_reveal_row = -1;
         g_select = nullptr;
     }
     return r;
@@ -825,6 +852,7 @@ bool pick_choice(void *self) {
 lift_x01 hook_mode_item(LIFT_ARGS) {
     void *self = reinterpret_cast<void *>(a0);
     if (self == g_dlc) exclusive_switches(self);
+    if (self == g_dlc) apply_row_reveal(self);
     if (self == g_dlc && g_turn != 0) {
         turn_page(self, g_turn);
         g_turn = 0;
@@ -903,6 +931,21 @@ int valkyrie_label_button(void *btn, const char *anchor, const char *hide, const
 // For the pad navigation (lift/pad_nav_port.cpp): the settings pages' Next Page button.
 bool camp_settings_nav_is_next_page(const void *ssae) {
     return g_dlc != nullptr && ssae != nullptr && ssae == get<void *>(g_dlc, kTopButtons + 8 * 6);
+}
+
+// Focus moved to ssae (lift/pad_nav_port.cpp): true when it is a row's switch or Select button on a settings page,
+// whose list then scrolls as apply_row_reveal does.
+bool valkyrie_settings_pages_reveal(const void *ssae) {
+    if (g_dlc == nullptr || ssae == nullptr) return false;
+    const int n = page().count;
+    for (int i = 0; i < n && i < 5; ++i) {
+        void *board = get<void *>(g_dlc, kBoards + 8 * i);
+        if (board != nullptr && (get<void *>(board, kBoardSwitch) == ssae || get<void *>(board, kBoardButton) == ssae)) {
+            g_reveal_row = i;
+            return true;
+        }
+    }
+    return false;
 }
 
 // PageUp / L1 / L2 (dir -1) and PageDown / R1 / R2 (+1) on a settings page (src/game_main.cpp): false when none is

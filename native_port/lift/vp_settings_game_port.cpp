@@ -16,6 +16,8 @@
 // The file's values are applied after every CVPSystemData::Load (valkyrie_settings_after_system_load, called by
 // lift/collection_unlock_port.cpp) and once the database exists; a value changed in game is written back to the file
 // (valkyrie_settings_frame, called every frame by src/game_main.cpp).
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -23,6 +25,8 @@
 #include <initializer_list>
 #include <string>
 
+#include "native_port/audio/custom_sfx.h"
+#include "native_port/audio/sound_mixer.h"
 #include "native_port/lift/data_image.h"
 #include "native_port/lift/fn_table.h"
 #include "native_port/src/vp_settings.h"
@@ -348,10 +352,15 @@ unsigned char *battle_work() {
 }
 
 // Calls fn(CHAR_ACTION*) for each fighter of a side (0 party, 1 enemies) of the battle in progress.
+// Only while the battle is fought (phase +2500: 2-5 fighting, 6-7 the victory starting): before and after, the
+// fighter pointers may name memory not set up yet or already freed.
 template <class Fn>
 void each_fighter(int side, Fn fn) {
     unsigned char *b = valkyrie_battle_active() ? battle_work() : nullptr;
     if (b == nullptr) return;
+    std::int32_t phase;
+    std::memcpy(&phase, b + 2500, 4);
+    if (phase < 2 || phase > 7) return;
     int count;
     std::memcpy(&count, b + (side == 0 ? 2296 : 2300), 4);
     for (int i = 0; i < count && i < 16; ++i) {
@@ -375,9 +384,13 @@ unsigned char *common_memory() {
     return slot != nullptr ? *reinterpret_cast<unsigned char **>(slot) : nullptr;
 }
 
+// PARTYDATA[25] (0xec bytes each; cheat_unlock_port.cpp). Going past it (this once looped over 64) wrote DME into
+// whatever followed the array on the heap, every frame: the crashes at battle start and in SpriteStudio players.
+constexpr int kPartyCount = 25;
+
 void refill_party(unsigned char *party) {
     if (party == nullptr) return;
-    for (int i = 0; i < 64; ++i) {  // every character's DME at its maximum
+    for (int i = 0; i < kPartyCount; ++i) {  // every character's DME at its maximum
         unsigned char *c = party + i * 0xec;
         std::uint16_t hp, max;
         std::memcpy(&hp, c + 0xac, 2);
@@ -497,6 +510,16 @@ bool valkyrie_cheat_win_enabled() {
     return false;
 }
 
+// The Auto-Victory button's sound: se-179 from the custom-sfx folder (audio/custom_sfx.h), on the host's cue voice at
+// the Settings screen's SE volume (CVPDataBase +0x08, 0-100). Nothing plays without the file.
+void play_win_cue() {
+    auto pcm = valkyrie::audio::custom_sfx_open(179);
+    if (!pcm) return;
+    float se = 0.5f;
+    if (const unsigned char *db = database()) se = static_cast<float>(std::clamp(read_int(db, 0x08), 0, 100)) / 100.0f;
+    valkyrie::audio::play_file(valkyrie::audio::kCueVoice, std::move(pcm), std::sqrt(se), 0.0f);
+}
+
 // The win button: F9 / R3 in a battle, or cheats.win_battle_key / win_battle_button (the host sends
 // kHostWinBattleKey), while the switch is on. Every enemy still standing falls (DME 0, then Set_DeadPram as when a
 // blow finishes it), and the battle ends as a victory. False when it did nothing (switch off, or no battle).
@@ -513,6 +536,7 @@ bool valkyrie_cheat_win_battle() {
         ++felled;
     });
     std::fprintf(stderr, "cheat: win battle (%d enemies felled)\n", felled);
+    play_win_cue();
     if (felled > 0 || g_win_countdown == 0) g_win_countdown = 60;
     return true;
 }
