@@ -275,10 +275,12 @@ void debug_battle() {
 }  // namespace
 
 void valkyrie_cheats_frame();
+void valkyrie_unlock_cheats_frame();  // lift/cheat_unlock_port.cpp
 
 void valkyrie_settings_frame() {
     debug_scan();
     debug_battle();
+    valkyrie_unlock_cheats_frame();
     if (!vp_settings_present()) return;
     valkyrie_cheats_frame();
     unsigned char *db = database();
