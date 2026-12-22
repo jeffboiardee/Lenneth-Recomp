@@ -16,7 +16,7 @@ hold the same data):
     ADPCM lengths (the Japanese line and the English one take a similar time), keeping the table's pairs.
 
 Writes <out> ("soundData ID<TAB>JP file", for the Android voice-range IDs 379-3526 whose US file is a voice file
-paired with a Japanese voice file) and prints the checks: the correlation of the line lengths, and how many lines
+paired with a Japanese voice file, plus the alternate / PSP-file IDs of the Android battle voice table's rows) and prints the checks: the correlation of the line lengths, and how many lines
 are within 1.5x of the Android clip's length."""
 import argparse, difflib, hashlib, math, os, struct, sys
 
@@ -29,6 +29,7 @@ from ps1drv import slz  # noqa: E402
 
 FILE_TO_CPK = 0x8f6e78  # CCD::fileNoToSoundCpkIdx: 2503 x {file number, soundData ID}
 VOICE_IDS = range(379, 3527)
+CNV_TABLE, CNV_ROWS = 0x8fe2a8, 0x4da  # CNV_FNo2VoiceIndex: 6 x s16 per row
 
 
 def file_offset(so, vaddr):
@@ -190,6 +191,24 @@ def main():
             rows.append((v, k, j))
         else:
             unpaired.append((v, k))
+    # The Android battle voice table (CNV_FNo2VoiceIndex: file, soundData ID, up to 4 alternate soundData IDs) has the
+    # rows of the PS1 table. Battles play the alternates (mostly the same recording again, e.g. 3441 for file 1526) and,
+    # in 32 rows, PSP files: those IDs get the Japanese file of the row.
+    o = file_offset(so, CNV_TABLE)
+    have = {r[0] for r in rows}
+    extra = 0
+    for i in range(min(CNV_ROWS, len(tu))):
+        row = struct.unpack_from('<6h', so, o + 12 * i)
+        if row[0] != tu[i] and row[0] < 4900:
+            continue  # not the same row (only PSP files, numbered above the PS1 ones, may differ)
+        j = tj[i]
+        for v in row[1:]:
+            if v in VOICE_IDS and v not in have and j in J and J[j][2]:
+                rows.append((v, tu[i], j))
+                have.add(v)
+                extra += 1
+    rows.sort()
+    print('from the Android battle voice table (alternates, PSP files): %d more IDs' % extra)
     hs = hca_seconds(os.path.join(a.repo, 'extracted/assets/soundData.cpk'), [r[0] for r in rows])
     with open(a.out, 'w') as f:
         f.write('# soundData ID\tJapanese VALKYRIE.BIN file (scripts/undub; made by matching/ps1_disc/undub_align.py)\n')

@@ -13,15 +13,15 @@ or `.iso`), Python 3 and ffmpeg.
 python3 scripts/undub/make_undub.py "Valkyrie Profile (Japan) (Disc 1).cue" "Valkyrie Profile (Japan) (Disc 2).cue"
 ```
 
-This writes `vo-<soundData ID>.flac` here, one per voice line (2270 lines, about 2 hours of audio, 210 MB; about a minute on several
-cores). Give both discs: each holds only part of the lines (disc 1 about 84 %, disc 2 about 87 %). Options:
+This writes `vo-<soundData ID>.flac` here, one per voice line (2891 lines, about 2.5 hours of audio, 270 MB; about a minute on
+several cores). Give both discs: each holds only part of the lines (disc 1 about 87 %, disc 2 about 90 %). Options:
 `--out DIR` (another folder), `--format ogg`, `--jobs N`, `--force` (rewrite files that exist).
 
 ## How it plays
 
 - Every voice line the game plays (story scenes, battles, the Voice Collection) looks for `vo-<ID>.*` here; lines
-  without a file keep the English voice. The ~880 Android lines with no PS1 counterpart (lines added in the PSP
-  release and other sounds) stay English.
+  without a file keep the English voice. The ~250 Android IDs in the voice range with no PS1 counterpart (lines added
+  in the PSP release, other sounds) stay English.
 - Your own files in `custom-voices/` (`audio.undubbed_voices`) win over these.
 - Generated voices for unvoiced lines (`audio.generated_voices`) do not play while Undub is on.
 - The game looks for this folder next to the executable, in the working directory, and at the source tree's root.
@@ -32,5 +32,5 @@ cores). Give both discs: each holds only part of the lines (disc 1 about 84 %, d
 The Android game names each voice line by its soundData.cpk ID and keeps a table from the US PS1 discs' file
 numbers to those IDs. The Japanese discs number their files differently (they keep ~120 voice files the US release
 dropped). `scripts/undub/jp_voice_map.tsv` pairs each ID with its Japanese file; it was made by
-`matching/ps1_disc/undub_align.py` from the game's own battle voice table (same layout on both releases) and an
-alignment of the two discs' file tables. See `matching/ps1_disc/README.md`.
+`matching/ps1_disc/undub_align.py` from the game's own battle voice table (same layout on both releases; the
+Android copy of it also gives the alternate IDs battles play) and an alignment of the two discs' file tables. See `matching/ps1_disc/README.md`.

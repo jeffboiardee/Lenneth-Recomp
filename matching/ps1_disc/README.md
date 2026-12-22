@@ -134,16 +134,18 @@ interpolation, ADSR, reverb). Everything comes from the disc; no save state is n
   length and order, with Japanese file numbers, so it pairs those files directly.
 - `undub_align.py` (needs both releases' discs and the Android `.so`) pairs the rest by aligning the two file
   tables: the table's pairs and identical files are anchors, the runs between them are aligned by dynamic
-  programming on file kind and line length. Result: `scripts/undub/jp_voice_map.tsv`, 2270 IDs (every Android voice
-  ID whose US file is a voice file; 1242 of them through the battle voice table). Disc 1 holds 84 % of those files,
-  disc 2 87 %.
-- Checks: Japanese vs Android line length correlate at 0.89 (log seconds; 74 % within 1.5x: the languages differ in
+  programming on file kind and line length. That pairs 2270 IDs (every Android voice ID whose US file is a voice
+  file; 1242 files through the battle voice table). The Android `CNV_FNo2VoiceIndex` rows add 621 IDs: the alternate
+  soundData IDs battles actually play (columns 2-5, mostly the same recording again, e.g. 3441 = file 1526 "To my
+  side, my noble Einherjar!") and the 32 rows moved to PSP files; each gets the Japanese file of its row. Result:
+  `scripts/undub/jp_voice_map.tsv`, 2891 IDs. Disc 1 holds 87 % of those files, disc 2 90 %.
+- Checks: Japanese vs Android line length correlate at 0.89 (log seconds; 73 % within 1.5x: the languages differ in
   length). Whisper (small, Japanese) on samples, read against the English transcripts: 68 of 69 random event lines
   (aligned part) say the same thing (one unclear); of 25 random battle-table lines, 21 clearly match (spell names in
   katakana, the same lines) and 4 are taunts localized freely; 12 of 13 spell names that an earlier, duration-only
   alignment had wrong now match. The duration-only alignment missed 237 battle-table files, which is why the table
   is used.
-- ~880 Android IDs in the voice range have no US voice file (PSP / Android additions and other sounds): they stay
+- ~250 Android IDs in the voice range have no Japanese file (PSP / Android additions and other sounds): they stay
   English.
 
 ## What stays the Android HCA

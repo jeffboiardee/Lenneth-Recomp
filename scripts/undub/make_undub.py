@@ -6,7 +6,7 @@ Nothing from the discs is kept anywhere else.
     make_undub.py <disc 1 image> [<disc 2 image>] [--out DIR] [--jobs N] [--format flac|ogg] [--force]
 
 Images: .cue, .bin (raw 2352-byte sectors) or .iso (2048-byte sectors). Most lines are on both discs; give both for
-every line (disc 1 alone has 84 % of them, disc 2 alone 87 %).
+every line (disc 1 alone has 87 % of them, disc 2 alone 90 %).
 
 Each Android voice line (a soundData.cpk ID) is paired with a file of the Japanese VALKYRIE.BIN by jp_voice_map.tsv
 (made by matching/ps1_disc/undub_align.py from the US discs' file numbers, which the Android table
