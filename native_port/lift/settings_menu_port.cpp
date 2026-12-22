@@ -5,7 +5,9 @@
 //        (the game reads it like a finger on the bar, so it updates the bar, ticks and saves as usual). The bar is
 //        not touched otherwise, since the game ticks every 8 frames for as long as a finger stays on a bar;
 //      * focusing a row below or above the visible part of the list scrolls it into view;
-//  - a Tap to run row (options.tap_to_run) between Voice vol. and Auto-battle (see "Tap to run row" below).
+//  - a Tap to run row (options.tap_to_run) between Voice vol. and Auto-battle (see "Tap to run row" below);
+//  - no Face display row: it is Show Portraits in Options > Display & Voices (camp_settings_menu_port.cpp). Its board
+//    and switch (ids 19 / 6) are still bound, for the game's code, but hidden and untouchable, under Auto-battle.
 //
 // The constructor (ELF 0x33781c, generated/0x43781c.c) and the base destructor (ELF 0x337f54, generated/0x437f54.c)
 // are compiled here under other names and wrapped, so the screen is known only while it exists.
@@ -183,7 +185,7 @@ void settings_nav_focus(const void *focus) {
     }
     for (int i = 6; i <= 11; ++i) {
         unsigned char *b = i == 11 ? g_tap_switch : item(i);
-        if (b == nullptr) continue;
+        if (b == nullptr || i == 6) continue;  // 6: Face display, hidden
         const float target = focus == nullptr || b == focus ? 1.0f : 0.5f;
         float &a = g_fade[i - 6];
         a = a < target ? std::fmin(a + kFadeStep, target) : std::fmax(a - kFadeStep, target);
@@ -262,8 +264,9 @@ void settings_nav_tick(bool touch_free) {
 // ---- Tap to run row ------------------------------------------------------------------------------------------------
 // A row added between Voice vol. and Auto-battle: an on/off switch for options.tap_to_run (vp-settings.ini; true by
 // default). On: the D-pad / arrow keys walk, and a direction pressed twice (or held 3 s) runs (src/game_main.cpp).
-// Off: a direction press runs at once. The rows below it (Auto-battle, Face display, Gamepad: boards, switches and
-// toggles) are bound one row lower, so the list's scroll range grows by a row (ScrollModule::addButton measures it).
+// Off: a direction press runs at once. Auto-battle (board and switch) is bound one row lower, where the hidden Face
+// display row was (it stays at its old place, under Auto-battle); Gamepad keeps its place, so the list's length does
+// not change.
 // The row is a copy of the Auto-battle board (title part hidden, a font label in its place) and switch.
 
 int valkyrie_label_button_ex(void *btn, const char *anchor, const char *hide, const char *text, int size, unsigned colour,
@@ -284,7 +287,7 @@ bool g_tap_bound = false;
 
 bool tap_lower(int id) {
     switch (id) {
-    case 20: case 19: case 11: case 7: case 6: case 12: case 13: return true;
+    case 20: case 7: return true;
     default: return false;
     }
 }
@@ -385,6 +388,16 @@ void tap_row_setup(CMenuOptionEnv *self) {
     (void)self;
 }
 
+// The Face display row (board id 19, switch id 6): hidden and untouchable.
+void face_row_hide() {
+    for (int id : {19, 6}) {
+        unsigned char *b = item(id);
+        if (b == nullptr) continue;
+        CSprSSBP_StInfoSSAE_SetDisp(reinterpret_cast<long>(b), 0);
+        b[5] = 0;
+    }
+}
+
 void tap_row_destroy() {
     if (g_tap_board == nullptr && g_tap_switch == nullptr) return;
     if (CSprSSBP *ssbp = menu_ssbp()) {
@@ -406,9 +419,22 @@ void settings_menu_extra_update(void *menu) {
     }
 }
 
-// CMenuOptionEnv::setDefault (Default button): Tap to run goes back on too.
-void settings_menu_extra_default(void *menu) {
-    if (menu != g_menu || g_tap_switch == nullptr) return;
+// CVPDataBase::s_pInstance, or null.
+unsigned char *settings_db() {
+    auto **slot = *reinterpret_cast<unsigned char ***>(&LIFT_DATA_AT(0xac0c98UL));
+    return slot != nullptr ? *slot : nullptr;
+}
+
+// CMenuOptionEnv::setDefault (Default button), after it: Tap to run goes back on too. Face display (CVPDataBase +0x14
+// and the screen's copy at +0x288, hidden here) keeps the value it had before (face: -1 = unknown), the one Show
+// Portraits gave it.
+void settings_menu_extra_default(void *menu, int face) {
+    if (menu != g_menu) return;
+    if (unsigned char *db = settings_db(); db != nullptr && face >= 0) {
+        wr<std::int32_t>(db, 0x14, face);
+        wr<std::int32_t>(g_menu, 0x288, face);
+    }
+    if (g_tap_switch == nullptr) return;
     if (!valkyrie_tap_to_run()) {
         valkyrie_set_tap_to_run(true);
         tap_switch_anime(true);
@@ -428,6 +454,7 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
     for (float &a : g_fade) a = 1;
     g_reveal_pending = false;
     tap_row_setup(self);
+    face_row_hide();
     if (std::getenv("VALKYRIE_SETTINGS_NOBAR") == nullptr) {
         if (auto *scroll = rd<ScrollModule *>(g_menu, 0x270)) ScrollModule_addScrollBar(scroll, 0x271a, 0.0f);
     }
@@ -477,11 +504,13 @@ lift_x01 settings_menu_set_default(uint64_t a0, uint64_t a1, uint64_t a2, uint64
                                    double d5, double d6, double d7) {
     using Fn = lift_x01 (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, double,
                             double, double, double, double, double, double, double);
+    const unsigned char *db = settings_db();
+    const int face = db != nullptr ? rd<std::int32_t>(db, 0x14) : -1;
     lift_x8_pass = 0;
     lift_sp_pass = 0;
     const lift_x01 r = reinterpret_cast<Fn>(g_orig_set_default)(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5,
                                                                  d6, d7);
-    settings_menu_extra_default(reinterpret_cast<void *>(a0));
+    settings_menu_extra_default(reinterpret_cast<void *>(a0), face);
     return r;
 }
 }  // namespace

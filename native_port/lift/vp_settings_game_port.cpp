@@ -485,7 +485,7 @@ void valkyrie_cheats_frame() {
     if (cheats().unlimited && !valkyrie_title_active()) apply_unlimited();
 }
 
-// cheats.win_battle ("Auto-Win Button" in the settings pages), read live. Left out, it is on when a key or button
+// cheats.win_battle ("Auto-Victory Button" in the settings pages), read live. Left out, it is on when a key or button
 // is set in cheats.win_battle_key / win_battle_button (those settings once were the only switch).
 bool valkyrie_cheat_win_enabled() {
     bool on = false;

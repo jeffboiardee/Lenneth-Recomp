@@ -764,7 +764,7 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
-    // The settings pages (Options > Cheats & Unlocks / Voices & Display) and the Load / Save screens: PageUp / L1 / L2
+    // The settings pages (Options > Cheats & Unlocks / Display & Voices) and the Load / Save screens: PageUp / L1 / L2
     // and PageDown / R1 / R2 turn to the previous / next page; the release is swallowed too.
     if (key == 22 || key == 14 || key == 25 || key == 15) {
         static bool turned[256] = {};

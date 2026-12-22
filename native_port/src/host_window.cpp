@@ -546,7 +546,7 @@ bool host_view_size(const std::string &choice, const std::string &resolution, bo
     return true;
 }
 
-// The display settings as they apply at the next start (Options > Voices & Display): display.resolution ("WxH" or
+// The display settings as they apply at the next start (Options > Display & Voices): display.resolution ("WxH" or
 // a height) and display.aspect ("auto" or "W:H"), written to vp-settings.ini and display.cfg.
 std::string host_window_resolution_pref() {
     std::string text;

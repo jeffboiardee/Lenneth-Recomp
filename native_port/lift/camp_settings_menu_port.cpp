@@ -1,16 +1,16 @@
 // Settings menus in Options (title screen and camp): vp-settings.ini switches shown with the Extras screen's slide
 // toggles, as pages that "Next Page" (the Extras screen's "Purchase Extras" button) goes through.
 //   Cheats & Unlocks: Battle Cheats, Unlocks, and Extras (the game's own DLC switches, run by its own code);
-//   Voices & Display: Display (2 pages), Voices (Undub and Generated Voices exclude each other).
+//   Display & Voices: Display (2 pages), Voices (Undub and Generated Voices exclude each other).
 // A row can also be a choice (Display Resolution, Aspect Ratio): its board shows a "Select" button (the board's own
 // purchase button, +0x70, which settings mode never shows otherwise) in place of the switch, and the current value as
 // its text. Select opens the choice's pages in the same screen, a row per value with the current one switched on;
 // switching one on picks it, and Back (or cancel) returns to the page the choice came from.
 //
 // The buttons. Camp: the menu's hidden slot 2 (CMenuOption +0x100, the bookstore / cloud button) shown right of
-// Licenses is Cheats & Unlocks; the Extras button (slot 4, +0x110) is relabelled Voices & Display. Title: InitTitle
+// Licenses is Cheats & Unlocks; the Extras button (slot 4, +0x110) is relabelled Display & Voices. Title: InitTitle
 // switches off the Extras and Licenses slots (+0x110, +0x120); both are switched on in the free row: Cheats & Unlocks
-// left, Voices & Display right. A label: the label art (part camp_txt_list_invo) hidden and a text part of our own
+// left, Display & Voices right. A label: the label art (part camp_txt_list_invo) hidden and a text part of our own
 // added on the button body (StInfoSSAE::AddFont with a text slot configured as setFontConfig would, then SetString).
 //
 // Pressing one opens the Extras screen (CMenuDLC) in settings mode: for that one CMenuOption::update the button sits in
@@ -137,11 +137,24 @@ void fps60_set(bool on) {
     valkyrie_set_target_fps(on ? 60 : 30);
     vp_settings_set_int("display.target_fps", on ? 60 : 30);
 }
-bool sharp_get() {
-    std::string v;
-    return vp_settings_string("display.filter", &v) && v == "sharp";
+// Show Portraits: the game's own Face display setting (CVPDataBase +0x14, non-zero = on; the Settings screen keeps a
+// copy at CMenuOptionEnv +0x288, settings_menu_port.cpp), saved to the system data as the Settings screen does when it
+// closes (CMenuOptionEnv::~CMenuOptionEnv: updateConfig, then CVPSystemData::Save).
+unsigned char *vp_db() {
+    auto *slot = *reinterpret_cast<unsigned char ***>(&LIFT_DATA_AT(0xac0c98UL));  // CVPDataBase::s_pInstance
+    return slot != nullptr ? *slot : nullptr;
 }
-void sharp_set(bool on) { vp_settings_set_string("display.filter", on ? "sharp" : "nearest"); }
+bool portraits_get() {
+    const unsigned char *db = vp_db();
+    return db == nullptr || get<std::int32_t>(db, 0x14) != 0;
+}
+void portraits_set(bool on) {
+    unsigned char *db = vp_db();
+    if (db == nullptr) return;
+    put<std::int32_t>(db, 0x14, on ? 1 : 0);
+    auto *slot = *reinterpret_cast<unsigned char ***>(&LIFT_DATA_AT(0xac5e48UL));  // CVPSystemData::s_pInstance
+    if (slot != nullptr && *slot != nullptr) lift_fcall(0x324648UL, *slot);         // CVPSystemData::Save
+}
 bool win_get() { return valkyrie_cheat_win_enabled(); }
 void win_set(bool on) { vp_settings_set_bool("cheats.win_battle", on); }
 // Undub (the Japanese voice track) and generated voices (English voices for silent lines) do not mix: switching one on
@@ -194,6 +207,26 @@ int aspect_match(const std::string &v) {
     }
     return -1;
 }
+// Texture Filtering: display.filter.
+const Choice kFilters[] = {
+    {"nearest", "Nearest", "Hard pixel edges. Applied on game restart."},
+    {"sharp", "Sharp", "Crisp, even pixels. Applied on game restart."},
+    {"bilinear", "Bilinear", "Smooth, as the original. Applied on game restart."},
+};
+constexpr int kFilterCount = sizeof kFilters / sizeof kFilters[0];
+std::string filter_get() {
+    std::string v = "nearest";
+    vp_settings_string("display.filter", &v);
+    return v == "linear" ? "bilinear" : v;
+}
+void filter_set(const std::string &v) { vp_settings_set_string("display.filter", v); }
+int filter_match(const std::string &v) {
+    for (int i = 0; i < kFilterCount; ++i) {
+        if (v == kFilters[i].value) return i;
+    }
+    return -1;
+}
+const Select kFilterSelect = {"Texture Filtering", kFilters, kFilterCount, filter_get, filter_set, filter_match};
 const Select kResolutionSelect = {"Display Resolution", kResolutions, kResolutionCount, host_window_resolution_pref,
                                   host_window_set_resolution_pref, resolution_match};
 const Select kAspectSelect = {"Aspect Ratio", kAspects, kAspectCount, host_window_aspect_pref,
@@ -203,7 +236,7 @@ const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
       {"cheats.unlimited_hp_mp_exp", false, "Infinite DME, MP and EXP", "Unlimited stats for the team during battle."},
-      {"cheats.win_battle", false, "Auto-Win Button",
+      {"cheats.win_battle", false, "Auto-Victory Button",
        "Press F9 or right analog (R3) for immediate victory.", win_get, win_set}},
      3},
     {"Unlocks",
@@ -225,21 +258,23 @@ const Page kVoicePages[] = {
     {"Display",
      {{"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
        fps60_set},
-      {"display.filter", false, "Sharp Pixels", "Crisp, even pixels. Applied on game restart.", sharp_get, sharp_set}},
-     2},
+      {"display.filter", false, "Texture Filtering", "", nullptr, nullptr, &kFilterSelect},
+      {"options.face_display", true, "Show Portraits", "Show the speaker's portrait in message windows.", portraits_get,
+       portraits_set}},
+     3},
     {"Voices",
      {{"audio.undub", false, "Japanese Voices",
        "Use the original Japanese voice track instead|(not compatible with Generated Voices).", nullptr, undub_set},
-      {"audio.undubbed_voices", false, "Custom Voices", "Use your own voice files (custom-voices folder)."},
       {"audio.generated_voices", false, "Generated Voices", "Additional spoken voices for unvoiced lines.", nullptr,
-       generated_set}},
+       generated_set},
+      {"audio.undubbed_voices", false, "Custom Voices", "Use your own voice files (custom-voices folder)."}},
      3},
 };
-constexpr int kVoicesPage = 2, kUndubRow = 0, kGeneratedRow = 2;
+constexpr int kVoicesPage = 2, kUndubRow = 0, kGeneratedRow = 1;
 enum { kMenuCheats, kMenuVoices };
 const Menu kMenus[] = {
     {"Cheats & Unlocks", kCheatPages, sizeof kCheatPages / sizeof kCheatPages[0]},
-    {"Voices & Display", kVoicePages, sizeof kVoicePages / sizeof kVoicePages[0]},
+    {"Display & Voices", kVoicePages, sizeof kVoicePages / sizeof kVoicePages[0]},
 };
 int g_menu = kMenuCheats;  // the menu shown (while g_dlc is set)
 int g_page = 0;
@@ -385,7 +420,7 @@ void show_button(void *btn, float x, float y, const char *text) {
 }
 
 // Camp > Options: slot 2 (the hidden bookstore / cloud button) right of Licenses opens Cheats & Unlocks; the Extras
-// button (slot 4) is relabelled and opens Voices & Display. The game's Extras switches are a page of Cheats & Unlocks.
+// button (slot 4) is relabelled and opens Display & Voices. The game's Extras switches are a page of Cheats & Unlocks.
 lift_x01 hook_init_camp(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_init_camp, a0, a1, a2, a3, a4, a5, a6, a7);
     void *self = reinterpret_cast<void *>(a0);
@@ -401,7 +436,7 @@ lift_x01 hook_init_camp(LIFT_ARGS) {
 }
 
 // Title > Options: the Extras slot (+0x110) and the Licenses slot (+0x120), both switched off there by InitTitle, are
-// switched on in the free row below Achievements / Cloud Sync: Cheats & Unlocks left, Voices & Display right.
+// switched on in the free row below Achievements / Cloud Sync: Cheats & Unlocks left, Display & Voices right.
 lift_x01 hook_init_title(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_init_title, a0, a1, a2, a3, a4, a5, a6, a7);
     void *self = reinterpret_cast<void *>(a0);
