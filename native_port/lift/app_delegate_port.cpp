@@ -96,3 +96,18 @@ static lift_fn_register lift_reg_app_delegate_did_finish_launching(0x2ded60UL,
                                                                    reinterpret_cast<void *>(&app_delegate_did_finish_launching));
 
 }  // namespace
+
+// For lift/camp_settings_menu_port.cpp: the frame rate changed in game (15, 20, 30 or 60), applied as at launch.
+int valkyrie_target_fps() {
+    char *config = reinterpret_cast<char *>(lift_load(&LIFT_DATA_AT(0xac0fd0), 0, 8));
+    return config != nullptr ? *reinterpret_cast<int *>(config + 0x78) : 30;
+}
+void valkyrie_set_target_fps(int fps) {
+    if (fps != 15 && fps != 20 && fps != 30 && fps != 60) return;
+    char *config = reinterpret_cast<char *>(lift_load(&LIFT_DATA_AT(0xac0fd0), 0, 8));
+    if (config == nullptr) return;
+    *reinterpret_cast<int *>(config + 0x78) = fps;
+    long director = reinterpret_cast<long>(cocos2d_Director_getInstance());
+    unsigned long vtable = *reinterpret_cast<unsigned long *>(director);
+    lift_icall(reinterpret_cast<void *>(vtable + 0x18), 1.0f / static_cast<float>(fps), director);
+}

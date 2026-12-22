@@ -22,16 +22,20 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include "native_port/lift/data_image.h"
 #include "native_port/lift/fn_table.h"
 #include "native_port/lift/ghidra_shim.h"
+#include "native_port/src/host_window.h"
 #include "native_port/src/vp_settings.h"
 
 extern "C" uint64_t lift_sp_pass;
 extern "C" uint64_t lift_x8_pass;
 extern "C" void CSprSSBP_StInfoSSAE_SetString(long, const char *, ...);
 
+int valkyrie_target_fps();                // app_delegate_port.cpp
+void valkyrie_set_target_fps(int fps);    // app_delegate_port.cpp
 void valkyrie_unlock_cheats_refresh();    // cheat_unlock_port.cpp
 void valkyrie_collection_unlock_apply();  // collection_unlock_port.cpp
 
@@ -84,12 +88,31 @@ struct Row {
     bool fallback;  // the value when the key is not in vp-settings.json
     const char *title;
     const char *text;
+    bool (*get)() = nullptr;      // for settings that are not plain switches: the current value
+    void (*set)(bool) = nullptr;  // ... and how to change it (also writes vp-settings.json)
 };
 struct Page {
     const char *title;
     Row rows[5];
     int count;
 };
+
+// Display rows: not plain switches.
+bool fullscreen_get() { return host_window_is_fullscreen(); }
+void fullscreen_set(bool on) {
+    host_window_set_fullscreen(on);  // writes display.window_mode when a window exists
+    if (fullscreen_get() != on) vp_settings_set_string("display.window_mode", on ? "borderless" : "windowed");
+}
+bool fps60_get() { return valkyrie_target_fps() == 60; }
+void fps60_set(bool on) {
+    valkyrie_set_target_fps(on ? 60 : 30);
+    vp_settings_set_int("display.target_fps", on ? 60 : 30);
+}
+bool sharp_get() {
+    std::string v;
+    return vp_settings_string("display.filter", &v) && v == "sharp";
+}
+void sharp_set(bool on) { vp_settings_set_string("display.filter", on ? "sharp" : "nearest"); }
 
 const Page kPages[] = {
     {"Cheats",
@@ -105,10 +128,18 @@ const Page kPages[] = {
       {"audio.undubbed_voices", false, "Custom Voices", "Your own voice files (custom-voices folder)."},
       {"audio.generated_voices", false, "Generated Voices", "Voices for lines the game leaves silent."}},
      4},
+    {"Display",
+     {{"display.window_mode", false, "Fullscreen", "Fill the screen (F11 also switches).", fullscreen_get,
+       fullscreen_set},
+      {"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
+       fps60_set},
+      {"display.filter", false, "Sharp Pixels", "Crisp, even pixels. From the next start.", sharp_get, sharp_set}},
+     3},
 };
 constexpr int kPageCount = sizeof kPages / sizeof kPages[0];
 
 bool row_value(const Row &r) {
+    if (r.get != nullptr) return r.get();
     bool on = r.fallback;
     vp_settings_bool(r.key, &on);
     return on;
@@ -294,7 +325,11 @@ void save_page(void *dlc) {
     for (int i = 0; i < pg.count; ++i) {
         const bool on = get<int>(static_cast<unsigned char *>(dlc) + kItems + i * kItemSize, 0x1c) != 0;
         if (on == row_value(pg.rows[i])) continue;
-        vp_settings_set_bool(pg.rows[i].key, on);
+        if (pg.rows[i].set != nullptr) {
+            pg.rows[i].set(on);
+        } else {
+            vp_settings_set_bool(pg.rows[i].key, on);
+        }
         g_values[i] = on;
         changed = true;
         std::fprintf(stderr, "camp settings: %s %s\n", pg.rows[i].key, on ? "on" : "off");
