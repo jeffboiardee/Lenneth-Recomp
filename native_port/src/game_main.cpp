@@ -556,6 +556,25 @@ void update_map_camera() {
             scale = std::max(768, std::min(2000, scale + (g_map_cam.zoom_out ? 1 : -1) * kMapZoomStep * g_host_frame_ticks));
         }
     }
+    // No easing: MiniMap::ControlMinimap eases its zoom towards the scale (an ease record behind GOT 0xabfdb0: +12
+    // current, +28 target, both << 8, +44 / +60 speed and its decrease, +64 bit 1 easing; the zoom shown is the short at
+    // +4 of the camera behind GOT 0xac3890) and restarts that ease whenever the target moves, so a held zoom went in
+    // jerks. The zoom is set to the scale itself each frame.
+    if (unsigned char* db = vp_database()) {
+        const int scale = *reinterpret_cast<int*>(db + 0xa14);
+        auto* ease = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xabfdb0));
+        auto* cam = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xac3890));
+        if (ease != nullptr && cam != nullptr && scale >= 768 && scale <= 2000) {
+            const std::int32_t fixed = scale << 8, zero = 0;
+            std::memcpy(ease + 12, &fixed, 4);
+            std::memcpy(ease + 28, &fixed, 4);
+            std::memcpy(ease + 44, &zero, 4);
+            std::memcpy(ease + 60, &zero, 4);
+            ease[64] = static_cast<unsigned char>(ease[64] & ~0x2);
+            const std::int16_t shown = static_cast<std::int16_t>(scale);
+            std::memcpy(cam + 4, &shown, 2);
+        }
+    }
 }
 
 // World map free movement (WldMap::MainSeq, pad mode 11): the right stick moves like the left one, and L2 is the

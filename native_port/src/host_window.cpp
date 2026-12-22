@@ -199,7 +199,8 @@ const Bindings &bindings() {
         if (vp_settings_strings("cheats.win_battle_button", &names)) {
             for (const std::string &n : names) {
                 const int phys = physical_from_name(n);
-                if (phys >= 0) out->pad[phys] = kWinBattleKey;
+                // R3 is the win button already (and outside battles it cycles the map screen's floors): left as R3.
+                if (phys >= 0 && out->pad[phys] != keycode::kStickPressRight) out->pad[phys] = kWinBattleKey;
             }
         }
 

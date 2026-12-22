@@ -334,6 +334,7 @@ lift_x01 hook_end(LIFT_ARGS) {
 }
 
 lift_x01 hook_dtor(LIFT_ARGS) {
+    if (trace2()) std::fprintf(stderr, "[uvoice] window %p destroyed\n", reinterpret_cast<void *>(a0));
     if (g_owner != 0 && g_owner == a0) stop_voice("window destroyed");
     return call_orig(g_orig_dtor, a0, a1, a2, a3, a4, a5, a6, a7);
 }

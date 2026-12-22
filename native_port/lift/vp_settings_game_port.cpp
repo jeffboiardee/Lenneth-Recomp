@@ -278,6 +278,7 @@ void valkyrie_cheats_frame();
 void valkyrie_unlock_cheats_frame();  // lift/cheat_unlock_port.cpp
 void valkyrie_camp_settings_frame();  // lift/camp_settings_menu_port.cpp
 void valkyrie_save_pages_install();   // lift/save_pages_port.cpp
+void valkyrie_battle_win_auto_install();  // lift/battle_win_auto_port.cpp
 
 void valkyrie_settings_frame() {
     debug_scan();
@@ -285,6 +286,7 @@ void valkyrie_settings_frame() {
     valkyrie_unlock_cheats_frame();
     valkyrie_camp_settings_frame();
     valkyrie_save_pages_install();
+    valkyrie_battle_win_auto_install();
     valkyrie_cheats_frame();  // also without a settings file: the camp settings page can turn cheats on for the run
     if (!vp_settings_present()) return;
     unsigned char *db = database();
