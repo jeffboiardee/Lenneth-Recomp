@@ -300,6 +300,9 @@ set(LIFT_GAME_EXCLUDED
     # CMenuLibrary::CMenuLibrary: compiled inside lift/collection_unlock_port.cpp (Complete Collection hidden).
     0x430a5c
     0x437380
+    # WindowManager::ButtonDataMgr::updateButton: lift/button_data_mgr_pad_port.cpp (field choices: first choice
+    # highlighted, A / B swapped for the pad).
+    0x4ada94
     # CSprSSBP::StInfoSSAE::IsLongTap: lift/pad_nav_port.cpp (the button navigation holds is not a long tap).
     0x3e80bc
     # CMenuOptionEnv ctor and base dtor: compiled inside lift/settings_menu_port.cpp (scroll bar, keyboard support).

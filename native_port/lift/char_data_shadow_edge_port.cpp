@@ -13,6 +13,8 @@
 // Offsets come from analysis/text_decomp/. Color3B and Rect are written as raw fields: their
 // constructors only store their arguments (checked in the disassembly).
 
+bool valkyrie_battle_active();  // game_main.cpp: a battle runs
+
 namespace {
 
 void *vslot(void *obj, unsigned long off) {
@@ -142,6 +144,12 @@ void char_data_set_shadow(unsigned char *self, float width, unsigned int color, 
 void char_data_set_edge(unsigned char *self, float width, unsigned int color, bool refresh_tex) {
     static const bool trace = std::getenv("VALKYRIE_TRACE_FONTFX") != nullptr;
     if (trace) std::fprintf(stderr, "fontfx edge %p code=%u width=%g color=%06x\n", (void *)self, load_u32(self, 0), width, color & 0xffffff);
+    // Port change: battle label cards ("Who will use?" and the other banners) draw their black text with a black
+    // 2 px edge, which made it look heavy; in battle that edge is a light gray instead.
+    constexpr unsigned int kBattleLabelEdge = 0xa8a8a8u;
+    if ((color & 0xffffffu) == 0u && width == 2.0f && valkyrie_battle_active()) {
+        color = (color & 0xff000000u) | kBattleLabelEdge;
+    }
     const bool forced = LIFT_DATA_PTR_BYTE(0xac31c8) != 0;
     const unsigned int stored = color | 0xff000000u;
     if (load_float(self, 0x94) == width && load_u32(self, 0xa0) == stored && !forced) {

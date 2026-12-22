@@ -48,6 +48,8 @@ void valkyrie_scroll_frame();
 void valkyrie_movie_frame(int ticks);
 bool valkyrie_movie_playing();
 void valkyrie_pad_nav_touch();
+void valkyrie_field_select_new_frame();
+bool valkyrie_field_select_open();
 
 // Hand port in native_port/lift/jni_onload.cpp.
 extern "C" jint JNI_OnLoad(JavaVM* vm, void* reserved);
@@ -576,7 +578,17 @@ bool log_button_pos(float* x, float* y);
 
 // A key as the game sees it: the pad's controller path, and a cocos2d::EventKeyboard through the Director.
 void send_key_to_game(int key, bool pressed) {
-    if (const int controller_key = controller_key_for(key)) {
+    if (int controller_key = controller_key_for(key)) {
+        // A field choice list (lift/button_data_mgr_pad_port.cpp) confirms on circle (the controller's B) and cancels
+        // on cross: A and B are swapped while one is up, so A confirms and B cancels as in the other menus. A press
+        // keeps its swap until its release.
+        static bool swapped[2] = {};
+        if (controller_key == 1004 || controller_key == 1005) {
+            const int i = controller_key == 1005;
+            if (pressed) swapped[i] = valkyrie_field_select_open();
+            if (swapped[i]) controller_key = i ? 1004 : 1005;
+            if (!pressed) swapped[i] = false;
+        }
         valkyrie_virtual_pad_controller_key(controller_key, pressed);
     }
     unsigned char* dir = director();
@@ -1359,6 +1371,16 @@ bool windowed_from_args(int argc, char** argv) {
 
 }  // namespace
 
+// For lift/char_data_shadow_edge_port.cpp (battle label edge color).
+bool valkyrie_battle_active() { return battle_main() != nullptr; }
+
+// For lift/button_data_mgr_pad_port.cpp: field choice lists are the pad scene's (not a battle's), and the first
+// choice is highlighted when one opens while the keys or a controller are in use (not after a touch or click).
+bool valkyrie_field_select_scene(bool* keys_in_use) {
+    *keys_in_use = !g_pad_touch_override;
+    return pad_scene_active() && battle_main() == nullptr;
+}
+
 // TEMP-DEBUG: backtrace on crash while bringing up the input layer. Remove before finishing.
 #include <execinfo.h>
 #include <fcntl.h>
@@ -1678,6 +1700,7 @@ int main(int argc, char** argv) {
         valkyrie_pad_nav_set_onscreen_only(battle_main() != nullptr);
         valkyrie_pad_nav_set_controller(g_controller_present);
         update_dpad_walk();
+        valkyrie_field_select_new_frame();
         valkyrie_pad_nav_set_auto_focus(!g_pad_touch_override && (!pad_scene_active() || g_prompt_nav ||
                                                                   battle_menu_open() || battle_tutorial_open()));
         if (valkyrie_app_terminate_requested()) {

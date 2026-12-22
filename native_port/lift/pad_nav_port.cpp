@@ -193,17 +193,40 @@ bool before(const Button &a, const Button &b) {
 bool is_back_button(const Button &b) { return b.cy < 90.0f && b.cx > 1100.0f; }
 // A floating previous / next page arrow at the left or right edge, about halfway down (valkyrie_pad_nav_side_arrow).
 bool is_page_arrow(const Button &b) { return (b.cx < 128.0f || b.cx > 1152.0f) && std::fabs(b.cy - 360.0f) < 120.0f; }
-// Whether navigation may focus b: with a controller, not Back or the page arrows (B and L1 / R1 do their job).
-bool navigable(const Button &b) { return !back_by_controller() || (!is_back_button(b) && !is_page_arrow(b)); }
+// A battle menu's return arrow at the right edge, near the top (the item list's at (1256, 254) 60x80, "Who will
+// use?"'s at (1240, 128) 128x128), and the battle's Menu tab beside it (1145, 211, 256x64; R1 / Start open and close
+// the menu): with a controller in use, neither is focused.
+bool is_battle_back(const Button &b) {
+    if (!g_onscreen_only) return false;
+    if (b.cx > 1200.0f && b.cy < 300.0f && b.w <= 140.0f) return true;
+    return std::fabs(b.cx - 1145.0f) < 24.0f && std::fabs(b.cy - 211.0f) < 24.0f && b.w > 200.0f && b.h < 100.0f;
+}
+// Whether navigation may focus b: with a controller in use, not Back, a battle menu's return arrow or the page arrows
+// (B and L1 / R1 do their job).
+bool navigable(const Button &b) {
+    return !back_by_controller() || (!is_back_button(b) && !is_battle_back(b) && !is_page_arrow(b));
+}
 
 // The first key press focuses the top-left button, skipping Back when there is anything else. In a battle it is the
-// left end of the bottom row (the battle menu's End Turn, Use Item, ... icons; the Menu tab sits at the right edge).
+// left end of the bottom row (the battle menu's End Turn, Use Item, ... icons at y 615; the Menu tab sits at the right
+// edge), and on its other screens the westmost button, the top one of a column (Valkyrie on "Who will use?", the
+// first item of the item list).
 const Button *first_button() {
     const Button *best = nullptr;
     if (g_onscreen_only) {
         for (const Button &b : g_buttons) {
-            if (b.cy < 480.0f || !navigable(b)) continue;
+            if (b.cy < 560.0f || !navigable(b)) continue;
             if (best == nullptr || b.cx < best->cx) best = &b;
+        }
+        if (best != nullptr) return best;
+        for (const Button &b : g_buttons) {
+            if (!navigable(b) || is_battle_back(b) || (is_back_button(b) && g_buttons.size() > 1)) continue;
+            if (best == nullptr) {
+                best = &b;
+                continue;
+            }
+            const bool same_column = std::fabs(b.cx - best->cx) < 0.5f * std::fmin(b.w, best->w);
+            if (same_column ? b.cy < best->cy : b.cx < best->cx) best = &b;
         }
         if (best != nullptr) return best;
     }
