@@ -82,14 +82,47 @@ interpolation, ADSR, reverb). Everything comes from the disc; no save state is n
   sound's band spectrum at >= 0.9. The other ~59 play the same notes as in a save state but differ from the Android
   recordings (some by about an octave), so they stay Android for now.
 
+## Music (rendered by the sound driver, disc only)
+
+`music/make_music.py <disc image>` renders the 75 Sound Mode tracks into `custom-bgm/` (FLAC with loop tags; see
+`custom-bgm/README.md`). Both discs hold the same music files.
+
+- Files: `VALKYRIE.BIN` 2212-2291, one per entry of the Android `CCD::changeBGMNo` table (0x8f6bf0, 80 x {file,
+  soundData ID}; entry i is file 2212 + i). Android swaps entries 32 and 46 for PSP-era files 1491 / 1490 (on the
+  PS1 disc those are code); the PS1 songs are 2244 and 2258 (their loop lengths match the Android tracks).
+- Layout: u32 offset of the wave block; at +4 an SLZ type 1 sequence; the wave block has the resident bank's layout
+  (u32 total, s16 header size, byte +7 bank slot - 6, tone table at +0xc, then SPU ADPCM).
+- The PS1 loader (field overlay at 0x80059800 in a field RAM image) reads the file, calls
+  `send_wave(ctx, file + u32[0], 0, 0)` (0x80019060: tone table into the bank slot, samples to SPU RAM 0x18000 by
+  `SpuSetTransferStartAddr` 0x8001d940 / `SpuWrite` 0x8001d8e0), unpacks the sequence in steps (0x8001ab48 /
+  0x8001ac1c) and calls `start_music(ctx, sequence)` (0x8001a5f8). The tick (0x80015398) then runs the sequencer;
+  tick rate = 4233600 / u16 [ctx+0x58] Hz (104 Hz for the first track).
+- `music/capture.py` does the same in the MIPS interpreter (`music/mips.py`, `music/ps1drv.py`, with the SPU transfer
+  hooked) and records the driver's SPU register writes per tick. Loop candidates: the 24 track records (0x58 bytes
+  at ctx+0x9c) repeat exactly after one period (sub-periods where every read pointer, +4, already repeats; the
+  start moved back while they repeat); and the period within 1 % of the Android HCA's loop length over which most
+  tracks' read pointers repeat (some songs have parts that cycle on their own, e.g. track 49, whose whole state
+  only repeats at the LCM); failing both, the period most tracks' own loops divide (track 3: parts at 78.7 s,
+  86.2 s and 3.7 s, while the Android loop is 71.2 s). A state that cycles while no read pointer moves is an ending, as is 5 s without change.
+  Track 1: period 9216 ticks = 88.58 s, the Android HCA's loop length to the sample.
+- `music/spu_render.cpp` renders the writes (psx-spx SPU: ADPCM, pitch counter, Gaussian interpolation, ADSR,
+  sweep volumes, reverb at 22.05 kHz with half-band resampling). The file's loop region starts 5 s after the loop
+  start, so notes and reverb from the intro have died away. `make_music.py` keeps the first candidate whose two
+  ends sound the same (the 0.5 s after each differ by < 1 % RMS); if none does (a voice that runs free of the
+  sequence, or parts that loop on their own), it uses the last (Android-length or most tracks') one and the renderer crossfades the
+  last 2048 samples into the audio before the loop start. Against the Android track: band spectra correlate 0.98-0.99 with no pitch offset,
+  onsets within 30 ms; the PS1 render is slightly darker (Gaussian interpolation).
+- Level: the Android track's RMS minus 3 dB, with a 2 ms look-ahead limiter (no added delay) at -0.3 dBFS.
+- Not modelled: pitch modulation and noise voices (the renderer reports their use).
+
 ## What stays the Android HCA
 
 soundData.cpk: IDs 0-167 are the music (75 Sound Mode tracks, `soundTable` at 0xaccd68; stereo 44.1 kHz, ~235 kbps),
 172-378 the system sound effects (`CCD::seNoToSoundCpkIdx` = SE + 172; mono 44.1 kHz, ~30 kbps), 379-3526 the voices
 (`CCD::voiceNoToSoundCpkIdx` = voice + 379) and other sounds.
 
-- Music and ~200 system sound effects: the PS1 builds them in its sound driver from sequences and instrument samples;
-  nothing on the disc is a recording. Replacing them means emulating that driver and the SPU.
+- ~200 system sound effects: the PS1 builds them in its sound driver; 94 are rendered into `custom-sfx/` (above). The music is
+  rendered from the disc by `music/make_music.py` (above) for the custom soundtrack folder.
 - ~376 voices with no match on the discs (compressed there, or added in the PSP release: not settled).
 - 123 table sounds whose file numbers do not exist on the PS1 discs (PSP / Android additions), and ~65 that differ.
 

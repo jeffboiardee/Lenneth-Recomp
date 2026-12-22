@@ -58,14 +58,15 @@ public:
         return true;
     }
     bool replaced() const { return !pcm_.empty(); }
-    // A player-supplied file plays instead of the HCA: 48 kHz stereo. A soundtrack file (custom_ost.h) loops whole;
-    // a sound effect file (custom_sfx.h) plays once.
+    // A player-supplied file plays instead of the HCA: 48 kHz stereo. A soundtrack file (custom_ost.h) loops whole,
+    // or its tagged loop region, when the HCA loops; a sound effect file (custom_sfx.h) plays once.
     void set_custom(std::shared_ptr<CustomPcm> custom, bool loop = true) {
         custom_ = std::move(custom);
         custom_pos_ = 0;
         custom_loop_ = loop;
     }
 
+    bool loops() const { return info_.loopEnabled != 0; }
     int channels() const { return custom_ ? 2 : static_cast<int>(info_.channelCount); }
     int rate() const { return custom_ ? kOutputRate : static_cast<int>(info_.samplingRate); }
     void set_loop_limit(int count) { loops_left_ = count; }
@@ -101,6 +102,13 @@ private:
     bool next_custom(float &l, float &r) {
         bool finished = false;
         std::size_t n = custom_->available(&finished);
+        // A tagged loop region: back to its start at its end (once those frames are decoded).
+        const std::size_t loop_end = custom_->loop_end();
+        if (loop_end != 0 && custom_pos_ >= loop_end && custom_loop_ && loops_left_ != 0 && loops_left_ != -2 &&
+            custom_->loop_start() < loop_end) {
+            if (loops_left_ > 0) --loops_left_;
+            custom_pos_ = custom_->loop_start();
+        }
         if (custom_pos_ >= n) {
             if (!finished || n == 0) {  // still decoding (or nothing yet): silence until the frames arrive
                 l = r = 0.0f;
@@ -435,7 +443,7 @@ bool play(int id, const void *data, std::size_t size, float volume, float pan_de
         if (const std::string path = custom_ost_file(music_track); !path.empty()) {
             if (auto pcm = custom_ost_open(path)) {
                 std::fprintf(stderr, "[audio] custom OST: track %d plays %s\n", music_track, path.c_str());
-                stream->set_custom(std::move(pcm));
+                stream->set_custom(std::move(pcm), stream->loops());
             }
         }
     } else if (ok && voice_line_id > 0 && !custom_voice_file(voice_line_id).empty()) {

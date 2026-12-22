@@ -70,6 +70,10 @@ const std::string &ost_dir() {
     static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_OST", "custom-ost");
     return dir;
 }
+const std::string &bgm_dir() {
+    static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_BGM", "custom-bgm");
+    return dir;
+}
 
 // The "key": "value" string pairs of a flat JSON object (nested objects are searched too); enough for a track map.
 std::vector<std::pair<std::string, std::string>> json_pairs(const std::string &text) {
@@ -120,8 +124,7 @@ int track_of_key(const std::string &key) {
     return std::atoi(key.c_str() + i);
 }
 
-std::string from_json(int track) {
-    const std::string &dir = ost_dir();
+std::string from_json(const std::string &dir, int track) {
     DIR *d = ::opendir(dir.c_str());
     if (d == nullptr) return {};
     std::vector<std::string> jsons;
@@ -181,6 +184,7 @@ public:
         if (st->duration > 0) seconds = st->duration * av_q2d(st->time_base);
         else if (fmt_->duration > 0) seconds = fmt_->duration / double(AV_TIME_BASE);
         capacity_ = static_cast<std::size_t>((seconds > 0 ? seconds + 2 : 600) * kRate);
+        read_loop_tags(st);
         pcm_.assign(capacity_ * 2, 0);
         worker_ = std::thread([this] { run(); });
         return true;
@@ -191,8 +195,28 @@ public:
         return count_.load(std::memory_order_acquire);
     }
     const std::int16_t *frames() const override { return pcm_.data(); }
+    std::size_t loop_start() const override { return loop_start_; }
+    std::size_t loop_end() const override { return loop_end_; }
 
 private:
+    // LOOPSTART + LOOPLENGTH (or LOOPEND), in samples at the file's rate, from the container's or the stream's tags;
+    // converted to 48 kHz output frames.
+    void read_loop_tags(const AVStream *st) {
+        auto tag = [&](const char *name) -> long long {
+            for (const AVDictionary *d : {fmt_->metadata, st->metadata}) {
+                if (const AVDictionaryEntry *e = av_dict_get(d, name, nullptr, 0); e != nullptr && e->value != nullptr)
+                    return std::atoll(e->value);
+            }
+            return -1;
+        };
+        const long long start = tag("LOOPSTART"), length = tag("LOOPLENGTH"), end_tag = tag("LOOPEND");
+        const long long end = length > 0 ? start + length : end_tag;
+        const int rate = dec_->sample_rate > 0 ? dec_->sample_rate : kRate;
+        if (start < 0 || end <= start) return;
+        loop_start_ = static_cast<std::size_t>(start * kRate / rate);
+        loop_end_ = static_cast<std::size_t>(end * kRate / rate);
+    }
+
     void append(const std::uint8_t *const *in, int in_frames) {
         const std::size_t have = count_.load(std::memory_order_relaxed);
         if (have >= capacity_) return;
@@ -236,6 +260,7 @@ private:
     int stream_ = -1;
     std::vector<std::int16_t> pcm_;
     std::size_t capacity_ = 0;
+    std::size_t loop_start_ = 0, loop_end_ = 0;
     std::atomic<std::size_t> count_{0};
     std::atomic<bool> done_{false};
     std::atomic<bool> stop_{false};
@@ -283,14 +308,17 @@ int custom_ost_track_of_cpk_id(int cpk_id) {
 }
 
 std::string custom_ost_file(int track) {
-    if (track <= 0 || ost_dir().empty()) return {};
-    if (std::string f = from_json(track); !f.empty()) return f;
+    if (track <= 0) return {};
     static const char *const kExt[] = {"mp3", "wav", "flac", "ogg", "MP3", "WAV", "FLAC", "OGG"};
-    for (const char *fmt : {"%s/bgm-%02d.%s", "%s/bgm-%d.%s"}) {
-        for (const char *ext : kExt) {
-            std::string p(ost_dir().size() + 32, '\0');
-            p.resize(static_cast<std::size_t>(std::snprintf(p.data(), p.size(), fmt, ost_dir().c_str(), track, ext)));
-            if (is_file(p)) return p;
+    for (const std::string *dir : {&ost_dir(), &bgm_dir()}) {
+        if (dir->empty()) continue;
+        if (std::string f = from_json(*dir, track); !f.empty()) return f;
+        for (const char *fmt : {"%s/bgm-%02d.%s", "%s/bgm-%d.%s"}) {
+            for (const char *ext : kExt) {
+                std::string p(dir->size() + 32, '\0');
+                p.resize(static_cast<std::size_t>(std::snprintf(p.data(), p.size(), fmt, dir->c_str(), track, ext)));
+                if (is_file(p)) return p;
+            }
         }
     }
     return {};
