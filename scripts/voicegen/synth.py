@@ -32,6 +32,17 @@ def tts_text(t):
     return t
 
 
+def write_manifest(a, spk_voice):
+    """Manifest of every generated line in the folder (written atomically, also during a run)."""
+    tmp = os.path.join(a.out, 'manifest.tsv.part')
+    with open(tmp, 'w') as w:
+        w.write('id\tspeaker\tvoice\tcategory\ttext\n')
+        for r in load_lines(a.work, {'char', 'char_ctx', 'narration'}):
+            if os.path.exists(os.path.join(a.out, f"uv-{r['id']}.ogg")):
+                w.write(f"{r['id']}\t{r['speaker']}\t{spk_voice.get(r['speaker'], '')}\t{r['category']}\t{r['text']}\n")
+    os.replace(tmp, os.path.join(a.out, 'manifest.tsv'))
+
+
 def worker(wid, q, done_q, a, voices, device):
     import numpy as np, soundfile as sf
     import torch
@@ -88,6 +99,9 @@ def main():
     a = ap.parse_args()
     a.out = a.out or os.path.join(a.repo, 'custom-voices')
     os.makedirs(a.out, exist_ok=True)
+    for f in os.listdir(a.out):  # leftovers of an interrupted run
+        if f.endswith('.part.ogg') or (f.startswith('tmp') and f.endswith('.wav')):
+            os.remove(os.path.join(a.out, f))
     vj = json.load(open(os.path.join(a.work, 'voices.json')))
     voices = vj['voices']
     a.level = a.level or vj.get('level', 0.08)
@@ -132,18 +146,15 @@ def main():
         else:
             fails += 1
             print('FAIL', rid, t, flush=True)
+        if n and n % 50 == 0 and ok:
+            write_manifest(a, spk_voice)
         if (n + fails) % 25 == 0:
             el = time.time() - t0
             print(f'{n + fails}/{len(todo)}  {el:.0f}s elapsed, {t_audio:.0f}s audio, {el / max(1, n):.1f}s per line',
                   flush=True)
     for p in ps:
         p.join()
-    # Manifest of everything in the folder that came from this pipeline.
-    with open(os.path.join(a.out, 'manifest.tsv'), 'w') as w:
-        w.write('id\tspeaker\tvoice\tcategory\ttext\n')
-        for r in load_lines(a.work, {'char', 'char_ctx', 'narration'}):
-            if os.path.exists(os.path.join(a.out, f"uv-{r['id']}.ogg")):
-                w.write(f"{r['id']}\t{r['speaker']}\t{spk_voice.get(r['speaker'], '')}\t{r['category']}\t{r['text']}\n")
+    write_manifest(a, spk_voice)
     print(f'made {n}, failed {fails}, {time.time() - t0:.0f}s', flush=True)
 
 

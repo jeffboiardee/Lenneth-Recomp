@@ -6,7 +6,7 @@ folder:
 Categories: char (a named speaker), char_ctx (no name line, reads as speech: the speaker of the message
 before it in the same file, a guess), narration (no speaker, attributed to the field file's main einherjar),
 narration_none (no speaker, left out), ui (labels, item finds, menus, map / report texts: left out),
-silent (nothing to say, e.g. "...").
+silent (nothing to say, e.g. "..."), fragment (battle tutorial lines: left out).
 The speaker is the message's name line (\\x0bcd) or, failing that, its first line when that line is a name. In the
 battle tutorial (file 1988) the text comes as one-line messages after a message holding only the speaker's name.
 """
@@ -75,13 +75,16 @@ def main():
             body = segs[1:]
         text = clean_text(' / '.join(body))
         fid = r['id'].split('-')[0]
-        if fid == '1988':                              # battle tutorial: name-only messages set the speaker
+        if fid == '1988':
+            # Battle tutorial: one screen line per message (headings and sentence fragments) after a message
+            # holding only the speaker's name. Attributed, but left out (category fragment): a voice per
+            # fragment would play as choppy snippets.
             if len(segs) == 1 and is_name(first) and first in EINHERJAR | {'Valkyrie'}:
                 tut_speaker = first
                 out.append(dict(r=r, cat='ui', spk='', text=text))
                 continue
-            if not spk and tut_speaker:
-                spk = tut_speaker
+            out.append(dict(r=r, cat='fragment', spk=spk or tut_speaker, text=text))
+            continue
         if r['voicing'] == 'voiced':
             out.append(dict(r=r, cat='voiced', spk=spk, text=text))
             continue

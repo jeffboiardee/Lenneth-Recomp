@@ -18,15 +18,15 @@ texts come from `docs/unvoiced/` (git-ignored) at run time.
 
 ## Who speaks
 
-- **Lines** (`attrib.py`): the message's name line (`\x0bcd`), else its first line when that is a name. In the
-  battle tutorial (file 1988) a message holding only a name sets the speaker of the one-line messages after it.
+- **Lines** (`attrib.py`): the message's name line (`\x0bcd`), else its first line when that is a name.
   - `char`: a named speaker.
   - `char_ctx`: no name line, but the line reads as speech (first or second person, `?`, `!`). It gets the
     speaker of the previous message in the same file. This is a guess, so it is off by default.
   - `narration`: no speaker, in a field file whose dialogue is mostly one einherjar (their story). It gets that
     character.
   - Left out: other narration (`narration_none`: God camp reports, tutorials, signs), UI text (`ui`: item finds,
-    map and menu labels, debug menus) and `silent` lines ("...").
+    map and menu labels, debug menus), `silent` lines ("...") and the battle tutorial (file 1988, `fragment`: one
+    screen line per message, headings and half sentences).
 - **Clips** (`refs.py`):
   - The voice table at 0x8fe2a8 (`CNV_FNo2VoiceIndex`, 0x4da rows) holds every character's battle voices as one
     block, in character id order (`g_pCharacterName`: Valkyrie, Freya, Arngrim, Jelanda, … Lezard, Brahms). Each
