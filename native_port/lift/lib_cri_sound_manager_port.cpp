@@ -37,6 +37,7 @@
 // the original hands to LazyFreeManager are freed at once (the mixer keeps its own copy).
 
 int valkyrie_cpk_id_of_buffer(const void *buffer, std::size_t size);  // lib_cpk_manager_load_file_id_port.cpp
+int valkyrie_cpk_id_of_hca(const void *buffer, std::size_t size);     // lib_cpk_manager_load_file_id_port.cpp
 
 namespace {
 
@@ -181,6 +182,19 @@ std::uint64_t fnv1a(const unsigned char *p, std::size_t n) {
         h *= 1099511628211ull;
     }
     return h ^ n;
+}
+
+// A voice line's soundData.cpk ID for its undubbed file (audio/custom_sfx.h), or 0. voice_id: the game's voice
+// number (-1 for a sound effect).
+int voice_line_id(const void *data, int size, int voice_id, int kind) {
+    if (voice_id < 0) return 0;
+    const int id = valkyrie_cpk_id_of_hca(data, static_cast<std::size_t>(size));
+    static const bool trace = std::getenv("VALKYRIE_TRACE_VOICES") != nullptr;
+    if (trace && !(kind < 0 && id >= 172 && id <= 378)) {  // not the system sound effects
+        std::fprintf(stderr, "[audio] voice line: voice %d (kind %d), soundData %d, %d bytes%s\n", voice_id, kind, id, size,
+                     id > 0 && !valkyrie::audio::custom_voice_file(id).empty() ? ", undubbed file" : "");
+    }
+    return id > 0 ? id : 0;
 }
 
 // The soundData.cpk ID of a sound the game hands over, by its bytes, for a custom sound effect file
@@ -337,8 +351,9 @@ int play_se(void *self, void *data, int size, int param, float volume) {
     const int s = static_cast<int>(std::lround(std::sin(angle) * 4096.0)) * level / 4096;
     const int c = static_cast<int>(std::lround(std::cos(angle) * 4096.0)) * level / 4096;
     const float vol = clamp01(static_cast<float>(c + s) * 0x1p-13f * 2.0f * volume);
+    // Menu sounds and the Voice Collection's lines (kind -1: voice number unknown).
     valkyrie::audio::play(voice_of(self, 0x20 + slot * 8), data, static_cast<std::size_t>(size), vol, pan_angle(param), 0,
-                          custom_sfx_id_of(data, size));
+                          custom_sfx_id_of(data, size), voice_line_id(data, size, 0, -1));
     return slot;
 }
 
@@ -363,7 +378,7 @@ int play_se_game(void *self, void *data, int size, int /*unused*/, int slot, flo
     }
     if (static_cast<unsigned>(slot) > 15) return slot;
     valkyrie::audio::play(voice_of(self, 0xa0 + slot * 8), data, static_cast<std::size_t>(size), volume, 0.0f, 0,
-                          custom_sfx_id_of(data, size));
+                          custom_sfx_id_of(data, size), voice_line_id(data, size, voice_id, kind));
     field<std::int32_t>(self, 0x120 + slot * 4) = slot;
     return slot;
 }

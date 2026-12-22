@@ -32,8 +32,9 @@ enum Status : int { kStop = 0, kPrep = 1, kPlaying = 2, kPlayEnd = 3, kError = 4
 // (audio/custom_ost.h) then plays instead, from its start, looping the whole file.
 // sfx_id: the soundData.cpk ID this HCA is, or 0; a custom sound effect file for it (audio/custom_sfx.h) then plays
 // instead, once (it takes priority over an imported PS1 sound and over the HCA).
+// voice_line_id: the soundData.cpk ID of a voice line, or 0; its undubbed file (custom_voice_file) then plays instead.
 bool play(int voice, const void *data, std::size_t size, float volume, float pan_deg, int music_track = 0,
-          int sfx_id = 0);
+          int sfx_id = 0, int voice_line_id = 0);
 // Stops the voice (fading out over the fade-out time if a fader is attached). Its status becomes kStop.
 void stop(int voice);
 int status(int voice);

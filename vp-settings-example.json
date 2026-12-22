@@ -72,7 +72,7 @@
   },
 
   "audio": {
-    "_comment": "undubbed_voices: play the voice files in the custom-voices folder in place of the game's voice lines (a file named like the line it replaces; lines without a file keep the game's voice).",
+    "_comment": "undubbed_voices: play your own voice files in place of the game's voice lines. Put them in a folder named custom-voices beside the game (or in this folder), one per line, named vo-<soundData ID>.wav (or .flac, .ogg, .mp3), e.g. vo-3441.wav. Run with VALKYRIE_TRACE_VOICES=1 to see each line's ID as it plays. Lines without a file keep the game's voice.",
     "undubbed_voices": false
   },
 

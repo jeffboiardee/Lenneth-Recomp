@@ -35,6 +35,7 @@ struct Loaded {
 Loaded g_loaded[8];
 unsigned g_loaded_next = 0;
 std::unordered_map<std::uint64_t, int> g_loaded_by_content;  // content_key -> id, every music file loaded so far
+std::unordered_map<std::uint64_t, int> g_small_by_content;   // the same for the shorter HCA files (voices, SE)
 
 std::uint64_t content_key(const void *data, std::size_t size) {
     const auto *p = static_cast<const unsigned char *>(data);
@@ -56,6 +57,15 @@ int valkyrie_cpk_id_of_buffer(const void *buffer, std::size_t size) {
     }
     const auto it = g_loaded_by_content.find(content_key(buffer, size));
     return it != g_loaded_by_content.end() ? it->second : -1;
+}
+
+// Any HCA file loaded from a CPK so far (voice lines for audio/custom_sfx.h's custom voices), by content; -1 if unknown.
+int valkyrie_cpk_id_of_hca(const void *buffer, std::size_t size) {
+    if (buffer == nullptr || size < 16) return -1;
+    if (size > 0x10000) return valkyrie_cpk_id_of_buffer(buffer, size);
+    std::lock_guard<std::mutex> lock(g_loaded_mu);
+    const auto it = g_small_by_content.find(content_key(buffer, size));
+    return it != g_small_by_content.end() ? it->second : -1;
 }
 
 undefined4 fine_lib_Lib_CPKManager_loadFileIDsub(Lib_CPKManager *self, int archive_index, int file_id, void **out, bool /*async*/) {
@@ -91,10 +101,14 @@ undefined4 fine_lib_Lib_CPKManager_loadFileIDsub(Lib_CPKManager *self, int archi
     }
     std::memcpy(buffer, bytes.data(), bytes.size());
     *out = buffer;
-    if (bytes.size() > 0x10000 && std::memcmp(bytes.data(), "HCA", 3) == 0) {
+    if (std::memcmp(bytes.data(), "HCA", 3) == 0) {
         std::lock_guard<std::mutex> lock(g_loaded_mu);
-        g_loaded[g_loaded_next++ % 8] = Loaded{buffer, bytes.size(), file_id};
-        g_loaded_by_content[content_key(bytes.data(), bytes.size())] = file_id;
+        if (bytes.size() > 0x10000) {
+            g_loaded[g_loaded_next++ % 8] = Loaded{buffer, bytes.size(), file_id};
+            g_loaded_by_content[content_key(bytes.data(), bytes.size())] = file_id;
+        } else {
+            g_small_by_content[content_key(bytes.data(), bytes.size())] = file_id;
+        }
     }
     if (std::getenv("VALKYRIE_TRACE_CPK")) {
         std::fprintf(stderr, "[valkyrie] loadFileIDsub archive=%d id=%d size=%zu comp=%u first=%02x%02x%02x%02x %02x%02x%02x%02x\n", archive_index, file_id, bytes.size(), entry->compressed_size, bytes[0], bytes.size() > 1 ? bytes[1] : 0, bytes.size() > 2 ? bytes[2] : 0, bytes.size() > 3 ? bytes[3] : 0, bytes.size() > 4 ? bytes[4] : 0, bytes.size() > 5 ? bytes[5] : 0, bytes.size() > 6 ? bytes[6] : 0, bytes.size() > 7 ? bytes[7] : 0);

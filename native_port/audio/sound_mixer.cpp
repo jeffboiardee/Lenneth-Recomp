@@ -423,7 +423,8 @@ Voice *voice_at(int id) {
 
 }  // namespace
 
-bool play(int id, const void *data, std::size_t size, float volume, float pan_deg, int music_track, int sfx_id) {
+bool play(int id, const void *data, std::size_t size, float volume, float pan_deg, int music_track, int sfx_id,
+          int voice_line_id) {
     Mixer &m = mixer();
     // Copy and parse outside the lock: the game may free its buffer as soon as this returns.
     auto stream = std::make_unique<HcaStream>();
@@ -436,6 +437,14 @@ bool play(int id, const void *data, std::size_t size, float volume, float pan_de
                 std::fprintf(stderr, "[audio] custom OST: track %d plays %s\n", music_track, path.c_str());
                 stream->set_custom(std::move(pcm));
             }
+        }
+    } else if (ok && voice_line_id > 0 && !custom_voice_file(voice_line_id).empty()) {
+        if (auto pcm = custom_voice_open(voice_line_id)) {
+            if (trace_enabled() || std::getenv("VALKYRIE_TRACE_VOICES") != nullptr) {
+                std::fprintf(stderr, "[audio] undubbed voice: soundData %d plays %s\n", voice_line_id,
+                             custom_voice_file(voice_line_id).c_str());
+            }
+            stream->set_custom(std::move(pcm), false);
         }
     } else if (ok && sfx_id > 0) {
         if (auto pcm = custom_sfx_open(sfx_id)) {
