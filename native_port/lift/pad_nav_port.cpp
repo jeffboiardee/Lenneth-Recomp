@@ -48,6 +48,7 @@ bool sound_mode_nav_arrow(const void *ssae, int dir);
 const void *sound_mode_nav_default();
 bool camp_settings_nav_is_next_page(const void *ssae);  // lift/camp_settings_menu_port.cpp
 void sound_mode_nav_default_taken();
+bool valkyrie_movie_playing();  // lift/xp_movie_port.cpp
 bool save_pages_nav_is_arrow(const void *ssae);  // lift/save_pages_port.cpp
 bool save_pages_nav_edge(const void *ssae, int dir);
 const void *save_pages_nav_default();
@@ -850,8 +851,10 @@ void pad_nav_apply_cursor() {
             if (g_focus_stack.size() > kFocusStackMax) g_focus_stack.erase(g_focus_stack.begin());
         }
         g_nav.focus = nullptr;
-        // Back on a screen left earlier: its button is focused (and highlighted) again.
-        for (std::size_t i = g_focus_stack.size(); i-- > 0;) {
+        // Back on a screen left earlier: its button is focused (and highlighted) again. Not while a movie plays: the
+        // Movie Gallery's tiles stay behind the movie, and focusing one selects it, which ends the movie.
+        const bool movie = valkyrie_movie_playing();
+        for (std::size_t i = movie ? 0 : g_focus_stack.size(); i-- > 0;) {
             if (const Button *b = find(g_focus_stack[i])) {
                 if (!navigable(*b)) break;
                 g_focus_stack.resize(i);
@@ -861,13 +864,13 @@ void pad_nav_apply_cursor() {
                 break;
             }
         }
-        if (focus == nullptr && action != 0) {
+        if (focus == nullptr && action != 0 && !movie) {
             move_focus(first_button());  // the first key press focuses the first button
             focus = find(g_nav.focus);
         }
         // A screen or dialog that opens while the keys / controller are in use (Data, a Yes / No confirmation) gets
         // its first choice focused once its buttons have settled (kAutoFocusUpdates), when it has two or more.
-        if (focus == nullptr && action == 0 && g_auto_focus && g_nav.active && g_settled >= kAutoFocusUpdates) {
+        if (focus == nullptr && action == 0 && !movie && g_auto_focus && g_nav.active && g_settled >= kAutoFocusUpdates) {
             int choices = 0;
             for (const Button &b : g_buttons) choices += navigable(b) && !is_back_button(b) ? 1 : 0;
             if (choices >= 2) {
@@ -1028,7 +1031,9 @@ void pad_nav_apply_cursor() {
 // Host input (src/game_main.cpp): a navigation action (1 up, 2 down, 3 left, 4 right, 5 confirm, 6 next, 7 previous).
 // Returns true when the menus have touchable buttons, so the key is used for navigation.
 bool valkyrie_pad_nav_action(int action) {
-    if (g_buttons.empty()) return false;
+    // While a movie plays the keys are not navigation (the screen underneath keeps its buttons): Return / Back tap
+    // the movie (src/game_main.cpp).
+    if (g_buttons.empty() || valkyrie_movie_playing()) return false;
     // Debounce: the same action again within 80 ms is taken as switch bounce or a chattering stick and dropped
     // (the key is still consumed so it does not reach the game pad).
     static int last_action = 0;
@@ -1046,7 +1051,7 @@ bool valkyrie_pad_nav_action(int action) {
 }
 
 // True while the screen has touch buttons (the menus), so controller B is used as Back.
-bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty(); }
+bool valkyrie_pad_nav_has_buttons() { return !g_buttons.empty() && !valkyrie_movie_playing(); }
 
 // Set every frame by the host: true while a battle runs (see g_onscreen_only).
 void valkyrie_pad_nav_set_onscreen_only(bool on) { g_onscreen_only = on; }

@@ -27,6 +27,15 @@ several cores). Give both discs: each holds only part of the lines (disc 1 about
 - The game looks for this folder next to the executable, in the working directory, and at the source tree's root.
   `VALKYRIE_CUSTOM_UNDUB=<folder>` points it elsewhere; `VALKYRIE_CUSTOM_UNDUB=0` turns Undub off.
 
+## Sound effects
+
+Some system sound effects differ between the releases: the Japanese disc has Lenneth's own battle grunts and moans
+(`se-373`, `se-375` and `se-376`, sound effects 201, 203 and 204). With Undub on, a `se-<soundData ID>.*` file here
+plays instead of the one in `custom-sfx/` and the game's own sound (same naming and formats as `custom-sfx/`, see its
+README). They are rendered from the Japanese disc 1 with the same sound-driver renderer as the `custom-sfx/` files
+(the Japanese `VALKYRIE.BIN` keeps the tone table at 0x23800 and the effect programs at 0x38000, the US one at
+0x24000 and 0x39000; the driver code is the same), peak-normalised like them.
+
 ## How lines are paired
 
 The Android game names each voice line by its soundData.cpk ID and keeps a table from the US PS1 discs' file
