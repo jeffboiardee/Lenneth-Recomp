@@ -109,6 +109,44 @@ const std::string &voice_dir() {
     return dir;
 }
 
+const std::string &undub_folder() {
+    static const std::string &dir = *new std::string(custom_audio_folder("VALKYRIE_CUSTOM_UNDUB", "custom-undub"));
+    return dir;
+}
+
+bool undub_on() {
+    bool on = false;
+    vp_settings_bool("audio.undub", &on);
+    return on;
+}
+
+// Undub (the Japanese voice track, scripts/undub): the custom-undub folder when audio.undub is on, else "".
+const std::string &undub_dir() {
+    static const std::string none;
+    if (!undub_on()) return none;
+    static const std::string &dir = *new std::string([] {
+        const std::string &d = undub_folder();
+        std::fprintf(stderr, "[audio] undub: %s\n", d.empty() ? "no custom-undub folder found" : d.c_str());
+        return d;
+    }());
+    return dir;
+}
+
+// vo-<id>.<ext> in a folder, looked up once per ID (each folder has its own cache: the switches change live).
+std::string vo_lookup(const std::string &dir, int cpk_id, std::unordered_map<int, std::string> &known) {
+    if (auto it = known.find(cpk_id); it != known.end()) return it->second;
+    std::string found;
+    for (const char *ext : {"wav", "flac", "ogg", "mp3", "WAV", "FLAC", "OGG", "MP3"}) {
+        const std::string p = dir + "/vo-" + std::to_string(cpk_id) + "." + ext;
+        if (custom_audio_is_file(p)) {
+            found = p;
+            break;
+        }
+    }
+    known[cpk_id] = found;
+    return found;
+}
+
 // Generated voices for unvoiced lines: the folder when audio.generated_voices is on (VALKYRIE_GENERATED_VOICES=1 / 0
 // overrides the setting), else "".
 const std::string &uvoice_dir() {
@@ -117,7 +155,7 @@ const std::string &uvoice_dir() {
     vp_settings_bool("audio.generated_voices", &on);
     static const char *env = std::getenv("VALKYRIE_GENERATED_VOICES");
     if (env != nullptr && *env != '\0') on = *env != '0';
-    if (!on) return none;
+    if (!on || undub_on()) return none;  // Undub wins: the Japanese track has no generated English lines
     static const std::string &dir = *new std::string([] {
         const std::string &d = voices_folder();
         std::fprintf(stderr, "[audio] generated voices: %s\n", d.empty() ? "no custom-voices folder found" : d.c_str());
@@ -157,21 +195,19 @@ std::string uvoice_lookup(const std::string &id) {
 }  // namespace
 
 std::string custom_voice_file(int cpk_id) {
-    if (cpk_id < 0 || voice_dir().empty()) return {};
+    if (cpk_id <= 0) return {};
     static std::mutex &mu = *new std::mutex;
-    static auto &known = *new std::unordered_map<int, std::string>;
+    static auto &voices = *new std::unordered_map<int, std::string>;
+    static auto &undub = *new std::unordered_map<int, std::string>;
+    // A Custom Voice overrides Undub; Undub overrides the game's own line.
+    const std::string &vd = voice_dir();
+    const std::string &ud = undub_dir();
     std::lock_guard<std::mutex> lock(mu);
-    if (auto it = known.find(cpk_id); it != known.end()) return it->second;
-    std::string found;
-    for (const char *ext : {"wav", "flac", "ogg", "mp3", "WAV", "FLAC", "OGG", "MP3"}) {
-        const std::string p = voice_dir() + "/vo-" + std::to_string(cpk_id) + "." + ext;
-        if (custom_audio_is_file(p)) {
-            found = p;
-            break;
-        }
+    if (!vd.empty()) {
+        if (std::string p = vo_lookup(vd, cpk_id, voices); !p.empty()) return p;
     }
-    known[cpk_id] = found;
-    return found;
+    if (!ud.empty()) return vo_lookup(ud, cpk_id, undub);
+    return {};
 }
 
 std::shared_ptr<CustomPcm> custom_voice_open(int cpk_id) {
@@ -179,7 +215,7 @@ std::shared_ptr<CustomPcm> custom_voice_open(int cpk_id) {
     if (path.empty()) return nullptr;
     // A line plays rarely more than once: decoded each time, not kept.
     auto pcm = custom_audio_decode(path);
-    if (!pcm) std::fprintf(stderr, "[audio] undubbed voice: cannot decode %s; the game's voice plays\n", path.c_str());
+    if (!pcm) std::fprintf(stderr, "[audio] voice file: cannot decode %s; the game's voice plays\n", path.c_str());
     return pcm;
 }
 
