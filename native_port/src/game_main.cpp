@@ -24,6 +24,21 @@
 #include "fn_table.h"
 #include "host_window.h"
 #include "native_port/ps1/ps1_sounds.h"
+#include "native_port/audio/custom_ost.h"
+#include "native_port/audio/sound_mixer.h"
+#include "native_port/movie/movie_audio.h"
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <malloc/malloc.h>
+// Objective-C autorelease pools from C++: Metal (under ANGLE) and Cocoa autorelease per-frame objects (drawables,
+// command buffers); without a pool drained each frame on this thread they would pile up for the whole session.
+extern "C" void* objc_autoreleasePoolPush(void);
+extern "C" void objc_autoreleasePoolPop(void* pool);
+struct FrameAutoreleasePool {
+    void* pool = objc_autoreleasePoolPush();
+    ~FrameAutoreleasePool() { objc_autoreleasePoolPop(pool); }
+};
+#endif
 
 // lift/virtual_pad_update_port.cpp: feeds a cocos2d::Controller::Key press/release into the PS1 pad.
 void valkyrie_virtual_pad_controller_key(int key, bool pressed);
@@ -1549,6 +1564,67 @@ bool valkyrie_field_select_scene(bool* keys_in_use) {
 char g_crash_log_path[1024] = {};
 extern "C" char lift_fatal_note[256] = {};
 
+// Memory log: memory.log beside crash.log gets a line every 10 s (and whenever the footprint grows by 1 GB) with the
+// process footprint and what decoded audio is alive. Past the limit (VALKYRIE_MEMORY_LIMIT_MB, default 16384) the
+// game writes a last line and quits, rather than taking the whole machine down.
+static long long process_footprint() {
+#ifdef __APPLE__
+    task_vm_info_data_t vm{};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&vm), &count) == KERN_SUCCESS)
+        return static_cast<long long>(vm.phys_footprint);
+#endif
+    return 0;
+}
+
+static void memory_monitor_start() {
+    if (g_crash_log_path[0] == '\0') return;
+    std::string path(g_crash_log_path);
+    path = path.substr(0, path.rfind('/') + 1) + "memory.log";
+    long long limit_mb = 16384;
+    if (const char* e = std::getenv("VALKYRIE_MEMORY_LIMIT_MB"); e != nullptr && *e != '\0') limit_mb = std::atoll(e);
+    std::thread([path, limit_mb] {
+        FILE* f = std::fopen(path.c_str(), "w");
+        if (f == nullptr) return;
+        const auto start = std::chrono::steady_clock::now();
+        long long last_logged = -1;
+        int seconds = 0;
+        for (;;) {
+            const long long fp = process_footprint();
+            const bool over = limit_mb > 0 && fp > limit_mb * 1024 * 1024;
+            if (seconds % 10 == 0 || fp - last_logged > (1LL << 30) || over) {
+                long live = 0;
+                long long decoded = 0, reserved = 0;
+                valkyrie::audio::custom_audio_stats(&live, &decoded, &reserved);
+                long long heap = 0;
+#ifdef __APPLE__
+                malloc_statistics_t ms{};
+                malloc_zone_statistics(nullptr, &ms);
+                heap = static_cast<long long>(ms.size_in_use);
+#endif
+                const long t = static_cast<long>(
+                    std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count());
+                std::fprintf(f,
+                             "t=%lds frame=%d footprint=%lldMB heap=%lldMB audio_buffers=%ld decoded=%lldMB "
+                             "reserved=%lldMB movie_audio=%zuMB mixer_streams=%d%s\n",
+                             t, g_frame_no, fp >> 20, heap >> 20, live, decoded >> 20, reserved >> 20,
+                             valkyrie::movie::movie_audio_bytes() >> 20, valkyrie::audio::live_streams(),
+                             over ? " LIMIT: quitting" : "");
+                std::fflush(f);
+                last_logged = fp;
+            }
+            if (over) {
+                std::fprintf(stderr, "[memory] footprint %lld MB passed the %lld MB limit; quitting (see %s)\n",
+                             fp >> 20, limit_mb, path.c_str());
+                std::fclose(f);
+                std::_Exit(3);
+            }
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            ++seconds;
+        }
+    }).detach();
+}
+
 static void crash_report(int fd, int sig, siginfo_t* info, ucontext_t* uc) {
     if (lift_fatal_note[0] != '\0') dprintf(fd, "%s\n", lift_fatal_note);
     dprintf(fd, "TEMP crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr, (void*)uc->uc_mcontext->__ss.__pc,
@@ -1689,6 +1765,7 @@ int main(int argc, char** argv) {
 #endif
         }
         if (!dir.empty()) std::snprintf(g_crash_log_path, sizeof g_crash_log_path, "%s/crash.log", dir.c_str());
+        memory_monitor_start();
     }
     // Run the crash handler on its own stack so a stack overflow (runaway recursion in lifted code) still reports.
     static unsigned char crash_stack[1 << 18];
@@ -1812,6 +1889,9 @@ int main(int argc, char** argv) {
     using Clock = std::chrono::steady_clock;
     auto next_frame = Clock::now();
     for (int frame = 0; frame_count < 0 || frame < frame_count; ++frame) {
+#ifdef __APPLE__
+        const FrameAutoreleasePool frame_pool;
+#endif
         g_frame_no = frame;
         // VALKYRIE_TRACE_SLOW=<ms>: logs frames whose whole loop iteration took longer than that.
         {

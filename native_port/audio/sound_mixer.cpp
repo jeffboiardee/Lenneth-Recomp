@@ -622,6 +622,14 @@ void tick() {
     render_locked(m, scratch.data(), kOutputRate / 60);
 }
 
+int live_streams() {
+    Mixer &m = mixer();
+    std::lock_guard<std::mutex> lock(m.mu);
+    int n = 0;
+    for (const Voice &v : m.voices) n += v.stream != nullptr;
+    return n;
+}
+
 bool decode_hca_mono(const void *data, std::size_t size, std::vector<float> *out, int *rate) {
     HcaStream stream;
     const auto *p = static_cast<const unsigned char *>(data);

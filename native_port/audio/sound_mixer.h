@@ -66,4 +66,7 @@ bool decode_hca_mono(const void *data, std::size_t size, std::vector<float> *out
 // Advances one game frame (1/60 s) when no audio device is open. Called from Lib_CRISoundManager::update().
 void tick();
 
+// Voices with a stream attached (playing, paused or fading out), for the memory log.
+int live_streams();
+
 }  // namespace valkyrie::audio

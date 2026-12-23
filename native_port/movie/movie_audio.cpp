@@ -34,6 +34,12 @@ void movie_audio_publish(int sample_rate, int channels, std::vector<std::int16_t
     t.playing = false;
 }
 
+std::size_t movie_audio_bytes() {
+    Track &t = track();
+    std::lock_guard<std::mutex> lock(t.mutex);
+    return t.pcm.capacity() * sizeof(std::int16_t);
+}
+
 void movie_audio_set_playing(bool playing) {
     Track &t = track();
     std::lock_guard<std::mutex> lock(t.mutex);

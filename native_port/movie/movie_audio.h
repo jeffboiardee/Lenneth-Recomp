@@ -28,6 +28,8 @@ bool movie_audio_format(int *sample_rate, int *channels);
 // Copies up to `frames` PCM frames (frames * channels samples) into dst and advances the cursor. Returns the
 // number of frames written; 0 when nothing is playing or the track ended. The caller mixes/zero-fills the rest.
 std::size_t movie_audio_read(std::int16_t *dst, std::size_t frames);
+// Bytes held by the published track (memory log).
+std::size_t movie_audio_bytes();
 // PCM frames consumed so far by movie_audio_read for the current track.
 std::size_t movie_audio_position();
 

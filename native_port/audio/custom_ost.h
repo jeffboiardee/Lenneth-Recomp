@@ -51,5 +51,7 @@ std::string custom_audio_folder(const char *env, const char *name);
 // build has no FFmpeg audio decoding.
 std::shared_ptr<CustomPcm> custom_audio_decode(const std::string &path);
 bool custom_audio_is_file(const std::string &path);
+// Decoded custom-audio buffers alive now: count, bytes decoded into them, bytes of address space reserved.
+void custom_audio_stats(long *live, long long *decoded_bytes, long long *reserved_bytes);
 
 }  // namespace valkyrie::audio

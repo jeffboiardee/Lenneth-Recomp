@@ -1,5 +1,6 @@
 #include "native_port/audio/custom_ost.h"
 
+#include <sys/mman.h>
 #include <sys/stat.h>
 
 #include <atomic>
@@ -33,6 +34,11 @@ std::string custom_audio_folder(const char *env, const char *name);
 namespace {
 
 constexpr int kRate = 48000;
+
+// Live decoded-audio buffers, for the memory log (custom_audio_stats).
+std::atomic<long> g_pcm_live{0};
+std::atomic<long long> g_pcm_reserved{0};  // bytes of address space reserved
+std::atomic<long long> g_pcm_decoded{0};   // bytes actually decoded (resident)
 // soundTable (ELF 0xaccd68, 75 x {soundData.cpk ID, length in seconds, play count}): Sound Mode's track list, the
 // table CMenuLibSound::Action loads its music from.
 constexpr unsigned long kSoundTable = 0xaccd68UL;
@@ -156,6 +162,12 @@ public:
         stop_ = true;
         if (worker_.joinable()) worker_.join();
         close();
+        if (pcm_ != nullptr) {
+            ::munmap(pcm_, map_bytes_);
+            g_pcm_live.fetch_sub(1);
+            g_pcm_reserved.fetch_sub(static_cast<long long>(map_bytes_));
+            g_pcm_decoded.fetch_sub(static_cast<long long>(count_.load() * 4));
+        }
     }
 
     bool open() {
@@ -179,9 +191,18 @@ public:
         double seconds = 0;
         if (st->duration > 0) seconds = st->duration * av_q2d(st->time_base);
         else if (fmt_->duration > 0) seconds = fmt_->duration / double(AV_TIME_BASE);
+        // A bogus header must not reserve hours: 30 minutes at most.
+        if (seconds > 1800) seconds = 1800;
         capacity_ = static_cast<std::size_t>((seconds > 0 ? seconds + 2 : 600) * kRate);
         read_loop_tags(st);
-        pcm_.assign(capacity_ * 2, 0);
+        // Anonymous mapping: pages cost memory only once decoded into, so an overestimated length is free (the old
+        // zero-filled vector made every voice / SFX of unknown length resident at 115 MB).
+        map_bytes_ = capacity_ * 2 * sizeof(std::int16_t);
+        void *mem = ::mmap(nullptr, map_bytes_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (mem == MAP_FAILED) return false;
+        pcm_ = static_cast<std::int16_t *>(mem);
+        g_pcm_live.fetch_add(1);
+        g_pcm_reserved.fetch_add(static_cast<long long>(map_bytes_));
         worker_ = std::thread([this] { run(); });
         return true;
     }
@@ -190,7 +211,7 @@ public:
         if (finished != nullptr) *finished = done_.load(std::memory_order_acquire);
         return count_.load(std::memory_order_acquire);
     }
-    const std::int16_t *frames() const override { return pcm_.data(); }
+    const std::int16_t *frames() const override { return pcm_; }
     std::size_t loop_start() const override { return loop_start_; }
     std::size_t loop_end() const override { return loop_end_; }
 
@@ -216,10 +237,13 @@ private:
     void append(const std::uint8_t *const *in, int in_frames) {
         const std::size_t have = count_.load(std::memory_order_relaxed);
         if (have >= capacity_) return;
-        std::uint8_t *out = reinterpret_cast<std::uint8_t *>(pcm_.data() + have * 2);
+        std::uint8_t *out = reinterpret_cast<std::uint8_t *>(pcm_ + have * 2);
         const int room = static_cast<int>(capacity_ - have);
         const int n = swr_convert(swr_, &out, room, in, in_frames);
-        if (n > 0) count_.store(have + static_cast<std::size_t>(n), std::memory_order_release);
+        if (n > 0) {
+            count_.store(have + static_cast<std::size_t>(n), std::memory_order_release);
+            g_pcm_decoded.fetch_add(static_cast<long long>(n) * 4);
+        }
     }
 
     void run() {
@@ -254,7 +278,8 @@ private:
     AVCodecContext *dec_ = nullptr;
     SwrContext *swr_ = nullptr;
     int stream_ = -1;
-    std::vector<std::int16_t> pcm_;
+    std::int16_t *pcm_ = nullptr;
+    std::size_t map_bytes_ = 0;
     std::size_t capacity_ = 0;
     std::size_t loop_start_ = 0, loop_end_ = 0;
     std::atomic<std::size_t> count_{0};
@@ -282,6 +307,12 @@ std::string custom_audio_folder(const char *env, const char *name) {
 }
 
 bool custom_audio_is_file(const std::string &path) { return is_file(path); }
+
+void custom_audio_stats(long *live, long long *decoded_bytes, long long *reserved_bytes) {
+    if (live != nullptr) *live = g_pcm_live.load();
+    if (decoded_bytes != nullptr) *decoded_bytes = g_pcm_decoded.load();
+    if (reserved_bytes != nullptr) *reserved_bytes = g_pcm_reserved.load();
+}
 
 std::shared_ptr<CustomPcm> custom_audio_decode(const std::string &path) {
 #if defined(VALKYRIE_HAVE_FFMPEG_AUDIO)
