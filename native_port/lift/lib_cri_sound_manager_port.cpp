@@ -245,6 +245,8 @@ constexpr long kSilentForFade = 600;
 constexpr int kMovieFadeInMs = 3000;
 long g_bgm_silent_since[4] = {-1, -1, -1, -1};  // valkyrie_movie_frames() since the slot's volume has been 0
 
+int g_bgm_cpk_override = -1;  // the next playBGM's soundData ID, for a buffer that is not the game's (valkyrie_play_bgm_track)
+
 int play_bgm(void *self, int slot, void *data, int size, int pan, float volume) {
     if (static_cast<unsigned>(slot) > 3) return slot;
     const int v = voice_of(self, slot * 8);
@@ -252,7 +254,8 @@ int play_bgm(void *self, int slot, void *data, int size, int pan, float volume) 
     valkyrie::audio::stop(v);
     valkyrie::audio::set_pause(v, false);
     // Which Sound Mode track this is (by the soundData.cpk ID the buffer was loaded from), for a custom soundtrack.
-    const int cpk_id = valkyrie_cpk_id_of_buffer(data, static_cast<std::size_t>(size));
+    const int cpk_id = g_bgm_cpk_override >= 0 ? g_bgm_cpk_override : valkyrie_cpk_id_of_buffer(data, static_cast<std::size_t>(size));
+    g_bgm_cpk_override = -1;
     const int track = valkyrie::audio::custom_ost_track_of_cpk_id(cpk_id);
     static const bool trace = std::getenv("VALKYRIE_TRACE_BGM") != nullptr;
     if (trace) std::fprintf(stderr, "[audio] playBGM slot %d: %d bytes, soundData id %d, track %d\n", slot, size, cpk_id, track);
@@ -372,7 +375,10 @@ int play_se(void *self, void *data, int size, int param, float volume) {
         }
     }
     static const bool trace = std::getenv("VALKYRIE_AUDIO_TRACE") != nullptr;  // logs each menu SE
-    if (trace) std::fprintf(stderr, "[audio] playSE %d bytes, param %d, volume %.0f\n", size, param, volume);
+    static const bool trace_se = std::getenv("VALKYRIE_TRACE_SE") != nullptr;
+    if (trace || trace_se)
+        std::fprintf(stderr, "[audio] playSE %d bytes, soundData id %d, param %d, volume %.2f\n", size,
+                     custom_sfx_id_of(data, size), param, volume);
     int slot = -1;
     for (int i = 0; i < 16; ++i) {
         const int s = status_at(self, 0x20 + i * 8);
@@ -416,6 +422,10 @@ int play_se_game(void *self, void *data, int size, int /*unused*/, int slot, flo
         check_voice_col(-1, -1, voice_id);
     }
     if (static_cast<unsigned>(slot) > 15) return slot;
+    static const bool trace_se = std::getenv("VALKYRIE_TRACE_SE") != nullptr;
+    if (trace_se)
+        std::fprintf(stderr, "[audio] playSEGame slot %d: soundData id %d, %d bytes, voice %d kind %d\n", slot,
+                     valkyrie_cpk_id_of_buffer(data, static_cast<std::size_t>(size)), size, voice_id, kind);
     valkyrie::audio::play(voice_of(self, 0xa0 + slot * 8), data, static_cast<std::size_t>(size), volume, 0.0f, 0,
                           custom_sfx_id_of(data, size), voice_line_id(data, size, voice_id < 0 ? 0 : voice_id, kind));
     field<std::int32_t>(self, 0x120 + slot * 4) = slot;
@@ -745,3 +755,26 @@ REG(0x2f7a60, c_change_bgm_volume);
 // The next menu SE of `size` bytes plays at the BGM volume setting (src: lift/cmenu_manager_port.cpp, the New Game
 // jingle, which players hear as music).
 void valkyrie_sound_next_follows_bgm(int size) { g_follow_bgm_size = size; }
+
+// Starts a Sound Mode track (1-based) on BGM slot 0 at the BGM volume setting, as playBGM does (custom soundtrack
+// included): for the Auto-Victory safety net, which ends a stalled battle without the victory task that would start
+// the victory song (track 33). False when the track cannot be read.
+bool valkyrie_play_bgm_track(int track) {
+    if (track <= 0 || track > 75) return false;
+    std::int32_t cpk_id;
+    std::memcpy(&cpk_id, &LIFT_DATA_AT(0xaccd68UL + static_cast<unsigned long>(track - 1) * 12), sizeof cpk_id);
+    auto *archive = *reinterpret_cast<valkyrie::cpk::Archive **>(cpk_manager());  // slot 0: soundData.cpk
+    if (archive == nullptr || cpk_id < 0) return false;
+    const valkyrie::cpk::Entry *e = archive->find_by_id(static_cast<std::uint32_t>(cpk_id));
+    if (e == nullptr) return false;
+    std::vector<unsigned char> bytes = archive->read(*e);
+    if (bytes.empty()) return false;
+    const int bgm = bgm_setting();
+    // playBGM's volume is 0..32768-ish (x 2^-15); the game's music runs at about 0.71 of full at the setting's 100.
+    const float volume = 0.71f * static_cast<float>(bgm >= 0 ? bgm : 50) / 100.0f * 32768.0f;
+    void *self = get_instance();
+    g_bgm_cpk_override = cpk_id;  // so a custom soundtrack file for the track plays, as for the game's own buffers
+    play_bgm(self, 0, bytes.data(), static_cast<int>(bytes.size()), 0x40, volume);  // centred; the mixer copies the data
+    std::fprintf(stderr, "[audio] track %d (soundData %d) started directly\n", track, cpk_id);
+    return true;
+}

@@ -29,10 +29,11 @@ several cores). Give both discs: each holds only part of the lines (disc 1 about
 
 ## Sound effects
 
-Some system sound effects differ between the releases: the Japanese disc has Lenneth's own battle grunts and moans
-(`se-373`, `se-375` and `se-376`, sound effects 201, 203 and 204). With Undub on, a `se-<soundData ID>.*` file here
-plays instead of the one in `custom-sfx/` and the game's own sound (same naming and formats as `custom-sfx/`, see its
-README). They are rendered from the Japanese disc 1 with the same sound-driver renderer as the `custom-sfx/` files
+Some system sound effects differ between the releases: Lenneth's own grunts and cries, in the field and dungeons
+(attacks and jumps: `se-373`, `se-374`) and in battle (`se-373` to `se-376`), are sound effects 201-204. With Undub
+on, a `se-<soundData ID>.*` file here plays instead of the one in `custom-sfx/` and the game's own sound (same naming
+and formats as `custom-sfx/`, see its README). `make_undub.py` writes these four too (`se-373.wav` to `se-376.wav`,
+needs numpy; `--no-sfx` leaves them out), rendered from the Japanese disc by `scripts/undub/jp_sfx/`: the same sound-driver renderer as the `custom-sfx/` files
 (the Japanese `VALKYRIE.BIN` keeps the tone table at 0x23800 and the effect programs at 0x38000, the US one at
 0x24000 and 0x39000; the driver code is the same), peak-normalised like them.
 

@@ -478,8 +478,18 @@ bool start_victory(unsigned char *b) {
 
 // Every enemy still standing falls (DME 0, then Set_DeadPram as when a blow finishes it); the victory follows.
 bool g_fell_pending = false;
+// VALKYRIE_TEST_WIN_NET (headless tests of the safety net): 1 = the press fells no one (the battle stays undecided),
+// 2 = that and the net does not start the victory task either (the victory song is started directly).
+int win_net_test() {
+    static const int v = std::getenv("VALKYRIE_TEST_WIN_NET") ? std::atoi(std::getenv("VALKYRIE_TEST_WIN_NET")) : 0;
+    return v;
+}
 void fell_enemies() {
     g_fell_pending = false;
+    if (win_net_test() > 0) {
+        std::fprintf(stderr, "cheat: win battle: test, no enemy felled\n");
+        return;
+    }
     int felled = 0;
     each_fighter(1, [&](unsigned char *a) {
         std::uint32_t hp;
@@ -505,12 +515,15 @@ long g_battle_since = -1;
 bool g_battle_won = false;
 long g_won_at = 0;          // the frame the button was pressed
 bool g_win_forced = false;  // the 6 s safety net has fired in this battle
+bool g_win_final = false;   // phase 7 was set directly (with the victory song started by hand)
+bool valkyrie_play_bgm_track(int track);  // lift/lib_cri_sound_manager_port.cpp
 bool valkyrie_battle_menu_or_tutorial_open();  // src/game_main.cpp
 void win_gate_tick() {
     if (!valkyrie_battle_active()) {
         g_battle_since = -1;
         g_battle_won = false;
         g_win_forced = false;
+        g_win_final = false;
         g_win_countdown = 0;
         g_fell_pending = false;
     } else if (g_battle_since < 0) {
@@ -532,14 +545,29 @@ void valkyrie_cheats_frame() {
         fell_enemies();
         g_won_at = valkyrie_movie_frames();  // the 6 s safety net counts from here
     }
-    // Safety net: 6 s after the press the battle has not reached its victory (phase 7 on): it is started directly.
-    if (g_battle_won && bw != nullptr && !held && !g_win_forced && bphase >= 2 && bphase <= 6 &&
-        valkyrie_movie_frames() - g_won_at >= 6 * 60) {
+    // Safety net: 6 s after the press the battle has not reached its victory (phase 7 on). Before the victory task
+    // (phase 2-5) it is started now, music and all; if that cannot be done, or the task itself is stuck (phase 6), or
+    // 4 s more pass without phase 7, the victory song (Sound Mode track 33) is started directly and phase 7 set.
+    const long since_press = valkyrie_movie_frames() - g_won_at;
+    if (g_battle_won && bw != nullptr && !held && !g_win_forced && bphase >= 2 && bphase <= 6 && since_press >= 6 * 60) {
         g_win_forced = true;
         g_win_countdown = 0;
+        if (bphase <= 5 && win_net_test() < 2 && start_victory(bw)) {
+            std::fprintf(stderr, "cheat: win battle: still phase %d 6 s after the press -> victory task\n", bphase);
+        } else {
+            valkyrie_play_bgm_track(33);
+            const int win = 7;
+            std::memcpy(bw + 2500, &win, 4);
+            g_win_final = true;
+            std::fprintf(stderr, "cheat: win battle: still phase %d 6 s after the press -> victory\n", bphase);
+        }
+    }
+    if (g_win_forced && !g_win_final && bw != nullptr && !held && bphase >= 2 && bphase <= 6 && since_press >= 10 * 60) {
+        g_win_final = true;
+        valkyrie_play_bgm_track(33);
         const int win = 7;
         std::memcpy(bw + 2500, &win, 4);
-        std::fprintf(stderr, "cheat: win battle: still phase %d 6 s after the press -> victory\n", bphase);
+        std::fprintf(stderr, "cheat: win battle: still phase %d 10 s after the press -> victory\n", bphase);
     }
     if (g_win_countdown > 0 && --g_win_countdown == 0) {
         unsigned char *b = bw;

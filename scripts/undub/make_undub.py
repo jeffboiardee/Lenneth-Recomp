@@ -12,7 +12,11 @@ Each Android voice line (a soundData.cpk ID) is paired with a file of the Japane
 (made by matching/ps1_disc/undub_align.py from the US discs' file numbers, which the Android table
 CCD::fileNoToSoundCpkIdx uses, aligned with the Japanese discs' file table). A voice file is one PS1 SPU ADPCM
 sample with a short header; it is decoded at its SPU pitch (22642, 15999 or 11315 Hz) and written as FLAC (or Ogg
-Vorbis) with ffmpeg, which must be on PATH."""
+Vorbis) with ffmpeg, which must be on PATH.
+
+It also writes se-373.wav to se-376.wav: Lenneth's own grunts and cries in the field and in battle are system sound
+effects 201-204, which differ between the releases. They are rendered by running the disc's own sound driver
+(jp_sfx/, needs numpy; scipy too if an effect uses reverb); --no-sfx leaves them out."""
 import argparse, os, struct, subprocess, sys, time
 from multiprocessing import Pool
 
@@ -201,6 +205,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument('--format', choices=('flac', 'ogg'), default='flac')
     ap.add_argument('--force', action='store_true', help='rewrite files that exist')
+    ap.add_argument('--no-sfx', action='store_true', help="leave out Lenneth's voice effects (se-373 to se-376)")
     a = ap.parse_args()
 
     for p in a.discs:
@@ -225,6 +230,41 @@ def main():
                                                        sorted(counts.items())), secs, time.time() - t0))
     if counts.get('missing'):
         print('missing: those lines are on the other disc; run again with both discs')
+    if not a.no_sfx:
+        write_voice_sfx(a.discs[0], a.out, a.force)
+
+
+# Lenneth's voice in the system sound effects: effect number -> soundData ID 172 + n.
+VOICE_SFX = (201, 202, 203, 204)
+SFX_PEAK = 0.966  # the level the custom-sfx renders are normalised to
+
+
+def write_voice_sfx(disc_path, out, force):
+    """Renders effects 201-204 from a Japanese disc into out/se-<ID>.wav (16-bit stereo 44.1 kHz)."""
+    import wave
+    try:
+        import numpy as np
+        sys.path.insert(0, HERE)
+        from jp_sfx.driver import Renderer
+    except ImportError as e:
+        print("sound effects: skipped (%s); Lenneth's grunts stay English. pip install numpy, then run again" % e)
+        return
+    todo = [n for n in VOICE_SFX if force or not os.path.exists(os.path.join(out, 'se-%d.wav' % (172 + n)))]
+    if not todo:
+        print('sound effects: se-%d to se-%d already there' % (172 + VOICE_SFX[0], 172 + VOICE_SFX[-1]))
+        return
+    r = Renderer(Disc(disc_path))
+    for n in todo:
+        y = r.render(n)
+        if y is None:
+            print('sound effects: effect %d plays nothing; se-%d left out' % (n, 172 + n))
+            continue
+        y = np.round(y / np.abs(y).max() * SFX_PEAK * 32767).astype('<i2')
+        path = os.path.join(out, 'se-%d.wav' % (172 + n))
+        with wave.open(path + '.part', 'wb') as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100); w.writeframes(y.tobytes())
+        os.replace(path + '.part', path)
+        print('sound effects: %s (%.2f s)' % (path, len(y) / 44100))
 
 
 if __name__ == '__main__':
