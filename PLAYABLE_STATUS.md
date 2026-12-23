@@ -19,7 +19,7 @@
 | Game coverage | Tested: Prologue, New Game opening, first dungeon and its battles, camp, save / load, world map start. Not yet played: later chapters, other dungeons, towns, recruitment, Sending to Valhalla, the endings, the Seraphic Gate | Large |
 | Voices | Chatterbox run stopped at 366 lines; the Generated Voices menu row is hidden until it returns. The Voice Script Editor (outside this repository) needs listening checks | Medium |
 | Looks | Extras product names centred instead of left-aligned | Small |
-| Menus | Display Settings button in Options (needs button art or a text overlay); Tips screen buttons by keyboard / controller; touch dialogs inside pad scenes (such as "Skip opening?") need a tap | Small |
+| Menus | Tips screen buttons by keyboard / controller; touch dialogs inside pad scenes (such as "Skip opening?") need a tap | Small |
 | Frame pacing | Window frames now locked to the display, sleeps on time; to be checked by eye in a window, above all the world map (not reached headless) | Small |
 | Widescreen | True aspect ratio is not a simple switch (only 3D objects follow the field width); would need a hack across the field background, scrolling, culling, battles and the world map. Waiting on a decision | Large |
 | Code quality | Done for the game's code (all asm2c; cleanup pass on 2026-12-23). Optional only: the 1,549 library functions still in Ghidra form could be re-translated if one shows a bug; 98 functions with unsupported instructions and about 120 placeholders have not been hit in any tested play (each names itself if it ever is) | Optional |
