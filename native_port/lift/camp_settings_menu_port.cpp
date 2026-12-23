@@ -48,6 +48,7 @@ void valkyrie_set_target_fps(int fps);    // app_delegate_port.cpp
 void valkyrie_unlock_cheats_refresh();    // cheat_unlock_port.cpp
 void valkyrie_collection_unlock_apply();  // collection_unlock_port.cpp
 bool valkyrie_cheat_win_enabled();        // vp_settings_game_port.cpp
+extern "C" void fine_lib_AndroidManager_appTerminate(void);  // app_terminate_port.cpp
 
 namespace {
 
@@ -394,6 +395,7 @@ void dump_parts(const char *what, const void *btn) {
 constexpr unsigned long kOptBook = 0x100;     // slot 2: our button
 constexpr unsigned long kOptExtras = 0x110;   // slot 4
 constexpr unsigned long kOptLicense = 0x120;  // slot 6
+constexpr unsigned long kOptExit = 0x128;     // slot 7: Exit Game (title only)
 
 void *g_orig_init_title = nullptr;
 void *g_orig_init_camp = nullptr, *g_orig_option_update = nullptr, *g_orig_option_dtor = nullptr;
@@ -451,6 +453,16 @@ lift_x01 hook_init_title(LIFT_ARGS) {
     const float y = get<float>(license, 0x40);
     show_button(extras, get<float>(left, 0x3c), y, kMenus[kMenuCheats].label);
     show_button(license, get<float>(right, 0x3c), y, kMenus[kMenuVoices].label);
+    // Exit Game: slot 7, a hidden command-frame button the game leaves at the bottom centre, below the line.
+    if (void *exit_btn = get<void *>(self, kOptExit); exit_btn != nullptr) {
+        lift_fcall(kSetPos, exit_btn, 640.0f, 621.0f);
+        lift_fcall(kSetDisp, exit_btn, 1);
+        lift_fcall(kSetAutoButtonAnime, exit_btn, 1, 0);
+        static_cast<unsigned char *>(exit_btn)[5] = 1;
+        static_cast<unsigned char *>(exit_btn)[6] = 1;
+        lift_fcall(kSetPrio, exit_btn, 10120);
+        label_button(exit_btn, "btl_btn_cmd_frame", "camp_btn_txt_trans", "Exit Game", 28);
+    }
     g_title_options = self;
     if (g_trace) dump_parts("title options button", extras);
     return r;
@@ -478,6 +490,10 @@ lift_x01 hook_option_update(LIFT_ARGS) {
             return open_menu(self, kOptExtras, kMenuCheats, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
         if (released(get<void *>(self, kOptLicense)))
             return open_menu(self, kOptLicense, kMenuVoices, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (released(get<void *>(self, kOptExit))) {
+            fine_lib_AndroidManager_appTerminate();  // the main loop stops after this frame and closes the window
+            return call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
+        }
     } else if (self == g_camp_options) {
         if (released(get<void *>(self, kOptBook)))
             return open_menu(self, kOptBook, kMenuCheats, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
