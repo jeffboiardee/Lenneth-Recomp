@@ -1,7 +1,8 @@
 // Settings menus in Options (title screen and camp): vp-settings.ini switches shown with the Extras screen's slide
 // toggles, as pages that "Next Page" (the Extras screen's "Purchase Extras" button) goes through.
 //   Cheats & Unlocks: Battle Cheats, Unlocks, and Extras (the game's own DLC switches, run by its own code);
-//   Display & Voices: Display (2 pages), Voices (Undub and Generated Voices exclude each other).
+//   Display & Voices: Display (2 pages), Voices (Japanese Voices, Custom Voices; Generated Voices is hidden for now
+//   and set in vp-settings.ini, audio.generated_voices; Undub switched on still turns it off).
 // A row can also be a choice (Display Resolution, Aspect Ratio): its board shows a "Select" button (the board's own
 // purchase button, +0x70, which settings mode never shows otherwise) in place of the switch, and the current value as
 // its text. Select opens the choice's pages in the same screen, a row per value with the current one switched on;
@@ -163,7 +164,7 @@ void undub_set(bool on) {
     vp_settings_set_bool("audio.undub", on);
     if (on) vp_settings_set_bool("audio.generated_voices", false);
 }
-void generated_set(bool on) {
+[[maybe_unused]] void generated_set(bool on) {
     vp_settings_set_bool("audio.generated_voices", on);
     if (on) vp_settings_set_bool("audio.undub", false);
 }
@@ -265,12 +266,14 @@ const Page kVoicePages[] = {
     {"Voices",
      {{"audio.undub", false, "Japanese Voices",
        "Use the original Japanese voice track instead|(not compatible with Generated Voices).", nullptr, undub_set},
-      {"audio.generated_voices", false, "Generated Voices", "Additional spoken voices for unvoiced lines.", nullptr,
-       generated_set},
+      // Generated Voices is off the menu for now (it returns later); audio.generated_voices in vp-settings.ini still
+      // sets it. To bring it back: restore this row and kGeneratedRow = 1 below.
+      // {"audio.generated_voices", false, "Generated Voices", "Additional spoken voices for unvoiced lines.", nullptr,
+      //  generated_set},
       {"audio.undubbed_voices", false, "Custom Voices", "Use your own voice files (custom-voices folder)."}},
-     3},
+     2},
 };
-constexpr int kVoicesPage = 2, kUndubRow = 0, kGeneratedRow = 1;
+constexpr int kVoicesPage = 2, kUndubRow = 0, kGeneratedRow = -1;  // -1: no Generated Voices row
 enum { kMenuCheats, kMenuVoices };
 const Menu kMenus[] = {
     {"Cheats & Unlocks", kCheatPages, sizeof kCheatPages / sizeof kCheatPages[0]},
@@ -777,6 +780,7 @@ void set_switch(void *dlc, int row, bool on) {
     put<int>(item_at(dlc, row), 0x1c, on ? 1 : 0);
 }
 void exclusive_switches(void *dlc) {
+    if (kGeneratedRow < 0) return;
     static bool was[2] = {};
     static const void *seen_dlc = nullptr;
     static int seen_page = -1;
