@@ -20,18 +20,20 @@ float valkyrie_view_scale();  // src/game_main.cpp: surface pixels per design un
 namespace {
 
 // display.filter in vp-settings.ini: how the PS1 picture (drawn by the emulated GPU at fb_disp_w x fb_disp_h,
-// 1440x816) is stretched to the screen. The original uses GL_LINEAR (the "bilinear" choice), which blurs the pixel
-// art; "nearest" (the default) keeps hard pixel edges; "sharp" is sharp-bilinear: each texel keeps a flat centre
+// 1440x816) is stretched to the screen. The original uses GL_LINEAR (the "bilinear" choice, the default; with the PS1
+// textures drawn nearest, lift/ps1_texture_filter_port.cpp, it only softens the final stretch); "nearest" keeps hard
+// pixel edges; "sharp" is sharp-bilinear: each texel keeps a flat centre
 // and only the screen pixels on a texel border blend, so pixels look crisp without uneven widths.
 enum class Filter { kNearest, kSharp, kBilinear };
 
 Filter filter_setting() {
   std::string v;
-  if (!vp_settings_string("display.filter", &v)) return Filter::kNearest;
+  if (!vp_settings_string("display.filter", &v)) return Filter::kBilinear;
   if (v == "sharp") return Filter::kSharp;
   if (v == "bilinear" || v == "linear") return Filter::kBilinear;
-  if (v != "nearest") std::fprintf(stderr, "vp-settings: display.filter \"%s\" unknown, using nearest\n", v.c_str());
-  return Filter::kNearest;
+  if (v == "nearest") return Filter::kNearest;
+  std::fprintf(stderr, "vp-settings: display.filter \"%s\" unknown, using bilinear\n", v.c_str());
+  return Filter::kBilinear;
 }
 
 // Same attributes and varyings as cocos2d's positionTextureColor_noMVP shader (the sprite's default), with a

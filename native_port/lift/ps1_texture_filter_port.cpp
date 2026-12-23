@@ -4,8 +4,9 @@
 // state asks for it and the page is drawn scaled up, XpTexClutMgr_Impl::setTexClut (ELF 0x3e8018) gives the page
 // GL_LINEAR; XpTexClutMgr::setGlTexFilter(bool) (0x3e776c) and XpTexClutMgr_Impl::setGlTexFilter() (0x3e7718) do the
 // same. This is the Android remaster's smoothing of the field backgrounds: each PS1 texel becomes a soft-edged block,
-// before display.filter (which only stretches the finished picture to the window) applies. Unless display.filter is
-// "bilinear", the GL_LINEAR those three functions ask for is turned into GL_NEAREST, so PS1 texels keep hard edges.
+// before display.filter (which only stretches the finished picture to the window) applies. The GL_LINEAR those three
+// functions ask for is turned into GL_NEAREST, so PS1 texels keep hard edges, whatever display.filter is;
+// display.ps1_textures = bilinear in vp-settings.ini keeps the original smoothing.
 //
 // The hooks pass every register through untouched, and leave lift_sp_pass / lift_x8_pass alone, so setTexClut still
 // receives its stack arguments. This file must not include ghidra_shim.h (its variadic glTexParameteri prototype).
@@ -35,7 +36,7 @@ void *g_orig_set_filter = nullptr;
 void *g_orig_impl_set_filter = nullptr;
 void (*g_orig_tex_parameteri)(unsigned, unsigned, int) = nullptr;
 int g_depth = 0;         // inside one of the three functions (the GPU runs on the main thread)
-bool g_nearest = true;   // display.filter is not "bilinear"
+bool g_nearest = true;   // display.ps1_textures is not "bilinear"
 long g_linear_asked = 0;  // GL_LINEAR requests seen (VALKYRIE_TRACE_TEXFILTER)
 
 #define PASS_ARGS                                                                                                    \
@@ -88,7 +89,7 @@ bool install(unsigned long vaddr, void **orig, void *hook) {
 }  // namespace
 
 // Every frame, from valkyrie_settings_frame (lift/vp_settings_game_port.cpp): installs the hooks once, and follows
-// display.filter as the Display settings page changes it.
+// display.ps1_textures if the ini changes while the game runs.
 void valkyrie_ps1_texture_filter_frame() {
     static bool installed = false;
     if (!installed) {
@@ -108,5 +109,5 @@ void valkyrie_ps1_texture_filter_frame() {
         std::fprintf(stderr, "ps1 texture filter: frame %d, %ld GL_LINEAR requests (%s)\n", frame, g_linear_asked,
                      g_nearest ? "made nearest" : "kept");
     std::string v;
-    g_nearest = !(vp_settings_string("display.filter", &v) && (v == "bilinear" || v == "linear"));
+    g_nearest = !(vp_settings_string("display.ps1_textures", &v) && (v == "bilinear" || v == "linear"));
 }

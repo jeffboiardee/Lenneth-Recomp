@@ -213,11 +213,11 @@ int aspect_match(const std::string &v) {
 const Choice kFilters[] = {
     {"nearest", "Nearest", "Hard pixel edges. Applied on game restart."},
     {"sharp", "Sharp", "Crisp, even pixels. Applied on game restart."},
-    {"bilinear", "Bilinear", "Smooth, as the original. Applied on game restart."},
+    {"bilinear", "Bilinear", "Smooth stretch, sharp PS1 pixels (default). Applied on game restart."},
 };
 constexpr int kFilterCount = sizeof kFilters / sizeof kFilters[0];
 std::string filter_get() {
-    std::string v = "nearest";
+    std::string v = "bilinear";
     vp_settings_string("display.filter", &v);
     return v == "linear" ? "bilinear" : v;
 }
@@ -410,8 +410,8 @@ bool released(const void *btn) {
 
 // The label of one of our Options buttons, drawn to sit with the game's own label art.
 void label_menu_button(void *btn, const char *text) {
-    // A faint drop shadow in the text's own colour (about a third opaque) softens the edge, like the label art.
-    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0x584a4a56u);
+    // A faint drop shadow in the text's own colour (about 15% opaque) softens the edge, like the label art.
+    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0x264a4a56u);
 }
 
 void show_button(void *btn, float x, float y, const char *text) {
