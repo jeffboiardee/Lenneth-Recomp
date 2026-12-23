@@ -540,11 +540,11 @@ void play_win_cue() {
 // kHostWinBattleKey), while the switch is on. Every enemy still standing falls (DME 0, then Set_DeadPram as when a
 // blow finishes it), and the battle ends as a victory. False when it did nothing (switch off, or no battle).
 
-// The win button: from 5 seconds into a battle (the battle field is still being assembled before that, and a press
+// The win button: from 4 seconds into a battle (the battle field is still being assembled before that, and a press
 // does nothing), and once per battle (a press after it was won does nothing either, so its sound plays once).
 bool valkyrie_cheat_win_battle() {
     if (!valkyrie_cheat_win_enabled() || !valkyrie_battle_active()) return false;
-    const bool early = g_battle_since < 0 || valkyrie_movie_frames() - g_battle_since < 5 * 60;
+    const bool early = g_battle_since < 0 || valkyrie_movie_frames() - g_battle_since < 4 * 60;
     if (g_battle_won || early) {
         std::fprintf(stderr, "cheat: win battle: %s\n", g_battle_won ? "already won" : "battle just started");
         return true;  // the key is still the win button: not passed on
