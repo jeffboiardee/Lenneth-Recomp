@@ -516,10 +516,10 @@ bool valkyrie_cheat_win_enabled() {
     return false;
 }
 
-// The Auto-Victory button's sound: se-179 from the custom-sfx folder (audio/custom_sfx.h), on the host's cue voice at
+// The Auto-Victory button's sound: se-182 from the custom-sfx folder (audio/custom_sfx.h), on the host's cue voice at
 // the Settings screen's SE volume (CVPDataBase +0x08, 0-100). Nothing plays without the file.
 void play_win_cue() {
-    auto pcm = valkyrie::audio::custom_sfx_open(179);
+    auto pcm = valkyrie::audio::custom_sfx_open(182);
     if (!pcm) return;
     float se = 0.5f;
     if (const unsigned char *db = database()) se = static_cast<float>(std::clamp(read_int(db, 0x08), 0, 100)) / 100.0f;
