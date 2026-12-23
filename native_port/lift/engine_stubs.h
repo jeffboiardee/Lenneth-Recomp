@@ -4016,7 +4016,7 @@ inline void cocos2d_Rect_Rect(Rect *self, const void *origin, Size *size) { coco
 inline void cocos2d_Color4B_Color4B(Color4B *self, unsigned char r, unsigned char g, unsigned char b, unsigned char a) { lift_fcall(0x76009cUL, self, r, g, b, a); }
 inline void cocos2d_Node_visit(Node *self) { lift_fcall(0x700ef0UL, self); }
 inline Texture2D *cocos2d_TextureCache_addImage(TextureCache *self, Image *image, const void *key) { return reinterpret_cast<Texture2D *>(lift_fcall(0x7892a4UL, self, image, key)); }
-inline void ss_SsEffectBehavior_assign(void *self, const void *other) { lift_fcall(0x30c8a4UL, self, other); }  // TEMP: effects not ported; aborts if reached
+inline void ss_SsEffectBehavior_assign(void *self, const void *other) { lift_fcall(0x30c8a4UL, self, other); }  // effects not ported; aborts with its name if reached
 template <class... A> inline long cocos2d_Event_dtor(A... a) { return lift_fcall(0x73fdc4UL, a...); }
 void cocos2d_Color4F_Color4F(Color4F *self); void cocos2d_Color4F_Color4F(Color4F *self,Color3B *param_1,float param_2); void cocos2d_Color4F_Color4F(Color4F *self,Color4B *param_1); void cocos2d_Color4F_Color4F(Color4F *self,float param_1,float param_2,float param_3,float param_4);
 void cocos2d_Configuration_gatherGPUInfo(Configuration *self);

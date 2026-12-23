@@ -114,9 +114,3 @@ void cocos2d_GLProgram_initWithByteArrays(GLProgram *self, char *vert, char *fra
 static lift_fn_register lift_reg_GLProgram_initWithByteArrays(
     0x76b05cUL,
     reinterpret_cast<void *>(static_cast<void (*)(GLProgram *, char *, char *)>(&cocos2d_GLProgram_initWithByteArrays)));
-
-// The generated bindAttribLocation body (generated/0x86b8e0.c) is not registered by the generator, so vtable
-// dispatch from GLProgramCache's "aVertex" path cannot resolve it.
-static lift_fn_register lift_reg_GLProgram_bindAttribLocation(
-    0x76b8e0UL,
-    reinterpret_cast<void *>(static_cast<void (*)(GLProgram *, void *, unsigned int)>(&cocos2d_GLProgram_bindAttribLocation)));

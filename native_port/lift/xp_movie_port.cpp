@@ -1,5 +1,5 @@
 // Movie layer (roadmap step 12): hand ports of XpMovie / XpMovieUpdater / OmajinaiDraw::start and a host backend
-// for the game's Lib_CRIMovieManager_* C API. Replaces the old TEMP stub xp_movie_update_stub_port.cpp.
+// for the game's Lib_CRIMovieManager_* C API. Replaces the old stub xp_movie_update_stub_port.cpp.
 //
 // No CRI code is lifted or reimplemented: fine_lib::Lib_CRIMovieManager drove a cricocos2d::mana::Player and a
 // mana::Sprite. Here the "player" is valkyrie::movie::MovieDecoder (USM demuxer + FFmpeg, native_port/movie/) and

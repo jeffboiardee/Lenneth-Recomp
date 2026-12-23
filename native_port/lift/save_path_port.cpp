@@ -18,7 +18,7 @@
 // On the host the writable directory is VALKYRIE_SAVE_DIR, or ~/Library/Application Support/ValkyrieProfileRecomp/,
 // created on first use.
 //
-// TEMP: fine_lib::Lib_GameCenterManager::LoadGameCenterData (ELF 0x301214; generated/0x401214.c excluded because
+// Host port: fine_lib::Lib_GameCenterManager::LoadGameCenterData (ELF 0x301214; generated/0x401214.c excluded because
 // Ghidra drops the sret result of getSavePathStatic). It reads "vp_achive_file.bytes" from the save path and decodes
 // the Google Play achievement cache. The host has no Play Games, so an existing file is reported and ignored
 // (Divergence) and a missing file, the normal first-run case, behaves as in the original (nothing loaded).

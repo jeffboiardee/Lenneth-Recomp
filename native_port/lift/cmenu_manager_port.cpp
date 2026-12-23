@@ -7,7 +7,7 @@
 void valkyrie_sound_next_follows_bgm(int size);
 
 // Hand ports of CMenuManager::Update(int) (ELF 0x327354) and CMenuManager::Draw() (ELF 0x327798), from the
-// disassembly. They replace the TEMP no-op stubs that kept every menu (the title menu included) from advancing or
+// disassembly. They replace the no-op stubs that kept every menu (the title menu included) from advancing or
 // drawing. The generated Update body (generated/0x427354.c) does not compile and calls the first child's update
 // without its receiver.
 //

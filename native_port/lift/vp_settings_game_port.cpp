@@ -158,126 +158,6 @@ void valkyrie_settings_after_system_load() {
     apply(db, system_save());
 }
 
-namespace {
-// Debug: VALKYRIE_SCAN=<frame>:<v1>,<v2>,... lists where .data / .bss hold those values as u16 or u32 at that frame
-// (to find game state such as the party's stats).
-void debug_scan() {
-    static const char *spec = std::getenv("VALKYRIE_SCAN");
-    static int frame = 0;
-    ++frame;
-    if (spec == nullptr) return;
-    int at = 0;
-    if (std::sscanf(spec, "%d:", &at) != 1 || at != frame) return;
-    const char *p = std::strchr(spec, ':');
-    while (p != nullptr && *p != '\0') {
-        ++p;
-        const unsigned v = static_cast<unsigned>(std::strtoul(p, nullptr, 10));
-        int hits = 0;
-        for (unsigned long a = 0xac6000UL; a + 4 <= 0xc90c18UL && hits < 64; a += 2) {
-            std::uint16_t h;
-            std::uint32_t w;
-            std::memcpy(&h, &LIFT_DATA_AT(a), 2);
-            std::memcpy(&w, &LIFT_DATA_AT(a), 4);
-            if (h == v || (a % 4 == 0 && w == v)) {
-                std::fprintf(stderr, "scan %u: 0x%lx %s\n", v, a, w == v ? "u32" : "u16");
-                ++hits;
-            }
-        }
-        p = std::strchr(p, ',');
-    }
-    // The buffers CVPDataBase (and CCommonMemory, GOT 0xac1c60) point to (+0x10..+0x80), 0x8000 bytes each.
-    for (int which = 0; which < 2; ++which) {
-    unsigned char *db = database();
-    if (which == 1) {
-        auto *slot = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac1c60));
-        db = slot != nullptr ? *reinterpret_cast<unsigned char **>(slot) : nullptr;
-        std::fprintf(stderr, "scan common memory %p\n", static_cast<void *>(db));
-        unsigned char *com = db != nullptr ? *reinterpret_cast<unsigned char **>(db + 24) : nullptr;
-        unsigned char *sv = *reinterpret_cast<unsigned char **>(database() + 0x28);
-        if (com != nullptr && sv != nullptr) {
-            std::fprintf(stderr, "scan mirror +8 %u +12 %u | common +0x168 %u +0x16c %u +0x164 %u +0x170 %u\n",
-                         *reinterpret_cast<std::uint32_t *>(sv + 8), *reinterpret_cast<std::uint32_t *>(sv + 12),
-                         *reinterpret_cast<std::uint32_t *>(com + 0x168), *reinterpret_cast<std::uint32_t *>(com + 0x16c),
-                         *reinterpret_cast<std::uint32_t *>(com + 0x164), *reinterpret_cast<std::uint32_t *>(com + 0x170));
-        }
-    }
-    if (db == nullptr) continue;
-    for (unsigned off : which == 0 ? std::initializer_list<unsigned>{0x28, 0x30} : std::initializer_list<unsigned>{24, 56, 104}) {
-        unsigned char *buf;
-        std::memcpy(&buf, db + off, 8);
-        std::fprintf(stderr, "scan db+0x%x = %p\n", off, static_cast<void *>(buf));
-        if (buf == nullptr || reinterpret_cast<std::uintptr_t>(buf) < 0x100000000ULL) continue;
-        const char *q = std::strchr(spec, ':');
-        while (q != nullptr && *q != '\0') {
-            ++q;
-            const unsigned v = static_cast<unsigned>(std::strtoul(q, nullptr, 10));
-            int hits = 0;
-            for (unsigned k = 0; k + 4 <= 0x8000 && hits < 16; k += 2) {
-                std::uint16_t h;
-                std::memcpy(&h, buf + k, 2);
-                if (h == v) {
-                    std::fprintf(stderr, "scan %u: db+0x%x -> +0x%x\n", v, off, k);
-                    ++hits;
-                }
-            }
-            q = std::strchr(q, ',');
-        }
-    }
-    }
-}
-
-// Debug: VALKYRIE_DUMP_BATTLE=<frame>[,<frame>...]: the PS1 battle's two CHAR_ACTION groups (battle work at GOT
-// 0xac3850: party pointers +1728, count +2296; enemies +1760, count +2300) with each one's u32s around HP (+2016).
-void debug_battle() {
-    static const char *spec = std::getenv("VALKYRIE_DUMP_BATTLE");
-    static int frame = 0;
-    ++frame;
-    if (spec == nullptr) return;
-    bool now = false;
-    for (const char *p = spec; p != nullptr && *p != '\0'; p = std::strchr(p, ',') ? std::strchr(p, ',') + 1 : nullptr) {
-        if (std::atoi(p) == frame) now = true;
-    }
-    if (!now) return;
-    auto *slot = *reinterpret_cast<unsigned char **>(&LIFT_DATA_AT(0xac3850));
-    unsigned char *b = slot != nullptr ? *reinterpret_cast<unsigned char **>(slot) : nullptr;
-    std::fprintf(stderr, "battle @%d: work %p phase %d flag2560 %d\n", frame, static_cast<void *>(b),
-                 b != nullptr ? *reinterpret_cast<int *>(b + 2500) : -1, b != nullptr ? b[2560] : -1);
-    // VALKYRIE_TEST_PARTY_HP=<hp> (with VALKYRIE_DUMP_BATTLE): the party's DME set to <hp> at the first dump.
-    static bool hp_set = false;
-    if (const char *t = std::getenv("VALKYRIE_TEST_PARTY_HP"); t != nullptr && b != nullptr && !hp_set) {
-        hp_set = true;
-        int count;
-        std::memcpy(&count, b + 2296, 4);
-        for (int i = 0; i < count && i < 8; ++i) {
-            unsigned char *a;
-            std::memcpy(&a, b + 1728 + i * 8, 8);
-            const std::uint32_t hp = static_cast<std::uint32_t>(std::atoi(t));
-            if (a != nullptr) std::memcpy(a + 2016, &hp, 4);
-        }
-        std::fprintf(stderr, "battle: party DME set to %s\n", t);
-    }
-    if (b == nullptr) return;
-    for (int g = 0; g < 2; ++g) {
-        int count;
-        std::memcpy(&count, b + (g == 0 ? 2296 : 2300), 4);
-        std::fprintf(stderr, "battle group %d: %d\n", g, count);
-        for (int i = 0; i < count && i < 8; ++i) {
-            unsigned char *a;
-            std::memcpy(&a, b + (g == 0 ? 1728 : 1760) + i * 8, 8);
-            if (a == nullptr) continue;
-            std::fprintf(stderr, "  [%d] %p side %d:", i, static_cast<void *>(a), a[420]);
-            for (int off = 1984; off < 2064; off += 4) {
-                std::int32_t v;
-                std::memcpy(&v, a + off, 4);
-                std::fprintf(stderr, " %d:%d", off, v);
-            }
-            std::fprintf(stderr, "\n");
-        }
-    }
-}
-
-}  // namespace
-
 void valkyrie_cheats_frame();
 void valkyrie_unlock_cheats_frame();  // lift/cheat_unlock_port.cpp
 void valkyrie_camp_settings_frame();  // lift/camp_settings_menu_port.cpp
@@ -286,8 +166,6 @@ void valkyrie_battle_win_auto_install();  // lift/battle_win_auto_port.cpp
 void valkyrie_party_bars_install();       // lift/battle_party_bars_port.cpp
 
 void valkyrie_settings_frame() {
-    debug_scan();
-    debug_battle();
     valkyrie_unlock_cheats_frame();
     valkyrie_camp_settings_frame();
     valkyrie_save_pages_install();

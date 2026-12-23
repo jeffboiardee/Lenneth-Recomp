@@ -85,8 +85,7 @@ void *cssbp_create_ssae(void *self, const char *name, int param2, void *param3) 
 
             load_camp_from_file(sprite, node, reinterpret_cast<const char *>(cs + kCampNameOffset));
 
-            // The TEMP Lib_SpriteStudio ctor stub zeroes the object, so this reference is null until the ss:: runtime
-            // is ported. Skip the retain in that case.
+            // The ss::Player reference is null when the sprite's data failed to load; skip the retain then.
             auto *ref = get<Ref *>(sprite, 0x48);
             if (ref != nullptr) {
                 cocos2d_Ref_retain(ref);

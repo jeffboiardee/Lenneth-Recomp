@@ -300,10 +300,10 @@ long stinfo_add_anime_text_part(void *self, const char *name, int order) {
 }
 
 
-// TEMP: CVPDataBase::createLoadLogo (ELF 0x322974; generated/0x422974.c excluded). Same sequence as the original:
+// Host port: CVPDataBase::createLoadLogo (ELF 0x322974; generated/0x422974.c excluded). Same sequence as the original:
 // CSSBPManager::GetSSBP(7) -> CreateSSAE("load_img", 0x30000000, s_game_layer[2]) -> AddAnime x3, SetPos, ChangeAnime,
 // Play, then setDrawType(1) on the SSAE's text parts 3 and 4. Those two parts are created by the SpriteStudio runtime
-// (analyzeTreeInfo) and do not exist while Lib_SpriteStudio is a TEMP stub, so they are skipped when null.
+// (analyzeTreeInfo); they are skipped when null.
 constexpr unsigned long kCSSBPManagerSlot = 0xac35b8;
 constexpr unsigned long kCSSBPManagerCtor = 0x2e3b88UL;
 constexpr unsigned long kGetSSBP = 0x2e3ee0UL;

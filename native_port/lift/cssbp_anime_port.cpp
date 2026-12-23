@@ -9,8 +9,7 @@
 // Hand ports of CSprSSBP::StInfoSSAE::setAnimeInfo (ELF 0x2e7398) and ChangeAnime (ELF 0x2e5dac).
 // The Ghidra decompile of setAnimeInfo mis-types the second Lib_SpriteStudio::setAnimation argument. The
 // disassembly shows both name arguments are std::string const& (ELF 0x2e73c0-0x2e7404), so this port follows that.
-// Lib_SpriteStudio is still a TEMP stub, so the ss::Player pointer at sprite+0x48 stays null until the ss:: runtime is
-// ported.
+// The ss::Player pointer at sprite+0x48 can be null (a sprite whose SSBP failed to load), so it is checked.
 
 namespace {
 

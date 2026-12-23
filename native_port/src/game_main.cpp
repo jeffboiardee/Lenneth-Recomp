@@ -1552,7 +1552,7 @@ bool valkyrie_field_select_scene(bool* keys_in_use) {
     return pad_scene_active() && mode != 8 && battle_main() == nullptr;
 }
 
-// TEMP-DEBUG: backtrace on crash while bringing up the input layer. Remove before finishing.
+// Crash handler: a register dump and backtrace on stderr and in crash.log.
 #include <execinfo.h>
 #include <fcntl.h>
 #include <csignal>
@@ -1642,7 +1642,7 @@ static void crash_report(int fd, int sig, siginfo_t* info, ucontext_t* uc) {
         dprintf(fd, "memory: frame=%d footprint=%lldMB audio_buffers=%ld decoded=%lldMB reserved=%lldMB\n", g_frame_no,
                 process_footprint() >> 20, live, decoded >> 20, reserved >> 20);
     }
-    dprintf(fd, "TEMP crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr, (void*)uc->uc_mcontext->__ss.__pc,
+    dprintf(fd, "crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr, (void*)uc->uc_mcontext->__ss.__pc,
             (void*)uc->uc_mcontext->__ss.__lr);
     for (int i = 0; i < 29; ++i) dprintf(fd, "  x%d=%#llx%s", i, uc->uc_mcontext->__ss.__x[i], (i % 4 == 3) ? "\n" : "");
     dprintf(fd, "\n");
@@ -1656,7 +1656,7 @@ static void crash_report(int fd, int sig, siginfo_t* info, ucontext_t* uc) {
     backtrace_symbols_fd(frames, n, fd);
 }
 
-static void temp_debug_crash(int sig, siginfo_t* info, void* ctx) {
+static void crash_signal_handler(int sig, siginfo_t* info, void* ctx) {
     auto* uc = static_cast<ucontext_t*>(ctx);
     crash_report(STDERR_FILENO, sig, info, uc);
     if (g_crash_log_path[0] != '\0') {
@@ -1789,7 +1789,7 @@ int main(int argc, char** argv) {
     alt.ss_size = sizeof(crash_stack);
     sigaltstack(&alt, nullptr);
     struct sigaction sa{};
-    sa.sa_sigaction = temp_debug_crash;
+    sa.sa_sigaction = crash_signal_handler;
     sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigaction(SIGSEGV, &sa, nullptr);
     sigaction(SIGBUS, &sa, nullptr);
