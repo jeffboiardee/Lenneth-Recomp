@@ -32,6 +32,8 @@ Filter filter_setting() {
   if (v == "sharp") return Filter::kSharp;
   if (v == "bilinear" || v == "linear") return Filter::kBilinear;
   if (v == "nearest") return Filter::kNearest;
+  // 2xsai / eagle2x / hq2x shape the PS1 textures (lift/ps1_texture_filter_port.cpp); the stretch stays bilinear.
+  if (v == "2xsai" || v == "eagle2x" || v == "hq2x") return Filter::kBilinear;
   std::fprintf(stderr, "vp-settings: display.filter \"%s\" unknown, using bilinear\n", v.c_str());
   return Filter::kBilinear;
 }

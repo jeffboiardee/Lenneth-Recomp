@@ -422,6 +422,7 @@ int pad_mode() {
 }
 
 }  // namespace
+void valkyrie_ps1_texture_filter_install();  // lift/ps1_texture_filter_port.cpp
 extern int valkyrie_pacing_last_ticks;   // lift/lib_scene_manager_update_port.cpp
 extern float valkyrie_pacing_last_dt;
 namespace {
@@ -1919,6 +1920,7 @@ int main(int argc, char** argv) {
     lift_register_initvars();
 
     JavaVM vm{};
+    valkyrie_ps1_texture_filter_install();  // before the PS1 GPU compiles its shaders (lift/ps1_texture_filter_port.cpp)
     std::fprintf(stderr, "running JNI_OnLoad\n");
     JNI_OnLoad(&vm, nullptr);
     std::fprintf(stderr, "JNI_OnLoad returned\n");

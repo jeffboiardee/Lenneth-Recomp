@@ -214,6 +214,9 @@ const Choice kFilters[] = {
     {"nearest", "Nearest", "Hard pixel edges."},
     {"sharp", "Sharp", "Crisp, even pixels."},
     {"bilinear", "Bilinear", "Smooth stretch, sharp PS1 pixels (default)."},
+    {"2xsai", "2xSaI", "PS1 pixels smoothed along their edges."},
+    {"eagle2x", "Eagle2x", "PS1 pixel corners filled in, colours kept."},
+    {"hq2x", "HQ2x", "PS1 pixel edges rounded and blended."},
 };
 constexpr int kFilterCount = sizeof kFilters / sizeof kFilters[0];
 std::string filter_get() {
