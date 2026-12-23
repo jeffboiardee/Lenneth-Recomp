@@ -28,6 +28,7 @@ constexpr unsigned long kPlayerCreate = 0x305950UL;
 constexpr unsigned long kPlayerSetData = 0x305f1cUL;
 constexpr unsigned long kPlayerPlayName = 0x306148UL;  // play(std::string const&, int loop, int startFrame)
 constexpr unsigned long kPlayerStop = 0x308918UL;
+constexpr unsigned long kPlayerSetPartVisible = 0x309664UL;  // setPartVisible(std::string const&, bool)
 constexpr unsigned long kResourceManagerAddDataFile = 0x3043fcUL;  // addData(ssbp path, image base dir)
 constexpr unsigned long kNodeSetPositionSlot = 0xb8;
 constexpr unsigned long kNodeAddChildSlot = 0x200;
@@ -118,6 +119,13 @@ void *lib_sprite_studio_set_animation(void *self, const void *ssaeBlob, const vo
         lift_fcall(kPlayerStop, player);
     }
     free_blob(name);
+    // The title artwork (ttl_img) carries the CRIWARE middleware mark as its own part; it is hidden on the host,
+    // which plays its audio and movies without CRIWARE.
+    if (lift_string_to_std(ssaeBlob) == "ttl_img") {
+        lift_string part = to_blob("ttl_icon_criware");
+        lift_fcall(kPlayerSetPartVisible, player, &part, 0);
+        free_blob(part);
+    }
     return self;
 }
 
