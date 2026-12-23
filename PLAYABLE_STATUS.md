@@ -1,6 +1,6 @@
 # Roadmap to "playable"
 
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 **Run it:** `./play.sh` builds the game and opens it in a window (`./play.sh --help` lists the options). Or double-click **Valkyrie Profile.app** in the repository root (it must stay beside `play.sh`; drag it to the Dock or make an alias of it anywhere): it builds, then opens the window, starting the last good build if the build fails; its output goes to `matching/loop/work/launcher.log`.
 
@@ -11,11 +11,11 @@
 - **Missing:** about 120 placeholder functions stop the game, naming the function, if they are ever called; 72 more call targets have no address, all in code the game doesn't reach (deep cocos2d, CRIWARE, JNI, HTTP).
 - **Temporary stand-ins:** none left; the last TEMP labels were removed on 2026-12-23.
 
-## What's left (2026-12-22)
+## What's left (2026-12-23)
 
 | Area | What remains | Size |
 |---|---|---|
-| Check in play | Fixes not yet seen in a real run: Select as sensing on the world map; no microphone prompt and sound still on (Core Audio output); the opening theme fade-in; confirm on the chosen save tab; the Auto-Victory safety net's victory theme; Lenneth's Japanese field grunts; the Event EXP number and its spacing; the Sealed Critical battle functions; the never-die cheat; the unlock cheats on the skills screen, on a story recruit and on an item pickup; the Technical Arts crash; the field-list and battle-callback crash fixes; PS1 music by ear (above all the 15 crossfaded loops); achievements past the Prologue | Small each |
+| Check in play | Fixes not yet seen in a real run: the Auto-Victory se-182 sound; Texture Filtering (nearest PS1 textures, 2xSaI, Eagle2x, HQ2x) in a window; Select as sensing on the world map; no microphone prompt and sound still on (Core Audio output); the opening theme fade-in; confirm on the chosen save tab; the Auto-Victory safety net's victory theme; Lenneth's Japanese field grunts; the Event EXP number and its spacing; the Sealed Critical battle functions; the never-die cheat; the unlock cheats on the skills screen, on a story recruit and on an item pickup; the Technical Arts crash; the field-list and battle-callback crash fixes; PS1 music by ear (above all the 15 crossfaded loops); achievements past the Prologue | Small each |
 | Game coverage | Tested: Prologue, New Game opening, first dungeon and its battles, camp, save / load, world map start. Not yet played: later chapters, other dungeons, towns, recruitment, Sending to Valhalla, the endings, the Seraphic Gate | Large |
 | Voices | Chatterbox run stopped at 366 lines; the Generated Voices menu row is hidden until it returns. The Voice Script Editor (outside this repository) needs listening checks | Medium |
 | Looks | Extras product names centred instead of left-aligned | Small |
