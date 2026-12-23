@@ -883,6 +883,31 @@ void valkyrie_movie_frame(int ticks) { g_frames += ticks; }
 long valkyrie_movie_frames() { return g_frames; }
 // True while a movie is playing (src/game_main.cpp turns Return / Start into a tap then, which skips it).
 bool valkyrie_movie_playing() { return backend().decoder != nullptr && backend().status == kPlaying; }
+// How far the playing movie is, in 60 Hz ticks from its first picture, or -1 when none plays (still preparing, or
+// stopped): the soundtrack's position when it has one and the mixer is pulling it (what is heard), else the frame
+// clock the pictures follow. For the subtitles (lift/movie_subtitle_port.cpp).
+long valkyrie_movie_elapsed_ticks() {
+    const Backend &b = backend();
+    if (b.decoder == nullptr || b.status != kPlaying) return -1;
+    // The soundtrack's position moves in the mixer's buffer steps (and not at all without an audio device): the
+    // frames presented since it last moved are added, so the count runs on smoothly.
+    static long last_start = -1, last_audio = -1, frames_at = 0;
+    if (last_start != b.start_tick) {
+        last_start = b.start_tick;
+        last_audio = -1;
+    }
+    int rate = 0;
+    if (b.has_audio && valkyrie::movie::movie_audio_format(&rate, nullptr) && rate > 0) {
+        const std::size_t pos = valkyrie::movie::movie_audio_position();
+        const long audio = static_cast<long>(static_cast<double>(pos) * 60.0 / rate);
+        if (pos > 0 && audio != last_audio) {
+            last_audio = audio;
+            frames_at = g_frames;
+        }
+        if (last_audio >= 0) return last_audio + (g_frames - frames_at);
+    }
+    return g_frames - b.start_tick;
+}
 namespace {
 
 // XpMovie::update: called by Lib_SceneManager::update (twice per frame here).
