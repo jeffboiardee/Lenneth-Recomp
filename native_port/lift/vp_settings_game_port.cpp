@@ -164,8 +164,10 @@ void valkyrie_camp_settings_frame();  // lift/camp_settings_menu_port.cpp
 void valkyrie_save_pages_install();   // lift/save_pages_port.cpp
 void valkyrie_battle_win_auto_install();  // lift/battle_win_auto_port.cpp
 void valkyrie_party_bars_install();       // lift/battle_party_bars_port.cpp
+void valkyrie_ps1_texture_filter_frame();  // lift/ps1_texture_filter_port.cpp
 
 void valkyrie_settings_frame() {
+    valkyrie_ps1_texture_filter_frame();
     valkyrie_unlock_cheats_frame();
     valkyrie_camp_settings_frame();
     valkyrie_save_pages_install();
