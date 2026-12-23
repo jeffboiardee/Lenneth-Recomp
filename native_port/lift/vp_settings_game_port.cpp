@@ -504,7 +504,7 @@ long valkyrie_movie_frames();  // lift/xp_movie_port.cpp: 60 Hz ticks presented
 long g_battle_since = -1;
 bool g_battle_won = false;
 long g_won_at = 0;          // the frame the button was pressed
-bool g_win_forced = false;  // the 12 s safety net has fired in this battle
+bool g_win_forced = false;  // the 6 s safety net has fired in this battle
 bool valkyrie_battle_menu_or_tutorial_open();  // src/game_main.cpp
 void win_gate_tick() {
     if (!valkyrie_battle_active()) {
@@ -530,16 +530,16 @@ void valkyrie_cheats_frame() {
     if (g_win_countdown == 1 && held) g_win_countdown = 2;
     if (g_fell_pending && bw != nullptr && !held) {
         fell_enemies();
-        g_won_at = valkyrie_movie_frames();  // the 12 s safety net counts from here
+        g_won_at = valkyrie_movie_frames();  // the 6 s safety net counts from here
     }
-    // Safety net: 12 s after the press the battle has not reached its victory (phase 7 on): it is started directly.
+    // Safety net: 6 s after the press the battle has not reached its victory (phase 7 on): it is started directly.
     if (g_battle_won && bw != nullptr && !held && !g_win_forced && bphase >= 2 && bphase <= 6 &&
-        valkyrie_movie_frames() - g_won_at >= 12 * 60) {
+        valkyrie_movie_frames() - g_won_at >= 6 * 60) {
         g_win_forced = true;
         g_win_countdown = 0;
         const int win = 7;
         std::memcpy(bw + 2500, &win, 4);
-        std::fprintf(stderr, "cheat: win battle: still phase %d 12 s after the press -> victory\n", bphase);
+        std::fprintf(stderr, "cheat: win battle: still phase %d 6 s after the press -> victory\n", bphase);
     }
     if (g_win_countdown > 0 && --g_win_countdown == 0) {
         unsigned char *b = bw;
