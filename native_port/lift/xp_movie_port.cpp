@@ -879,8 +879,21 @@ void run_movie_test() {
 // counting its calls played movies at double speed.
 }  // namespace
 // ticks: the 60 Hz frames this presented frame stands for (2 when the window runs at the game's 30 fps).
-void valkyrie_movie_frame(int ticks) { g_frames += ticks; }
+bool valkyrie_movie_playing();
+namespace {
+long g_last_movie_frame = -1;  // g_frames at the last frame a movie was playing; -1 = none yet
+}
+void valkyrie_movie_frame(int ticks) {
+    g_frames += ticks;
+    if (valkyrie_movie_playing()) g_last_movie_frame = g_frames;
+}
 long valkyrie_movie_frames() { return g_frames; }
+// 60 Hz ticks since a movie last played (0 while one plays), or -1 when none has (lib_cri_sound_manager_port.cpp:
+// music that starts as a movie ends fades in).
+long valkyrie_movie_frames_since_end() {
+    if (valkyrie_movie_playing()) return 0;
+    return g_last_movie_frame < 0 ? -1 : g_frames - g_last_movie_frame;
+}
 // True while a movie is playing (src/game_main.cpp turns Return / Start into a tap then, which skips it).
 bool valkyrie_movie_playing() { return backend().decoder != nullptr && backend().status == kPlaying; }
 // How far the playing movie is, in 60 Hz ticks from its first picture, or -1 when none plays (still preparing, or

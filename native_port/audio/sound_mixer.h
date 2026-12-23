@@ -69,4 +69,7 @@ void tick();
 // Voices with a stream attached (playing, paused or fading out), for the memory log.
 int live_streams();
 
+// Starts the voice's gain from silence, rising to full over `ms` (e.g. music that would cut in hard after a movie).
+void fade_in_now(int voice, int ms);
+
 }  // namespace valkyrie::audio

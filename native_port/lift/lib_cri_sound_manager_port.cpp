@@ -41,6 +41,9 @@ int valkyrie_cpk_id_of_hca(const void *buffer, std::size_t size);     // lib_cpk
 
 void valkyrie_uvoice_game_voice();
 
+long valkyrie_movie_frames_since_end();  // lift/xp_movie_port.cpp
+long valkyrie_movie_frames();            // lift/xp_movie_port.cpp: 60 Hz ticks presented
+
 namespace {
 
 constexpr unsigned long kSingleton = 0xb1d6a0;
@@ -233,6 +236,15 @@ int custom_sfx_id_of(const void *data, int size) {
 
 // ---- BGM --------------------------------------------------------------------------------------------------
 
+// Music that would cut in at full volume after a quiet stretch fades in over 3 s instead: started within 2 s of a
+// movie's end, or on a slot the game held at volume 0 for 10 s or more. The new game's opening plays a silent
+// placeholder (soundData 100 at volume 0) under the church and transformation scene, then starts the opening theme
+// (track 42) at full volume. A battle's music after the field music's short fade-out is not affected.
+constexpr long kMovieFadeWindow = 120;
+constexpr long kSilentForFade = 600;
+constexpr int kMovieFadeInMs = 3000;
+long g_bgm_silent_since[4] = {-1, -1, -1, -1};  // valkyrie_movie_frames() since the slot's volume has been 0
+
 int play_bgm(void *self, int slot, void *data, int size, int pan, float volume) {
     if (static_cast<unsigned>(slot) > 3) return slot;
     const int v = voice_of(self, slot * 8);
@@ -245,6 +257,17 @@ int play_bgm(void *self, int slot, void *data, int size, int pan, float volume) 
     static const bool trace = std::getenv("VALKYRIE_TRACE_BGM") != nullptr;
     if (trace) std::fprintf(stderr, "[audio] playBGM slot %d: %d bytes, soundData id %d, track %d\n", slot, size, cpk_id, track);
     valkyrie::audio::play(v, data, static_cast<std::size_t>(size), clamp01(volume * 0x1p-15f), pan_angle(pan), track);
+    // Music starting as a movie ends (e.g. the church after the opening's transformation movie) would cut in at full
+    // volume: it fades in over 3 s instead.
+    const long since_movie = valkyrie_movie_frames_since_end();
+    const long silent_since = g_bgm_silent_since[slot];
+    const long silent = silent_since >= 0 ? valkyrie_movie_frames() - silent_since : 0;
+    g_bgm_silent_since[slot] = -1;
+    const bool fade = (since_movie >= 0 && since_movie <= kMovieFadeWindow) || silent >= kSilentForFade;
+    if (trace)
+        std::fprintf(stderr, "[audio] playBGM slot %d: %ld ticks after a movie, %ld ticks silent%s\n", slot,
+                     since_movie, silent, fade ? ": fades in" : "");
+    if (fade) valkyrie::audio::fade_in_now(v, kMovieFadeInMs);
     return slot;
 }
 
@@ -277,26 +300,38 @@ bool is_play_bgm(void *self, int slot) {
     return is_playing_status(status_at(self, slot * 8));
 }
 
+bool bgm_trace() {
+    static const bool on = std::getenv("VALKYRIE_TRACE_BGM") != nullptr;
+    return on;
+}
+
 void change_bgm_volume(void *self, int slot, int a, int b) {
+    if (bgm_trace()) std::fprintf(stderr, "[audio] changeBGMVolume slot %d: %d %d\n", slot, a, b);
     if (static_cast<unsigned>(slot) > 3) return;
     if (status_at(self, slot * 8) != valkyrie::audio::kPlaying) return;
+    if (a + b > 0) g_bgm_silent_since[slot] = -1;
+    else if (g_bgm_silent_since[slot] < 0) g_bgm_silent_since[slot] = valkyrie_movie_frames();
     const float vol = std::fmin(static_cast<float>(a + b) * 0x1p-15f * 2.0f, 1.0f);
     valkyrie::audio::set_volume(voice_of(self, slot * 8), std::fmax(vol, 0.0f) * 0.5f);
 }
 
 void set_fade_in(void *self, int slot, int ms) {
+    if (bgm_trace()) std::fprintf(stderr, "[audio] setFadeIn slot %d: %d ms\n", slot, ms);
     if (static_cast<unsigned>(slot) <= 3) valkyrie::audio::set_fade_in_ms(voice_of(self, slot * 8), ms);
 }
 
 void set_fade_out(void *self, int slot, int ms) {
+    if (bgm_trace()) std::fprintf(stderr, "[audio] setFadeOut slot %d: %d ms\n", slot, ms);
     if (static_cast<unsigned>(slot) <= 3) valkyrie::audio::set_fade_out_ms(voice_of(self, slot * 8), ms);
 }
 
 void add_fade(void *self, int slot, void *, void *, int) {
+    if (bgm_trace()) std::fprintf(stderr, "[audio] addFade slot %d\n", slot);
     if (static_cast<unsigned>(slot) <= 3) valkyrie::audio::set_fader(voice_of(self, slot * 8), true);
 }
 
 void del_fade(void *self, int slot) {
+    if (bgm_trace()) std::fprintf(stderr, "[audio] delFade slot %d\n", slot);
     if (static_cast<unsigned>(slot) <= 3) valkyrie::audio::set_fader(voice_of(self, slot * 8), false);
 }
 

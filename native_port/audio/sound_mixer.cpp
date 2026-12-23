@@ -622,6 +622,15 @@ void tick() {
     render_locked(m, scratch.data(), kOutputRate / 60);
 }
 
+void fade_in_now(int id, int ms) {
+    Mixer &m = mixer();
+    std::lock_guard<std::mutex> lock(m.mu);
+    Voice *v = voice_at(id);
+    if (v == nullptr || v->stream == nullptr || ms <= 0) return;
+    v->fade_gain = 0.0f;
+    v->fade_step = 1000.0f / (static_cast<float>(ms) * kOutputRate);
+}
+
 int live_streams() {
     Mixer &m = mixer();
     std::lock_guard<std::mutex> lock(m.mu);
