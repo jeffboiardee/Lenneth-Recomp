@@ -1611,6 +1611,13 @@ static void memory_monitor_start() {
                              valkyrie::movie::movie_audio_bytes() >> 20, valkyrie::audio::live_streams(),
                              over ? " LIMIT: quitting" : "");
                 std::fflush(f);
+                // Onto the disk itself, so a system crash or forced restart keeps every line written so far
+                // (fsync alone leaves it in the drive's cache on macOS).
+#ifdef F_FULLFSYNC
+                if (fcntl(fileno(f), F_FULLFSYNC) != 0) fsync(fileno(f));
+#else
+                fsync(fileno(f));
+#endif
                 last_logged = fp;
             }
             if (over) {
@@ -1627,6 +1634,14 @@ static void memory_monitor_start() {
 
 static void crash_report(int fd, int sig, siginfo_t* info, ucontext_t* uc) {
     if (lift_fatal_note[0] != '\0') dprintf(fd, "%s\n", lift_fatal_note);
+    {
+        // Memory at the moment of the crash (signal-safe reads only: a mach call and atomics, no locks).
+        long live = 0;
+        long long decoded = 0, reserved = 0;
+        valkyrie::audio::custom_audio_stats(&live, &decoded, &reserved);
+        dprintf(fd, "memory: frame=%d footprint=%lldMB audio_buffers=%ld decoded=%lldMB reserved=%lldMB\n", g_frame_no,
+                process_footprint() >> 20, live, decoded >> 20, reserved >> 20);
+    }
     dprintf(fd, "TEMP crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr, (void*)uc->uc_mcontext->__ss.__pc,
             (void*)uc->uc_mcontext->__ss.__lr);
     for (int i = 0; i < 29; ++i) dprintf(fd, "  x%d=%#llx%s", i, uc->uc_mcontext->__ss.__x[i], (i % 4 == 3) ? "\n" : "");
