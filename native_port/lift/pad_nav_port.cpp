@@ -55,6 +55,7 @@ bool valkyrie_movie_playing();  // lift/xp_movie_port.cpp
 bool save_pages_nav_is_arrow(const void *ssae);  // lift/save_pages_port.cpp
 bool save_pages_nav_edge(const void *ssae, int dir);
 const void *save_pages_nav_default();
+const void *save_pages_nav_confirm_target(const void *ssae);
 void save_pages_nav_default_taken();
 
 namespace {
@@ -941,6 +942,10 @@ void pad_nav_apply_cursor() {
         else if (action <= 4) move_focus(to, action);
         else move_focus(step_order(*focus, action == 6));
     } else if (action == 5) {
+        // Load / Save screens: confirm on the selected (green) tab presses Load / Save (focus moves to it).
+        if (const void *t = save_pages_nav_confirm_target(focus->ssae)) {
+            if (const Button *b = find(t)) move_focus(b);
+        }
         confirm_focus();
     } else if (action == 0) {
         repeat_held_adjust(focus->ssae);

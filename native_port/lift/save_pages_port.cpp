@@ -570,6 +570,17 @@ bool save_pages_nav_edge(const void *ssae, int dir) {
     return true;
 }
 
+// Confirm on the selected (green) tab: the screen's Load / Save button instead, which opens its Yes / No dialog
+// ("Load game from Autosave?"). Null for any other button, or while the screen is busy.
+const void *save_pages_nav_confirm_target(const void *ssae) {
+    void *self = g_screen.self;
+    if (self == nullptr || ssae == nullptr || !idle(self)) return nullptr;
+    const int active = get<int>(self, kActiveSlot);
+    if (active < 0 || active > 3 || get<void *>(self, kButtons + 8 * (2 + active)) != ssae) return nullptr;
+    if (static_cast<const unsigned char *>(self)[kSlotFlags + active] == 0) return nullptr;
+    return get<void *>(self, kButtons + 8 * 6);
+}
+
 const void *save_pages_nav_default() { return g_screen.self != nullptr ? g_focus_next : nullptr; }
 void save_pages_nav_default_taken() { g_focus_next = nullptr; }
 
