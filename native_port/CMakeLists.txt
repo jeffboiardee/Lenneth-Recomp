@@ -359,6 +359,7 @@ set_source_files_properties(${LIFT_GAME_GENERATED} PROPERTIES LANGUAGE CXX)
 
 add_executable(valkyrie_game
     src/game_main.cpp
+    src/frame_pacer.cpp
     src/host_window.cpp
     src/vp_settings.cpp
     ${LIFT_GAME_GENERATED}
@@ -370,6 +371,10 @@ target_compile_definitions(valkyrie_game PRIVATE
     LIFT_DATA_IMAGE_PATH="${CMAKE_SOURCE_DIR}/../build/data/libmygame_image.bin"
     VALKYRIE_ASSET_ROOT="${CMAKE_SOURCE_DIR}/../extracted/assets")
 target_link_libraries(valkyrie_game PRIVATE ZLIB::ZLIB PNG::PNG)
+if(APPLE)
+    # src/frame_pacer.cpp: vsync timestamps (CVDisplayLink) and the display under the window.
+    target_link_libraries(valkyrie_game PRIVATE "-framework CoreVideo" "-framework CoreGraphics")
+endif()
 # SDL2 opens the window (--window) and supplies keyboard, mouse, touch and gamepad input (src/host_window.cpp).
 if(APPLE)
     # Same plain -I / direct link as valkyrie_recomp (see the note there about the stale x86 SDL2 headers).
@@ -448,6 +453,12 @@ add_test(NAME hca_decode_test COMMAND hca_decode_test ${CMAKE_SOURCE_DIR}/../ext
 
 # Host-only tests for hand-ported lifted code. These are not linked into valkyrie_recomp.
 enable_testing()
+# Frame pacer scheduling checks and a simulation of the windowed loop against 60 / 59.94 / 120 Hz displays.
+add_executable(frame_pacer_test tests/frame_pacer_test.cpp src/frame_pacer.cpp)
+if(APPLE)
+    target_link_libraries(frame_pacer_test PRIVATE "-framework CoreVideo" "-framework CoreGraphics")
+endif()
+add_test(NAME frame_pacer_test COMMAND frame_pacer_test)
 
 add_executable(unz_reader_test
     tests/unz_reader_test.cpp

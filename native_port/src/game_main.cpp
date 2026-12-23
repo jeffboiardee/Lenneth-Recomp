@@ -22,6 +22,7 @@
 
 #include "data_image.h"
 #include "fn_table.h"
+#include "frame_pacer.h"
 #include "host_window.h"
 #include "native_port/ps1/ps1_sounds.h"
 #include "native_port/audio/custom_ost.h"
@@ -418,6 +419,41 @@ bool pad_scene_active() {
 int pad_mode() {
     if ((LIFT_DATA_AT(0xb1d670) & 1) == 0) return -1;
     return *reinterpret_cast<int*>(&LIFT_DATA_AT(0xb1d4f8 + 0x150));
+}
+
+}  // namespace
+extern int valkyrie_pacing_last_ticks;   // lift/lib_scene_manager_update_port.cpp
+extern float valkyrie_pacing_last_dt;
+namespace {
+
+// xpLibgpu::VSync(-1)'s counter (VPGlobalManager +0x38), which PS1 code reads to time itself.
+unsigned vpg_vsync_counter() {
+    const auto* vpg = *reinterpret_cast<const unsigned char* const*>(&LIFT_DATA_AT(0xac0fd0));
+    return vpg != nullptr ? *reinterpret_cast<const unsigned*>(vpg + 0x38) : 0u;
+}
+
+// VALKYRIE_TRACE_PACING=1: one line per loop iteration on stderr: the frame's start time, its work (update + draw)
+// and swap times, the director's animation interval, the logic ticks Lib_SceneManager::update ran and its dt, the
+// sleep asked for and the time actually slept, the pad mode (-1 outside pad scenes; 1-7 field, 9 / 11 world map), the
+// PS1 vsync counter, and in a window the display refreshes per frame the pacer locked to (0 = not locked).
+void trace_pacing(int frame, std::chrono::steady_clock::time_point start, std::chrono::steady_clock::time_point before_swap,
+                  std::chrono::steady_clock::time_point after_swap, std::chrono::steady_clock::time_point sleep_from,
+                  std::chrono::steady_clock::time_point sleep_target, long period_us, int refreshes) {
+    static const bool on = std::getenv("VALKYRIE_TRACE_PACING") != nullptr;
+    if (!on) return;
+    using us = std::chrono::microseconds;
+    static const auto t0 = start;
+    const auto now = std::chrono::steady_clock::now();
+    const auto d = [](auto a, auto b) { return static_cast<long>(std::chrono::duration_cast<us>(a - b).count()); };
+    const unsigned char* dir = director();
+    const float interval = dir != nullptr ? *reinterpret_cast<const float*>(dir + 0x100) : 0.0f;
+    std::fprintf(stderr,
+                 "pacing f=%d t=%ld work=%ld swap=%ld interval=%ld period=%ld ticks=%d dt=%ld sleep_req=%ld sleep_act=%ld "
+                 "mode=%d vsync=%u refreshes=%d\n",
+                 frame, d(start, t0), d(before_swap, start), d(after_swap, before_swap),
+                 static_cast<long>(interval * 1e6f), period_us, valkyrie_pacing_last_ticks,
+                 static_cast<long>(valkyrie_pacing_last_dt * 1e6f), std::max(0L, d(sleep_target, sleep_from)),
+                 d(now, sleep_from), pad_scene_active() ? pad_mode() : -1, vpg_vsync_counter(), refreshes);
 }
 
 // True in the field (towns, dungeons) and on the world map, where R1 opens the camp menu: every pad scene but battles
@@ -1894,8 +1930,9 @@ int main(int argc, char** argv) {
     // VALKYRIE_FRAMES, if set), presenting each frame. Lib_SceneManager::update runs 60 / fps logic ticks per call
     // (2 at the game's 30 fps), as on Android, where the Java renderer calls nativeRender at the interval the game
     // asked for with setAnimationInterval (Director +0x100, 1/30 s). The windowed loop paces itself to that interval;
-    // at 60 Hz the game ran at double speed. Headless runs stay paced to 60 Hz: the ticks per iteration are the same
-    // for any dt below 1/20 s, so scripted frame numbers mean the same thing either way.
+    // at 60 Hz the game ran at double speed. The window's frames are locked to the display's refresh and the loop runs
+    // with a real-time thread policy (src/frame_pacer.h). Headless runs stay paced to 60 Hz by a plain timer: the ticks
+    // per iteration are the same for any dt below 1/20 s, so scripted frame numbers mean the same thing either way.
     const char* frames_env = std::getenv("VALKYRIE_FRAMES");
     const int frame_count = windowed && (frames_env == nullptr || *frames_env == '\0') ? -1 : frame_count_from_env();
     const HostInputSink sink{on_host_touch, dispatch_key, valkyrie_scroll_wheel, valkyrie_scroll_stick, on_files_dropped,
@@ -1903,11 +1940,24 @@ int main(int argc, char** argv) {
     const std::vector<ScriptedInput> script = scripted_input_from_env();
     using Clock = std::chrono::steady_clock;
     auto next_frame = Clock::now();
+    FramePacerStep pace{frame_pacer_ns(next_frame), 0, 0, false};
+    FramePacerSwap pace_swap;
+    // VALKYRIE_PACING=timer: the old plain-timer loop (no vsync lock, no real-time policy), for comparison.
+    const char* pacing_env = std::getenv("VALKYRIE_PACING");
+    const bool use_pacer = pacing_env == nullptr || std::strcmp(pacing_env, "timer") != 0;
+    const bool use_rt = use_pacer;
+    // VALKYRIE_PACING_TEST_HZ=<hz>: headless runs take the windowed pacing path against a synthetic display.
+    const bool paced = use_pacer && (windowed || std::getenv("VALKYRIE_PACING_TEST_HZ") != nullptr);
+    if (windowed && use_pacer) {
+        frame_pacer_start_display_link();
+        if (int cx = 0, cy = 0; host_window_center(&cx, &cy)) frame_pacer_follow_display(cx, cy);
+    }
     for (int frame = 0; frame_count < 0 || frame < frame_count; ++frame) {
 #ifdef __APPLE__
         const FrameAutoreleasePool frame_pool;
 #endif
         g_frame_no = frame;
+        const auto t_frame_start = Clock::now();
         // VALKYRIE_TRACE_SLOW=<ms>: logs frames whose whole loop iteration took longer than that.
         {
             static const int slow_ms = std::getenv("VALKYRIE_TRACE_SLOW") ? std::atoi(std::getenv("VALKYRIE_TRACE_SLOW")) : 0;
@@ -1924,6 +1974,9 @@ int main(int argc, char** argv) {
         update_map_camera();
         if (windowed && !host_window_pump(sink)) {
             break;
+        }
+        if (int cx = 0, cy = 0; windowed && frame % 30 == 0 && host_window_center(&cx, &cy)) {
+            frame_pacer_follow_display(cx, cy);  // the window may have moved to another display
         }
         run_scripted_input(script, frame);
         update_pad_button_fade();
@@ -1972,11 +2025,23 @@ int main(int argc, char** argv) {
         if (valkyrie_app_terminate_requested()) {
             break;  // "Close the app?" -> Yes (lift/app_terminate_port.cpp)
         }
+        const auto t_before_swap = Clock::now();
+        if (paced) {
+            // Work longer than one refresh (120 Hz displays): swap at a fixed refresh within the frame.
+            pace_swap.add_work(frame_pacer_ns(t_before_swap) - frame_pacer_ns(t_frame_start));
+            const FramePacerVsync vsync = frame_pacer_vsync(frame_pacer_ns(t_before_swap));
+            if (const std::int64_t hold = vsync.valid ? pace_swap.hold_until(pace, vsync.period_ns) : 0;
+                hold > frame_pacer_ns(t_before_swap)) {
+                std::this_thread::sleep_until(
+                    Clock::time_point(std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(hold))));
+            }
+        }
         if (windowed) {
             eglSwapBuffers(g_display, g_surface);
         } else {
             std::fprintf(stderr, "frame %d rendered\n", frame + 1);
         }
+        const auto t_after_swap = Clock::now();
         long period_us = 1000000 / 60;
         if (windowed) {
             const unsigned char* dir = director();
@@ -1986,13 +2051,30 @@ int main(int argc, char** argv) {
             }
         }
         g_host_frame_ticks = std::max(1, static_cast<int>(std::lround(period_us * 60 / 1e6)));
-        next_frame += std::chrono::microseconds(period_us);
+        if (static long rt_period = 0; period_us != rt_period && use_rt) {
+            rt_period = period_us;
+            if (!frame_pacer_set_realtime(static_cast<std::int64_t>(period_us) * 1000) && frame == 0) {
+                std::fprintf(stderr, "frame pacing: real-time thread policy not available\n");
+            }
+        }
         const auto now = Clock::now();
+        if (paced) {
+            // Locked to the display's refresh (src/frame_pacer.h).
+            const std::int64_t now_ns = frame_pacer_ns(now);
+            pace = frame_pacer_next(pace.target_ns, static_cast<std::int64_t>(period_us) * 1000, now_ns,
+                                    frame_pacer_vsync(now_ns));
+            next_frame = Clock::time_point(std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(pace.target_ns)));
+        } else {
+            next_frame += std::chrono::microseconds(period_us);
+        }
+        const auto sleep_target = next_frame;
         if (next_frame > now) {
             std::this_thread::sleep_until(next_frame);
-        } else if (now - next_frame > std::chrono::milliseconds(100)) {
+        } else if (!paced && now - next_frame > std::chrono::milliseconds(100)) {
             next_frame = now;  // fell behind (breakpoint, load stall): do not try to catch up
         }
+        trace_pacing(frame, t_frame_start, t_before_swap, t_after_swap, now, sleep_target,
+                     paced ? static_cast<long>(pace.period_ns / 1000) : period_us, paced ? pace.refreshes : 0);
     }
     if (windowed) {
         host_window_close();

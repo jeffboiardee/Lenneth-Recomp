@@ -41,6 +41,10 @@
 
 void pad_nav_apply_cursor();
 
+// Last Lib_SceneManager::update call: its dt and the logic ticks it ran (VALKYRIE_TRACE_PACING in game_main.cpp).
+int valkyrie_pacing_last_ticks = 0;
+float valkyrie_pacing_last_dt = 0.0f;
+
 namespace {
 
 constexpr unsigned long kStdStringBytes = 24;
@@ -127,6 +131,9 @@ void lib_scene_manager_update(void *self, float dt) {
     if (0xbu < frames) {
         frames = 0xcu;
     }
+
+    valkyrie_pacing_last_ticks = static_cast<int>(frames);
+    valkyrie_pacing_last_dt = dt;
 
     long delta = static_cast<long>(lift_fcall(0x3cdf04UL)) - static_cast<long>(lift_load(&DAT_00c1e2e8, 0, 8));
     std::uint32_t fps = 0;
