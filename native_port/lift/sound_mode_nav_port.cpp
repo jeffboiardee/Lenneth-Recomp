@@ -69,4 +69,11 @@ bool sound_mode_nav_arrow(const void *ssae, int dir) {
     return (dir == 4 && ssae == field(0x118)) || (dir == 3 && ssae == field(0x120));
 }
 
+// Sound Mode's previous (side -1) / next (side 1) track arrow while the screen is up, else null: L1 / L2 and R1 / R2
+// tap it (src/game_main.cpp, through valkyrie_pad_nav_sound_arrow).
+const void *sound_mode_nav_track_arrow(int side) {
+    if (g_sound == nullptr) return nullptr;
+    return field(side < 0 ? 0x120 : 0x118);
+}
+
 static lift_fn_register lift_reg_sound_mode_ctor(0x328d60UL, reinterpret_cast<void *>(&sound_mode_ctor));

@@ -38,6 +38,7 @@ void valkyrie_pad_nav_input_from_controller(bool controller);
 void valkyrie_pad_nav_set_onscreen_only(bool on);
 bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, float *y);
 bool valkyrie_pad_nav_tab(int side, int view_w, float *x, float *y);
+bool valkyrie_pad_nav_sound_arrow(int side, float *x, float *y);  // lift/pad_nav_port.cpp: Sound Mode track arrows
 bool valkyrie_pad_nav_corner_button(int view_w, int view_h, float* x, float* y);
 void valkyrie_scroll_wheel(float x, float y, float notches);
 void valkyrie_scroll_stick(float notches);
@@ -998,13 +999,15 @@ void dispatch_key(int key, bool pressed) {
     // PageUp / PageDown (controller L1 / R1) on a screen with floating previous / next page arrows at its sides (the
     // Voice Collection play page): one short tap on the arrow, however long the button is held. Elsewhere they are the
     // pad's L1 / R1.
+    // In Sound Mode they tap its previous / next track arrow.
     // L2 / R2 (Ctrl / right Ctrl) do the same outside pad scenes. Without page arrows, both pairs step through a row of
     // tabs at the top (the camp Use Item menu's Usable Items / Equipment / Artifacts).
     if (key == 22 || key == 25 || ((key == 14 || key == 15) && !pad_scene)) {
         static bool tapped[2] = {};
         const int i = key == 25 || key == 15;
         float x = 0, y = 0;
-        if (pressed && !pad_scene && (valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &x, &y) ||
+        if (pressed && !pad_scene && (valkyrie_pad_nav_sound_arrow(i ? 1 : -1, &x, &y) ||
+                                      valkyrie_pad_nav_side_arrow(i ? 1 : -1, 1280, 720, &x, &y) ||
                                       valkyrie_pad_nav_tab(i ? 1 : -1, 1280, &x, &y))) {
             // The arrow is placed in the 1280x720 game area, which sits at gameViewOffsetX / gameViewOffsetYForRev
             // (from the top) of the layout: to surface pixels.
@@ -1519,6 +1522,9 @@ float valkyrie_view_scale() { return g_view_scale; }
 
 // For lift/char_data_shadow_edge_port.cpp (battle label edge color).
 bool valkyrie_battle_active() { return battle_main() != nullptr; }
+// The battle menu (End Turn / Use Item / ...) or a tutorial page is open: lift/vp_settings_game_port.cpp holds the
+// Auto-Victory's forced victory back meanwhile (started under the menu, the battle never went on).
+bool valkyrie_battle_menu_or_tutorial_open() { return battle_menu_open() || battle_tutorial_open(); }
 bool valkyrie_title_active() { return title_menu_active(); }
 
 // For lift/button_data_mgr_pad_port.cpp: field choice lists are the pad scene's (not a battle's), and the first

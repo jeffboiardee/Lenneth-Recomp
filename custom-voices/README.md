@@ -33,5 +33,6 @@ Models (downloaded on first use, kept outside the repo):
 |---|---|---|
 | F5-TTS v1 Base (SWivid/F5-TTS) | voice cloning | code MIT; weights CC BY-NC 4.0 (non-commercial) |
 | Vocos mel 24 kHz (charactr/vocos-mel-24khz) | F5-TTS vocoder | MIT |
+| Chatterbox (ResembleAI/chatterbox) | voice cloning, `--engine chatterbox` (own venv: `pip install chatterbox-tts`), into `chatterbox/` | MIT |
 | Whisper small.en via faster-whisper | transcripts, check | MIT |
 | Resemblyzer | speaker embeddings | Apache-2.0 |

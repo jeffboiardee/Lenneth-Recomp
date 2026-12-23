@@ -114,6 +114,17 @@ lift_x01 hook_sound(LIFT_ARGS) {
 
 }  // namespace
 
+// CMenuBattleMain::OpenBattleMenu (ELF 0x351538): not after the Auto-Victory button was pressed in this battle, so the
+// menu cannot open under the victory it starts (the battle then stopped for good).
+bool valkyrie_battle_auto_won();  // lift/vp_settings_game_port.cpp
+namespace {
+void *g_orig_open_menu = nullptr;
+lift_x01 hook_open_menu(LIFT_ARGS) {
+    if (valkyrie_battle_auto_won()) return lift_x01{0, 0};
+    return call_orig(g_orig_open_menu, a0, a1, a2, a3, a4, a5, a6, a7);
+}
+}  // namespace
+
 void valkyrie_battle_win_auto_install() {
     static bool installed = false;
     if (installed) return;
@@ -121,4 +132,5 @@ void valkyrie_battle_win_auto_install() {
     install(0x34d1ecUL, &g_orig_action, reinterpret_cast<void *>(&hook_action));  // CMenuBattleWinMain::Action
     install(0x3278a0UL, &g_orig_any, reinterpret_cast<void *>(&hook_any));        // CMenuManager::IsButtonAny
     install(0x327878UL, &g_orig_sound, reinterpret_cast<void *>(&hook_sound));    // CMenuManager::SoundPlay
+    install(0x351538UL, &g_orig_open_menu, reinterpret_cast<void *>(&hook_open_menu));  // CMenuBattleMain::OpenBattleMenu
 }

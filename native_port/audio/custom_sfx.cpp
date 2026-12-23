@@ -205,10 +205,24 @@ const std::unordered_map<std::string, std::string> &uvoice_aliases() {
     return map;
 }
 
+// audio.generated_voices_quality (vp-settings.ini only, not in the game's menus): "high" (the default) plays the
+// Chatterbox renders in custom-voices/chatterbox, "low" the F5-TTS renders in custom-voices itself
+// (scripts/voicegen/synth.py --engine). A line missing from the chosen set plays from the other one.
+bool uvoice_high_quality() {
+    std::string q;
+    vp_settings_string("audio.generated_voices_quality", &q);
+    return q != "low";
+}
+
 std::string uvoice_lookup(const std::string &id) {
-    for (const char *ext : {"wav", "flac", "ogg", "mp3", "WAV", "FLAC", "OGG", "MP3"}) {
-        const std::string p = uvoice_dir() + "/uv-" + id + "." + ext;
-        if (custom_audio_is_file(p)) return p;
+    const std::string &base = uvoice_dir();
+    const std::string high = base + "/chatterbox";
+    const bool hq = uvoice_high_quality();
+    for (const std::string *dir : {hq ? &high : &base, hq ? &base : &high}) {
+        for (const char *ext : {"wav", "flac", "ogg", "mp3", "WAV", "FLAC", "OGG", "MP3"}) {
+            const std::string p = *dir + "/uv-" + id + "." + ext;
+            if (custom_audio_is_file(p)) return p;
+        }
     }
     return {};
 }

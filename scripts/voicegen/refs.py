@@ -87,6 +87,9 @@ def reverb_tail(path, sf):
     return float(np.median(tails)) if tails else None
 
 
+MIN_POOL = 6  # pool voices per gender, made up with pitch-shifted copies of the dry ones
+POOL_SHIFTS = [-2, 2, -3, 3, -1, 1]  # semitones
+
 MAX_TAIL = 20  # frames; clips above this are reverberant and never used as references
 
 
@@ -209,6 +212,26 @@ def main():
                                          ('f' if pitch(out) >= 170 else 'm'))
         voices[s] = dict(wav=out, text=' '.join(texts), seconds=round(tot, 2), gender=g, files=pick,
                          kind='pool' if s.startswith('pool') else 'character')
+
+    # Most event clips that would make pool voices carry the scene's echo (the gaps between words never fall silent),
+    # so few pool voices are dry. To keep the NPCs apart, each gender gets at least MIN_POOL pool voices: the dry ones,
+    # then copies of them shifted in pitch (no echo added).
+    import librosa
+    for g in 'fm':
+        base = sorted(n for n, v in voices.items() if v['kind'] == 'pool' and v['gender'] == g)
+        have = len(base)
+        for k, shift in enumerate(POOL_SHIFTS * len(base)):
+            if have >= MIN_POOL or not base:
+                break
+            src = base[k % len(base)]
+            name = f'{src}{"+" if shift > 0 else "-"}{abs(shift)}'
+            if name in voices:
+                continue
+            y, sr = sf.read(voices[src]['wav'], dtype='float32')
+            out = os.path.join(W, 'refs', f'{name}.wav')
+            sf.write(out, librosa.effects.pitch_shift(y, sr=sr, n_steps=shift), sr)
+            voices[name] = dict(voices[src], wav=out, shift=shift, base=src)
+            have += 1
 
     # Speaker -> voice.
     lines = list(csv.DictReader(open(os.path.join(W, 'lines.tsv')), delimiter='\t', quoting=csv.QUOTE_NONE))

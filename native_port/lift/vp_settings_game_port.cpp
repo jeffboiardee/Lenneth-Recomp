@@ -476,14 +476,43 @@ bool start_victory(unsigned char *b) {
 }  // frames until the felled battle is declared won (the enemies' fall plays first)
 }  // namespace
 
+// Every enemy still standing falls (DME 0, then Set_DeadPram as when a blow finishes it); the victory follows.
+bool g_fell_pending = false;
+void fell_enemies() {
+    g_fell_pending = false;
+    int felled = 0;
+    each_fighter(1, [&](unsigned char *a) {
+        std::uint32_t hp;
+        std::memcpy(&hp, a + 2016, 4);
+        if (hp == 0) return;
+        const std::uint32_t zero = 0;
+        std::memcpy(a + 2016, &zero, 4);
+        reinterpret_cast<void (*)(void *)>(lift_resolve(0x4e3d5cUL))(a);  // Set_DeadPram
+        ++felled;
+    });
+    std::fprintf(stderr, "cheat: win battle (%d enemies felled)\n", felled);
+    if (felled > 0 || g_win_countdown == 0) g_win_countdown = 60;
+}
+
+// True once the Auto-Victory button was pressed in the running battle (lift/battle_win_auto_port.cpp keeps the battle
+// menu shut from then on).
+extern bool g_battle_won;
+bool valkyrie_battle_auto_won() { return g_battle_won && valkyrie_battle_active(); }
+
 // The win button's gate: the frame the running battle started (-1: none), and whether the button already won it.
 long valkyrie_movie_frames();  // lift/xp_movie_port.cpp: 60 Hz ticks presented
 long g_battle_since = -1;
 bool g_battle_won = false;
+long g_won_at = 0;          // the frame the button was pressed
+bool g_win_forced = false;  // the 12 s safety net has fired in this battle
+bool valkyrie_battle_menu_or_tutorial_open();  // src/game_main.cpp
 void win_gate_tick() {
     if (!valkyrie_battle_active()) {
         g_battle_since = -1;
         g_battle_won = false;
+        g_win_forced = false;
+        g_win_countdown = 0;
+        g_fell_pending = false;
     } else if (g_battle_since < 0) {
         g_battle_since = valkyrie_movie_frames();
     }
@@ -492,10 +521,29 @@ void win_gate_tick() {
 // Every frame (valkyrie_settings_frame).
 void valkyrie_cheats_frame() {
     win_gate_tick();
+    unsigned char *bw = valkyrie_battle_active() ? battle_work() : nullptr;
+    int bphase = -1;
+    if (bw != nullptr) std::memcpy(&bphase, bw + 2500, 4);
+    // The victory is never forced while the battle menu or a tutorial page is open (it then never went on): the
+    // countdown waits for it to close.
+    const bool held = bw != nullptr && valkyrie_battle_menu_or_tutorial_open();
+    if (g_win_countdown == 1 && held) g_win_countdown = 2;
+    if (g_fell_pending && bw != nullptr && !held) {
+        fell_enemies();
+        g_won_at = valkyrie_movie_frames();  // the 12 s safety net counts from here
+    }
+    // Safety net: 12 s after the press the battle has not reached its victory (phase 7 on): it is started directly.
+    if (g_battle_won && bw != nullptr && !held && !g_win_forced && bphase >= 2 && bphase <= 6 &&
+        valkyrie_movie_frames() - g_won_at >= 12 * 60) {
+        g_win_forced = true;
+        g_win_countdown = 0;
+        const int win = 7;
+        std::memcpy(bw + 2500, &win, 4);
+        std::fprintf(stderr, "cheat: win battle: still phase %d 12 s after the press -> victory\n", bphase);
+    }
     if (g_win_countdown > 0 && --g_win_countdown == 0) {
-        unsigned char *b = valkyrie_battle_active() ? battle_work() : nullptr;
-        int phase = -1;
-        if (b != nullptr) std::memcpy(&phase, b + 2500, 4);
+        unsigned char *b = bw;
+        int phase = bphase;
         if (b != nullptr && phase >= 2 && phase <= 5) {
             if (start_victory(b)) {
                 std::fprintf(stderr, "cheat: win battle: phase %d -> victory task\n", phase);
@@ -550,18 +598,15 @@ bool valkyrie_cheat_win_battle() {
         return true;  // the key is still the win button: not passed on
     }
     g_battle_won = true;
-    int felled = 0;
-    each_fighter(1, [&](unsigned char *a) {
-        std::uint32_t hp;
-        std::memcpy(&hp, a + 2016, 4);
-        if (hp == 0) return;
-        const std::uint32_t zero = 0;
-        std::memcpy(a + 2016, &zero, 4);
-        reinterpret_cast<void (*)(void *)>(lift_resolve(0x4e3d5cUL))(a);  // Set_DeadPram
-        ++felled;
-    });
-    std::fprintf(stderr, "cheat: win battle (%d enemies felled)\n", felled);
+    g_won_at = valkyrie_movie_frames();
     play_win_cue();
-    if (felled > 0 || g_win_countdown == 0) g_win_countdown = 60;
+    // With the battle menu or a tutorial page open, the enemies fall once it has closed: felled under the menu, the
+    // menu never finished closing and the battle stopped.
+    if (valkyrie_battle_menu_or_tutorial_open()) {
+        g_fell_pending = true;
+        std::fprintf(stderr, "cheat: win battle: waiting for the battle menu to close\n");
+    } else {
+        fell_enemies();
+    }
     return true;
 }

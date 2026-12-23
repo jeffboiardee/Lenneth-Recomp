@@ -1092,6 +1092,21 @@ bool valkyrie_pad_nav_side_arrow(int side, int view_w, int view_h, float *x, flo
     return true;
 }
 
+// Sound Mode's previous (side -1) / next (side 1) track arrow, when the screen is up and the arrow is hit-tested: its
+// centre in the game area, for L1 / L2 and R1 / R2 to tap (each tap steps one track).
+const void *sound_mode_nav_track_arrow(int side);  // lift/sound_mode_nav_port.cpp
+bool valkyrie_pad_nav_sound_arrow(int side, float *x, float *y) {
+    const void *arrow = sound_mode_nav_track_arrow(side);
+    if (arrow == nullptr) return false;
+    for (const Button &b : g_buttons) {
+        if (b.ssae != arrow) continue;
+        *x = b.cx;
+        *y = b.cy;
+        return true;
+    }
+    return false;
+}
+
 // A row of tab buttons near the top of the screen (the camp Use Item menu: Usable Items / Equipment / Artifacts): two
 // or more buttons of the same height on one line, evenly spaced. The selected tab is not a button (the game does not
 // hit-test it), so it shows as the gap in the row. Slots seen are remembered per row (by its height and line), so the

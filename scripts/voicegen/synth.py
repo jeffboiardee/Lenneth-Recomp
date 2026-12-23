@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Step 5: synthesize the lines with F5-TTS (zero-shot voice cloning) into custom-voices/.
+"""Step 5: synthesize the lines with zero-shot voice cloning into custom-voices/.
+
+--engine f5 (default): F5-TTS, into custom-voices/ ("low" quality in vp-settings.ini audio.generated_voices_quality).
+--engine chatterbox: Chatterbox (Resemble AI), into custom-voices/chatterbox/ ("high"); run it with the Python of a
+separate venv that has chatterbox-tts (see custom-voices/README.md). Its delivery follows the reference less
+slavishly; --exaggeration sets how expressive it is.
 
 Reads <work>/lines.tsv (attrib.py), <work>/voices.json (refs.py: voice name -> reference wav + its transcript) and
 <work>/speakers.tsv (refs.py: speaker -> voice name). Writes <out>/uv-<file>-<msg>.ogg (mono Vorbis, 24 kHz,
@@ -48,8 +53,12 @@ def worker(wid, q, done_q, a, voices, device):
     import torch
     if device == 'cpu':
         torch.set_num_threads(a.cpu_threads)
-    from f5_tts.api import F5TTS
-    tts = F5TTS(device=device)
+    if a.engine == 'chatterbox':
+        from chatterbox.tts import ChatterboxTTS
+        cb = ChatterboxTTS.from_pretrained(device=device)
+    else:
+        from f5_tts.api import F5TTS
+        tts = F5TTS(device=device)
     while True:
         job = q.get()
         if job is None:
@@ -59,8 +68,15 @@ def worker(wid, q, done_q, a, voices, device):
         dst = os.path.join(a.out, f'uv-{rid}.ogg')
         t0 = time.time()
         try:
-            wav, sr, _ = tts.infer(ref_file=v['wav'], ref_text=v['text'], gen_text=tts_text(text), nfe_step=a.nfe,
-                                   speed=v.get('speed', 1.0), remove_silence=False, seed=int(hashlib.md5(f'{rid}:{a.seed_offset}'.encode()).hexdigest()[:6], 16))
+            seed = int(hashlib.md5(f'{rid}:{a.seed_offset}'.encode()).hexdigest()[:6], 16)
+            if a.engine == 'chatterbox':
+                torch.manual_seed(seed)
+                out = cb.generate(tts_text(text), audio_prompt_path=v['wav'], exaggeration=a.exaggeration,
+                                  cfg_weight=a.cfg_weight)
+                wav, sr = out.squeeze(0).detach().cpu().numpy(), cb.sr
+            else:
+                wav, sr, _ = tts.infer(ref_file=v['wav'], ref_text=v['text'], gen_text=tts_text(text), nfe_step=a.nfe,
+                                       speed=v.get('speed', 1.0), remove_silence=False, seed=seed)
             wav = np.asarray(wav, dtype=np.float32)
             rms = math.sqrt(float((wav ** 2).mean()) or 1e-9)
             wav = wav * (a.level / rms)
@@ -106,7 +122,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--repo', default=os.path.abspath(os.path.join(HERE, '..', '..')))
     ap.add_argument('--work', required=True)
-    ap.add_argument('--out', default=None, help='default: <repo>/custom-voices')
+    ap.add_argument('--engine', choices=['f5', 'chatterbox'], default='f5')
+    ap.add_argument('--out', default=None, help='default: <repo>/custom-voices (f5), <repo>/custom-voices/chatterbox')
+    ap.add_argument('--exaggeration', type=float, default=0.55, help='chatterbox: emotion intensity (0.5 neutral)')
+    ap.add_argument('--cfg-weight', type=float, default=0.5, help='chatterbox: pace / adherence (lower is slower)')
     ap.add_argument('--categories', default='char,narration', help='also char_ctx (speaker guessed from context)')
     ap.add_argument('--speakers', default='', help='comma list: only these speakers')
     ap.add_argument('--files', default='', help='file ranges, e.g. 3600-3699,4807')
@@ -119,7 +138,7 @@ def main():
     ap.add_argument('--level', type=float, default=0.0, help='target RMS (default: from voices.json)')
     ap.add_argument('--seed-offset', type=int, default=0, help='another seed, for lines check.py rejected')
     a = ap.parse_args()
-    a.out = a.out or os.path.join(a.repo, 'custom-voices')
+    a.out = a.out or os.path.join(a.repo, 'custom-voices', *(['chatterbox'] if a.engine == 'chatterbox' else []))
     os.makedirs(a.out, exist_ok=True)
     for f in os.listdir(a.out):  # leftovers of an interrupted run
         if f.endswith('.part.ogg') or (f.startswith('tmp') and f.endswith('.wav')):
