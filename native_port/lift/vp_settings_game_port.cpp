@@ -364,24 +364,56 @@ int win_net_test() {
     static const int v = std::getenv("VALKYRIE_TEST_WIN_NET") ? std::atoi(std::getenv("VALKYRIE_TEST_WIN_NET")) : 0;
     return v;
 }
+long valkyrie_movie_frames();  // lift/xp_movie_port.cpp: 60 Hz ticks presented
+
+// The enemies fade out before they fall: their DME goes to 0 at the press (they stop acting and count as beaten), the
+// fade level the battle draws them with (CHAR_ACTION +2154, 0x80 = normal, as Draw_CharFade ELF 0x5082f4 writes it)
+// steps down to 0 over kFadeTicks, and then Set_DeadPram removes them as a finishing blow does.
+constexpr long kFadeTicks = 30;  // half a second on the 60 Hz clock
+unsigned char *g_fading[16] = {};
+int g_fading_count = 0;
+long g_fade_start = -1;  // -1: no fade running
+
 void fell_enemies() {
     g_fell_pending = false;
     if (win_net_test() > 0) {
         std::fprintf(stderr, "cheat: win battle: test, no enemy felled\n");
         return;
     }
-    int felled = 0;
+    g_fading_count = 0;
     each_fighter(1, [&](unsigned char *a) {
         std::uint32_t hp;
         std::memcpy(&hp, a + 2016, 4);
-        if (hp == 0) return;
+        if (hp == 0 || g_fading_count >= 16) return;
         const std::uint32_t zero = 0;
         std::memcpy(a + 2016, &zero, 4);
-        reinterpret_cast<void (*)(void *)>(lift_resolve(0x4e3d5cUL))(a);  // Set_DeadPram
-        ++felled;
+        g_fading[g_fading_count++] = a;
     });
-    std::fprintf(stderr, "cheat: win battle (%d enemies felled)\n", felled);
-    if (felled > 0 || g_win_countdown == 0) g_win_countdown = 60;
+    std::fprintf(stderr, "cheat: win battle (%d enemies fading out)\n", g_fading_count);
+    if (g_fading_count > 0) {
+        g_fade_start = valkyrie_movie_frames();
+    } else if (g_win_countdown == 0) {
+        g_win_countdown = 60;
+    }
+}
+
+// Every frame while a fade runs: the next fade level, and at its end Set_DeadPram for each enemy (unless the game has
+// already finished it: state +4 == 6) and the victory countdown.
+void fade_tick() {
+    if (g_fade_start < 0) return;
+    const long t = valkyrie_movie_frames() - g_fade_start;
+    const std::uint16_t level = static_cast<std::uint16_t>(t >= kFadeTicks ? 0 : 0x80 - 0x80 * t / kFadeTicks);
+    for (int i = 0; i < g_fading_count; ++i) std::memcpy(g_fading[i] + 2154, &level, 2);
+    if (t < kFadeTicks) return;
+    for (int i = 0; i < g_fading_count; ++i) {
+        std::uint16_t state;
+        std::memcpy(&state, g_fading[i] + 4, 2);
+        if (state != 6) reinterpret_cast<void (*)(void *)>(lift_resolve(0x4e3d5cUL))(g_fading[i]);  // Set_DeadPram
+    }
+    std::fprintf(stderr, "cheat: win battle (%d enemies felled)\n", g_fading_count);
+    g_fading_count = 0;
+    g_fade_start = -1;
+    g_win_countdown = 60;
 }
 
 // True once the Auto-Victory button was pressed in the running battle (lift/battle_win_auto_port.cpp keeps the battle
@@ -390,7 +422,6 @@ extern bool g_battle_won;
 bool valkyrie_battle_auto_won() { return g_battle_won && valkyrie_battle_active(); }
 
 // The win button's gate: the frame the running battle started (-1: none), and whether the button already won it.
-long valkyrie_movie_frames();  // lift/xp_movie_port.cpp: 60 Hz ticks presented
 long g_battle_since = -1;
 bool g_battle_won = false;
 long g_won_at = 0;          // the frame the button was pressed
@@ -406,6 +437,8 @@ void win_gate_tick() {
         g_win_final = false;
         g_win_countdown = 0;
         g_fell_pending = false;
+        g_fade_start = -1;
+        g_fading_count = 0;
     } else if (g_battle_since < 0) {
         g_battle_since = valkyrie_movie_frames();
     }
@@ -425,6 +458,7 @@ void valkyrie_cheats_frame() {
         fell_enemies();
         g_won_at = valkyrie_movie_frames();  // the 6 s safety net counts from here
     }
+    if (bw != nullptr) fade_tick();
     // Safety net: 6 s after the press the battle has not reached its victory (phase 7 on). Before the victory task
     // (phase 2-5) it is started now, music and all; if that cannot be done, or the task itself is stuck (phase 6), or
     // 4 s more pass without phase 7, the victory song (Sound Mode track 33) is started directly and phase 7 set.
