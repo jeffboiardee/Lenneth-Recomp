@@ -723,6 +723,16 @@ void host_window_set_title(const char *title) {
     if (g_window != nullptr) SDL_SetWindowTitle(g_window, title);
 }
 
+bool host_window_center(int *x, int *y) {
+    if (g_window == nullptr) return false;
+    int wx = 0, wy = 0, ww = 0, wh = 0;
+    SDL_GetWindowPosition(g_window, &wx, &wy);
+    SDL_GetWindowSize(g_window, &ww, &wh);
+    *x = wx + ww / 2;
+    *y = wy + wh / 2;
+    return true;
+}
+
 bool host_window_pump(const HostInputSink &sink) {
     SDL_Event e;
     bool open = true;

@@ -71,5 +71,7 @@ extern bool host_window_key_from_pad;
 bool host_window_pump(const HostInputSink &sink);
 
 void host_window_close();
+// The window's centre in global screen points (for the frame pacer's display choice). False without a window.
+bool host_window_center(int *x, int *y);
 // Changes the window's title (main thread).
 void host_window_set_title(const char *title);
