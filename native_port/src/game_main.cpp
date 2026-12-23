@@ -996,6 +996,25 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
     }
+    // Controller Select / Share / Back / Minus (Alt, 16) while walking in the field opens the map screen like L2 (sent
+    // as Ctrl, 14): field pad modes 1 to 7 outside battles. The game opens the map screen only in dungeons. On the
+    // world map (free movement, mode 11) it starts Spiritual Concentration (sensing) like the west button (Square /
+    // Xbox X / Nintendo Y: the a key, 124).
+    if (key == 16) {
+        static int as = 0;  // the key the press went to (14 or 124), or 0
+        if (pressed) {
+            const int mode = pad_mode();
+            as = 0;
+            if (!valkyrie_movie_playing() && pad_scene && mode >= 1 && mode <= 7 && battle_main() == nullptr) as = 14;
+            if (!valkyrie_movie_playing() && world_map_nav()) as = 124;
+        }
+        if (as != 0) {
+            const int to = as;
+            if (!pressed) as = 0;
+            dispatch_key(to, pressed);
+            return;
+        }
+    }
     // Escape / Backspace (both arrive as BACK, 6) and controller Select (Alt, 16) press the Skip button while it is
     // shown, as tapping it does; the release is swallowed too.
     if ((key == 6 || key == 16) && pad_scene && !g_prompt_nav) {
