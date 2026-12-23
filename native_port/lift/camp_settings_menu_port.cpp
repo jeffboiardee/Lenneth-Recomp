@@ -172,13 +172,13 @@ void undub_set(bool on) {
 
 // Display Resolution: display.resolution; the height counts (the width follows the aspect ratio).
 const Choice kResolutions[] = {
-    {"1280x720", "1280 \u00d7 720", "HD. Applied on game restart."},
-    {"1920x1080", "1920 \u00d7 1080", "Full HD. Applied on game restart."},
-    {"1920x1200", "1920 \u00d7 1200", "WUXGA. Applied on game restart."},
-    {"2560x1440", "2560 \u00d7 1440", "QHD. Applied on game restart."},
-    {"3440x1440", "3440 \u00d7 1440", "Ultrawide QHD. Applied on game restart."},
-    {"3840x2160", "3840 \u00d7 2160", "4K UHD. Applied on game restart."},
-    {"5120x2880", "5120 \u00d7 2880", "5K. Applied on game restart."},
+    {"1280x720", "1280 \u00d7 720", "HD."},
+    {"1920x1080", "1920 \u00d7 1080", "Full HD."},
+    {"1920x1200", "1920 \u00d7 1200", "WUXGA."},
+    {"2560x1440", "2560 \u00d7 1440", "QHD."},
+    {"3440x1440", "3440 \u00d7 1440", "Ultrawide QHD."},
+    {"3840x2160", "3840 \u00d7 2160", "4K UHD."},
+    {"5120x2880", "5120 \u00d7 2880", "5K."},
 };
 constexpr int kResolutionCount = sizeof kResolutions / sizeof kResolutions[0];
 int resolution_match(const std::string &v) {
@@ -194,13 +194,13 @@ int resolution_match(const std::string &v) {
 }
 // Aspect Ratio: display.aspect.
 const Choice kAspects[] = {
-    {"auto", "Match display", "The shape of your screen. Applied on game restart."},
-    {"4:3", "4:3", "The original's shape. Applied on game restart."},
-    {"3:2", "3:2", "Applied on game restart."},
-    {"16:10", "16:10", "Applied on game restart."},
-    {"16:9", "16:9", "Widescreen. Applied on game restart."},
-    {"21:9", "21:9", "Ultrawide. Applied on game restart."},
-    {"32:9", "32:9", "Super ultrawide. Applied on game restart."},
+    {"auto", "Match display", "The shape of your screen."},
+    {"4:3", "4:3", "The original's shape."},
+    {"3:2", "3:2", ""},
+    {"16:10", "16:10", ""},
+    {"16:9", "16:9", "Widescreen."},
+    {"21:9", "21:9", "Ultrawide."},
+    {"32:9", "32:9", "Super ultrawide."},
 };
 constexpr int kAspectCount = sizeof kAspects / sizeof kAspects[0];
 int aspect_match(const std::string &v) {
@@ -211,9 +211,9 @@ int aspect_match(const std::string &v) {
 }
 // Texture Filtering: display.filter.
 const Choice kFilters[] = {
-    {"nearest", "Nearest", "Hard pixel edges. Applied on game restart."},
-    {"sharp", "Sharp", "Crisp, even pixels. Applied on game restart."},
-    {"bilinear", "Bilinear", "Smooth stretch, sharp PS1 pixels (default). Applied on game restart."},
+    {"nearest", "Nearest", "Hard pixel edges."},
+    {"sharp", "Sharp", "Crisp, even pixels."},
+    {"bilinear", "Bilinear", "Smooth stretch, sharp PS1 pixels (default)."},
 };
 constexpr int kFilterCount = sizeof kFilters / sizeof kFilters[0];
 std::string filter_get() {
