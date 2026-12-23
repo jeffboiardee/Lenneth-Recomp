@@ -1,0 +1,14 @@
+#!/bin/zsh
+# Double-click launcher for the game: builds valkyrie_game (play.sh --build-only), then opens the game window with
+# the newest build that links (if the build fails, the last good build starts). Must stay in the repository root,
+# beside play.sh. Finder starts apps with a bare PATH, so Homebrew's cmake / LLVM are added. Output: launcher.log in
+# matching/loop/work.
+ROOT=${0:A:h:h:h:h}
+export PATH=/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+LOG="$ROOT/matching/loop/work/launcher.log"
+mkdir -p "${LOG:h}"
+{
+  echo "=== $(date '+%Y-%m-%d %H:%M:%S') launch"
+  "$ROOT/play.sh" --build-only || echo "build failed: starting the last build"
+} >> "$LOG" 2>&1
+exec "$ROOT/play.sh" --no-build "$@" >> "$LOG" 2>&1
