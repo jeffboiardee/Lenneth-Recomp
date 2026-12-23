@@ -410,8 +410,8 @@ bool released(const void *btn) {
 
 // The label of one of our Options buttons, drawn to sit with the game's own label art.
 void label_menu_button(void *btn, const char *text) {
-    // A faint drop shadow in the text's own colour (about 15% opaque) softens the edge, like the label art.
-    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0x264a4a56u);
+    // No drop shadow: plain text in the label art's colour.
+    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0u, 1, 0, 0, false);
 }
 
 void show_button(void *btn, float x, float y, const char *text) {
@@ -461,7 +461,8 @@ lift_x01 hook_init_title(LIFT_ARGS) {
         static_cast<unsigned char *>(exit_btn)[5] = 1;
         static_cast<unsigned char *>(exit_btn)[6] = 1;
         lift_fcall(kSetPrio, exit_btn, 10120);
-        label_button(exit_btn, "btl_btn_cmd_frame", "camp_btn_txt_trans", "Exit Game", 28);
+        label_button(exit_btn, "btl_btn_cmd_frame", "camp_btn_txt_trans", "Exit Game", 28, 0xff3a3a3au, false, 0u, 1, 0,
+                     0, false);  // no drop shadow
     }
     g_title_options = self;
     if (g_trace) dump_parts("title options button", extras);
