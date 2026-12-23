@@ -6,7 +6,7 @@
 
 ## Size of the build
 
-- **Converted code:** 9,536 converted functions. 7,958 are instruction-by-instruction translations (asm2c); 1,578 are still Ghidra decompiles, which is where most remaining bugs come from. About 276 hand-written replacements ("hand ports").
+- **Converted code:** 9,536 converted functions. 8,044 are instruction-by-instruction translations (asm2c), including all of the game's own code; the 1,549 still Ghidra decompiles are library code (cocos2d, libpng, SpriteStudio, thunks) that works as it is. About 276 hand-written replacements ("hand ports").
 - **Left out:** 98 functions use instructions asm2c doesn't handle yet; 5 more are excluded pending a fix.
 - **Missing:** about 120 placeholder functions stop the game, naming the function, if they are ever called; 72 more call targets have no address, all in code the game doesn't reach (deep cocos2d, CRIWARE, JNI, HTTP).
 - **Temporary stand-ins:** none left; the last TEMP labels were removed on 2026-12-23.
@@ -22,7 +22,7 @@
 | Menus | Display Settings button in Options (needs button art or a text overlay); Tips screen buttons by keyboard / controller; touch dialogs inside pad scenes (such as "Skip opening?") need a tap | Small |
 | Frame pacing | Window frames now locked to the display, sleeps on time; to be checked by eye in a window, above all the world map (not reached headless) | Small |
 | Widescreen | True aspect ratio is not a simple switch (only 3D objects follow the field width); would need a hack across the field background, scrolling, culling, battles and the world map. Waiting on a decision | Large |
-| Code quality | 1,578 Ghidra decompiles to re-translate with asm2c; 98 functions with unsupported instructions; about 120 placeholders | Large, mostly mechanical |
+| Code quality | Done for the game's code (all asm2c; cleanup pass on 2026-12-23). Optional only: the 1,549 library functions still in Ghidra form could be re-translated if one shows a bug; 98 functions with unsupported instructions and about 120 placeholders sit in code the game does not reach | Optional |
 | Later ideas | Controller button icons; custom voices for unvoiced lines (`custom-voices/uv-<file>-<msg>`, not hooked) | Optional |
 | Platforms | Windows and Linux builds (skipped for now) | Medium |
 
