@@ -5,6 +5,9 @@
 #include "native_port/ps1/ps1_sounds.h"
 
 #include <SDL.h>
+#ifdef __APPLE__
+#include <AudioToolbox/AudioToolbox.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -380,6 +383,50 @@ void sdl_callback(void *, Uint8 *stream, int len) {
     render_locked(m, reinterpret_cast<float *>(stream), len / static_cast<int>(2 * sizeof(float)));
 }
 
+#ifdef __APPLE__
+// macOS output goes straight to Core Audio's default output unit (output only). SDL3, under Homebrew's sdl2-compat,
+// enumerates the recording devices too when its audio starts, and macOS then asks for microphone access; the game
+// never records, so it does not use SDL audio here.
+AudioComponentInstance g_output_unit = nullptr;
+
+OSStatus coreaudio_render(void *, AudioUnitRenderActionFlags *, const AudioTimeStamp *, UInt32, UInt32 frames,
+                          AudioBufferList *io) {
+    Mixer &m = mixer();
+    std::lock_guard<std::mutex> lock(m.mu);
+    render_locked(m, static_cast<float *>(io->mBuffers[0].mData), static_cast<int>(frames));
+    return noErr;
+}
+
+bool open_coreaudio_output() {
+    AudioComponentDescription desc{};
+    desc.componentType = kAudioUnitType_Output;
+    desc.componentSubType = kAudioUnitSubType_DefaultOutput;
+    desc.componentManufacturer = kAudioUnitManufacturer_Apple;
+    AudioComponent comp = AudioComponentFindNext(nullptr, &desc);
+    if (comp == nullptr || AudioComponentInstanceNew(comp, &g_output_unit) != noErr) return false;
+    AudioStreamBasicDescription fmt{};
+    fmt.mSampleRate = kOutputRate;
+    fmt.mFormatID = kAudioFormatLinearPCM;
+    fmt.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
+    fmt.mChannelsPerFrame = 2;
+    fmt.mBitsPerChannel = 32;
+    fmt.mFramesPerPacket = 1;
+    fmt.mBytesPerFrame = 2 * sizeof(float);
+    fmt.mBytesPerPacket = fmt.mBytesPerFrame;
+    AURenderCallbackStruct cb{&coreaudio_render, nullptr};
+    if (AudioUnitSetProperty(g_output_unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &fmt,
+                             sizeof fmt) != noErr ||
+        AudioUnitSetProperty(g_output_unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &cb,
+                             sizeof cb) != noErr ||
+        AudioUnitInitialize(g_output_unit) != noErr) {
+        AudioComponentInstanceDispose(g_output_unit);
+        g_output_unit = nullptr;
+        return false;
+    }
+    return true;
+}
+#endif
+
 // Opens the output once. Caller holds the mutex.
 void ensure_initialised(Mixer &m) {
     if (m.initialised) return;
@@ -399,6 +446,27 @@ void ensure_initialised(Mixer &m) {
                      mode ? "VALKYRIE_AUDIO=0" : "headless");
         return;
     }
+#ifdef __APPLE__
+    if (!open_coreaudio_output()) {
+        std::fprintf(stderr, "[audio] no Core Audio output (continuing silent)\n");
+        return;
+    }
+    m.device = 1;  // marks the output as running (no SDL device on macOS)
+    std::fprintf(stderr, "[audio] output %d Hz stereo via Core Audio\n", kOutputRate);
+    // Stop the render thread before static destructors run (registered after mixer(), so it runs first). Called
+    // without the mutex: AudioOutputUnitStop waits for a render callback in progress, which takes it.
+    std::atexit([] {
+        if (g_output_unit != nullptr) {
+            AudioOutputUnitStop(g_output_unit);
+            AudioUnitUninitialize(g_output_unit);
+            AudioComponentInstanceDispose(g_output_unit);
+            g_output_unit = nullptr;
+        }
+        mixer().device = 0;
+    });
+    AudioOutputUnitStart(g_output_unit);
+    return;
+#endif
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
         std::fprintf(stderr, "[audio] SDL audio init failed: %s (continuing silent)\n", SDL_GetError());
         return;

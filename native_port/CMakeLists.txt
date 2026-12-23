@@ -392,6 +392,8 @@ target_link_libraries(valkyrie_game PRIVATE ZLIB::ZLIB PNG::PNG)
 if(APPLE)
     # src/frame_pacer.cpp: vsync timestamps (CVDisplayLink) and the display under the window.
     target_link_libraries(valkyrie_game PRIVATE "-framework CoreVideo" "-framework CoreGraphics")
+    # audio/sound_mixer.cpp: output through the default output unit (SDL audio would also open recording devices).
+    target_link_libraries(valkyrie_game PRIVATE "-framework AudioToolbox")
 endif()
 # SDL2 opens the window (--window) and supplies keyboard, mouse, touch and gamepad input (src/host_window.cpp).
 if(APPLE)
