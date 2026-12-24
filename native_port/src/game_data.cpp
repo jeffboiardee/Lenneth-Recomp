@@ -454,6 +454,7 @@ struct Found {
     std::vector<std::unique_ptr<Zip>> zips;
     Source so;
     std::string other_so;  // a libMyGame.so of another version, for the message
+    std::string v7a_so;    // an APK holding only the 32-bit (armeabi-v7a) libMyGame.so, for the message
     std::map<std::string, Source> assets;  // name under assets/ -> where it is
     std::set<std::string> asset_zips;      // labels of the archives the assets come from
     std::vector<std::string> temp_files;
@@ -472,6 +473,8 @@ void scan(std::unique_ptr<Zip> owned, Found &found, int depth, const std::string
                               static_cast<unsigned>(e.crc));
                 found.other_so = z->label + buf;
             }
+        } else if (e.name == "lib/armeabi-v7a/libMyGame.so") {
+            found.v7a_so = z->label;
         } else if (e.name.rfind("assets/", 0) == 0 && e.name.back() != '/') {
             if (found.assets.emplace(e.name.substr(7), Source{z, &e}).second) found.asset_zips.insert(z->label);
         } else if (depth == 0 && apk_name(e.name) && e.name.find('/') == std::string::npos) {
@@ -756,7 +759,27 @@ const std::string &valkyrie_data_image_path() {
     return g_image;
 }
 
+namespace {
+std::string g_error;  // valkyrie_game_data_error
+// Shows the error and keeps its first paragraph for the launcher.
+void fail(const std::string &text) {
+    g_error = text.substr(0, text.find("\n\n"));
+    for (char &c : g_error) if (c == '\n') c = ' ';
+    host_message_box(true, kTitle, text);
+}
+}  // namespace
+
+const std::string &valkyrie_game_data_error() { return g_error; }
+
 bool valkyrie_prepare_game_data(const std::vector<std::string> &apk_args) {
+    g_error.clear();
+    for (const std::string &a : apk_args) {
+        if (!is_file(a) && !is_dir(a)) {
+            fail("Cannot find " + fs::path(a).filename().string() + ": it may have been moved or renamed. Choose the APK files again.\n\n" +
+                 needed_text());
+            return false;
+        }
+    }
     if (apk_args.empty() && resolve()) {
         std::fprintf(stderr, "game data: %s\n", g_root.c_str());
         return true;
@@ -788,10 +811,13 @@ bool valkyrie_prepare_game_data(const std::vector<std::string> &apk_args) {
         } else if (found.so.zip != nullptr) {
             text = "Found libMyGame.so in " + found.so.zip->label +
                    ", but not the game's assets (split_assetPack.apk).\n\n" + text;
+        } else if (found.so.zip == nullptr && !found.v7a_so.empty()) {
+            text = fs::path(found.v7a_so).filename().string() + " holds only the 32-bit (armeabi-v7a) game. Lenneth Recomp needs the 64-bit "
+                   "(arm64-v8a) libMyGame.so, from split_config.arm64_v8a.apk or a 64-bit APK.\n\n" + text;
         } else if (!found.assets.empty()) {
             text = "Found the game's assets, but not libMyGame.so (split_config.arm64_v8a.apk).\n\n" + text;
         }
-        host_message_box(true, kTitle, text);
+        fail(text);
         return false;
     }
     std::uint64_t total = 0;
@@ -814,7 +840,7 @@ bool valkyrie_prepare_game_data(const std::vector<std::string> &apk_args) {
     if (!ok) {
         std::error_code ec;
         fs::remove_all(fs::path(scratch), ec);
-        host_message_box(true, kTitle, "The game data could not be imported:\n" + err);
+        fail("The game data could not be imported: " + err);
         return false;
     }
     use(target + "/assets", target + "/" + kImageName);

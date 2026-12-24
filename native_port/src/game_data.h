@@ -21,3 +21,6 @@ bool valkyrie_prepare_game_data(const std::vector<std::string> &apk_args);
 
 // True for a command-line argument that names an APK file (.apk, .apks, .xapk) or a folder to look in.
 bool valkyrie_is_apk_arg(const std::string &arg);
+
+// Why the last valkyrie_prepare_game_data failed, in one paragraph (empty if it did not): the launcher shows it.
+const std::string &valkyrie_game_data_error();

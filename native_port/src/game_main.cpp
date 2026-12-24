@@ -2240,8 +2240,8 @@ int main(int argc, char** argv) {
             resolution = argv[++i];
         } else if (arg.rfind("--resolution=", 0) == 0) {
             resolution = arg.substr(13);
-        } else if (valkyrie_is_apk_arg(arg)) {
-            apk_args.push_back(arg);
+        } else if (valkyrie_is_apk_arg(arg) || (import_only && arg[0] != '-')) {
+            apk_args.push_back(arg);  // with --import-only a missing file is reported, not taken for a data image
         } else if (arg != "--window" && arg != "--headless") {
             image_arg = arg;
         }
@@ -2254,7 +2254,10 @@ int main(int argc, char** argv) {
     g_view_height = view.surface_h;
     g_view_scale = static_cast<float>(view.surface_h) / view.layout_h;
     if (image_arg.empty() && !valkyrie_prepare_game_data(apk_args)) {
-        if (import_only) std::fprintf(stdout, "result the game data was not imported (see the log)\n");
+        if (import_only) {
+            const std::string& why = valkyrie_game_data_error();
+            std::fprintf(stdout, "result %s\n", why.empty() ? "the game data was not imported (see the log)" : why.c_str());
+        }
         return 1;
     }
     if (import_only) {

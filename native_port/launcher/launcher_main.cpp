@@ -622,6 +622,15 @@ void poll_task(App &a) {
 
 // The game data import (Game Files): the APKs given.
 void import_game_data(App &a) {
+    for (const std::string &p : a.apks) {
+        std::error_code ec;
+        if (!fs::exists(u8p(p), ec)) {  // moved or renamed since it was chosen
+            a.message = "Cannot find " + fs::path(u8p(p)).filename().u8string() +
+                        ": it may have been moved or renamed. Choose the APK files again.";
+            a.message_colour = kBad;
+            return;
+        }
+    }
     std::vector<std::string> args{"--import-only"};
     for (const std::string &p : a.apks) args.push_back(p);
     save_launcher_ini(a);
