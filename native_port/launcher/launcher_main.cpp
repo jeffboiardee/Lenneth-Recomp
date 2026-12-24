@@ -1293,7 +1293,7 @@ void page_files(App &a) {
     const bool busy = !a.task.empty();
     section_header("ANDROID GAME (REQUIRED)");
     dim_text("VALKYRIE PROFILE: LENNETH for Android (Square Enix, Google Play): the split APKs "
-             "split_config.arm64_v8a.apk and split_assetPack.apk, or an .apks / .xapk bundle holding them. "
+             "split_config.arm64_v8a.apk and split_assetPack.apk, or an .apks / .xapk / .apkm bundle holding them. "
              "The game data is copied from them once (about 930 MB).");
     ImGui::Dummy(ImVec2(0, px(4)));
     row_label("APK files", nullptr);
@@ -1306,9 +1306,9 @@ void page_files(App &a) {
     }
     ImGui::SetCursorPosX(label_width());
     if (hex_button("Choose APK files", ImVec2(px(200), ImGui::GetFrameHeight()), px(16), busy)) {
-        const char *pats[] = {"*.apk", "*.apks", "*.xapk"};
-        if (const char *r = tinyfd_openFileDialog("Choose the game's APK files", nullptr, 3, pats,
-                                                  "Android packages (*.apk, *.apks, *.xapk)", 1)) {
+        const char *pats[] = {"*.apk", "*.apks", "*.xapk", "*.apkm"};
+        if (const char *r = tinyfd_openFileDialog("Choose the game's APK files", nullptr, 4, pats,
+                                                  "Android packages (*.apk, *.apks, *.xapk, *.apkm)", 1)) {
             a.apks = split(r, '|');
             save_launcher_ini(a);
         }
@@ -1730,7 +1730,7 @@ int main(int argc, char **argv) {
             std::string err;
             return ChildProcess::launch_detached(a.game_exe, {"--window"}, &err, game_log(a.paths)) ? 0 : 1;
         }
-        if (ext == ".apk" || ext == ".apks" || ext == ".xapk") a.apks.push_back(arg);
+        if (ext == ".apk" || ext == ".apks" || ext == ".xapk" || ext == ".apkm") a.apks.push_back(arg);
     }
     // APK files put beside the program (the way the game itself finds them).
     if (a.apks.empty()) {
@@ -1740,7 +1740,7 @@ int main(int argc, char **argv) {
             for (const auto &e : fs::directory_iterator(u8p(dir), ec)) {
                 const std::string f = e.path().u8string();
                 const std::string x = lower(e.path().extension().u8string());
-                if ((x == ".apk" || x == ".apks" || x == ".xapk") &&
+                if ((x == ".apk" || x == ".apks" || x == ".xapk" || x == ".apkm") &&
                     std::find(a.apks.begin(), a.apks.end(), f) == a.apks.end())
                     a.apks.push_back(f);
             }
@@ -1880,7 +1880,7 @@ int main(int argc, char **argv) {
                 const std::string f = ev.drop.file;
                 SDL_free(ev.drop.file);
                 const std::string ext = lower(f.substr(f.find_last_of('.') == std::string::npos ? f.size() : f.find_last_of('.')));
-                if (ext == ".apk" || ext == ".apks" || ext == ".xapk") {
+                if (ext == ".apk" || ext == ".apks" || ext == ".xapk" || ext == ".apkm") {
                     if (std::find(a.apks.begin(), a.apks.end(), f) == a.apks.end()) a.apks.push_back(f);
                     a.page = kPageFiles;
                     save_launcher_ini(a);

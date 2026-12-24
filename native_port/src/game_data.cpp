@@ -2,7 +2,7 @@
 //
 // Nothing of the game ships with the program. The player supplies VALKYRIE PROFILE: LENNETH for Android (the
 // Square Enix Google Play release, installed as split APKs): split_config.arm64_v8a.apk holds libMyGame.so, and
-// split_assetPack.apk the assets (an .apks / .xapk bundle holding them works too). The import copies assets/ into
+// split_assetPack.apk the assets (an .apks / .xapk / .apkm bundle holding them works too). The import copies assets/ into
 // a game-data folder and builds the data image from libMyGame.so, as matching/build_data_image.py does. The
 // translated code only matches one build of libMyGame.so, so its size and CRC-32 are checked first.
 //
@@ -195,12 +195,12 @@ bool ends_with(const std::string &s, const std::string &tail) {
 
 bool apk_name(const std::string &name) {
     const std::string n = lower(name);
-    return ends_with(n, ".apk") || ends_with(n, ".apks") || ends_with(n, ".xapk");
+    return ends_with(n, ".apk") || ends_with(n, ".apks") || ends_with(n, ".xapk") || ends_with(n, ".apkm");
 }
 
 std::string mb(std::uint64_t bytes) { return std::to_string((bytes + (1u << 20) - 1) >> 20) + " MB"; }
 
-// ---- zip reading (APK files are zip archives; .apks / .xapk bundles are zips of APKs) ----
+// ---- zip reading (APK files are zip archives; .apks / .xapk / .apkm bundles are zips of APKs) ----
 
 int seek_to(std::FILE *f, std::uint64_t off) {
 #if defined(_WIN32)
@@ -737,7 +737,7 @@ std::string needed_text() {
                        "Google Play release). None of the game is included.\n\n"
                        "Copy the game's APK files from your device into this folder:\n  ") +
            program_dir() +
-           "\n\nThe files needed are split_config.arm64_v8a.apk and split_assetPack.apk (an .apks or .xapk bundle "
+           "\n\nThe files needed are split_config.arm64_v8a.apk and split_assetPack.apk (an .apks, .xapk or .apkm bundle "
            "holding them also works). Then start Lenneth Recomp again; it copies the game data once (about 1 GB) "
            "and the APK files can be deleted afterwards.\n\nREADME.md explains how to get the files.";
 }
@@ -805,7 +805,7 @@ bool valkyrie_prepare_game_data(const std::vector<std::string> &apk_args) {
         if (!apk_args.empty() && resolve()) return true;  // the files given were not needed after all
         std::string text = needed_text();
         if (found.so.zip == nullptr && !found.other_so.empty()) {
-            text = "The libMyGame.so in " + found.other_so +
+            text = "The libMyGame.so in " + fs::path(found.other_so).filename().string() +
                    " is from a different version of the game. Lenneth Recomp works only with the Square Enix Google "
                    "Play release whose libMyGame.so is 11646736 bytes (CRC 64595b15).\n\n" + text;
         } else if (found.so.zip != nullptr) {

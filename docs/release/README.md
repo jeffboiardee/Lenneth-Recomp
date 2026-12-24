@@ -14,7 +14,7 @@ Recomp is not affiliated with or endorsed by Square Enix.
   - `split_config.arm64_v8a.apk` (the game's code, about 11 MB)
   - `split_assetPack.apk` (the game's data, about 930 MB)
 
-  An `.apks` or `.xapk` bundle that holds both also works.
+  An `.apks`, `.xapk` or `.apkm` bundle that holds both also works (not the older, encrypted `.apkm` files).
 
 Other releases are not supported (for example the Japanese release or an older version). Lenneth Recomp checks the
 files and tells you if they are not the right ones.
@@ -38,7 +38,7 @@ This prints one line per APK, such as `package:/data/app/.../split_assetPack.apk
 2. Start **Lenneth Recomp**: `LennethRecomp.exe` on Windows, `Lenneth Recomp.app` on macOS, `LennethRecomp` on Linux.
    This opens the launcher.
 3. In the launcher, open **02 Game Files**, click **Choose APK files**, select both APK files (or the `.apks` /
-   `.xapk` bundle) and click **Import game data**. This copies about 1 GB once; afterwards you can delete the APK
+   `.xapk` / `.apkm` bundle) and click **Import game data**. This copies about 1 GB once; afterwards you can delete the APK
    files. (APK files put in the same folder as the program are found on their own.)
 4. Optional: choose your own Valkyrie Profile PS1 disc images (`.cue`/`.bin` or `.iso`; convert a `.chd` with
    `chdman extractcd` first) and click **Import PS1 audio** for the original sound effects and music (US discs) and

@@ -56,7 +56,7 @@ Then:
 1. **Get the game's APK files.** From your Android device with the game installed (VALKYRIE PROFILE: LENNETH from
    Google Play), copy `split_config.arm64_v8a.apk` and `split_assetPack.apk` to your computer, for example with
    `adb shell pm path com.square_enix.android_googleplay.ValkyrieProfilew` and `adb pull <path>`, or a file
-   manager that exports split APKs. An `.apks` / `.xapk` bundle works too.
+   manager that exports split APKs. An `.apks` / `.xapk` / `.apkm` bundle works too.
 2. **Unzip** the archive into a folder you can write to (Documents, Desktop; not Program Files). Everything the game
    keeps (settings, saves, logs, game data, imported audio) stays in that folder: it is portable.
 3. **Start Lenneth Recomp** (`LennethRecomp.exe`, `Lenneth Recomp.app` or `LennethRecomp`). Windows SmartScreen or
