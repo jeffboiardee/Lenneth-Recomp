@@ -248,7 +248,8 @@ ImVec2 text_size(float size, const char *text) {
 }
 
 // A button shaped like the title screen's. Returns true when clicked.
-bool hex_button(const char *id_label, ImVec2 size, float font_size = 0, bool disabled = false, bool pointed = true) {
+bool hex_button(const char *id_label, ImVec2 size, float font_size = 0, bool disabled = false, bool pointed = true,
+                bool selected = false) {
     if (font_size <= 0) font_size = px(19);
     const char *label_end = ImGui::FindRenderedTextEnd(id_label);
     const std::string label(id_label, label_end);
@@ -260,7 +261,7 @@ bool hex_button(const char *id_label, ImVec2 size, float font_size = 0, bool dis
     const bool clicked = ImGui::IsItemClicked() && !disabled;
     ImDrawList *dl = ImGui::GetWindowDrawList();
     const ImVec2 q(p.x + size.x, p.y + size.y);
-    draw_card(dl, p, q, pointed ? std::min(size.y * 0.45f, px(22)) : 0, hovered, held, false, disabled);
+    draw_card(dl, p, q, pointed ? std::min(size.y * 0.45f, px(22)) : 0, hovered, held, selected, disabled);
     const ImVec2 ts = text_size(font_size, label.c_str());
     text_at(dl, font_size, ImVec2(p.x + (size.x - ts.x) * 0.5f, p.y + (size.y - ts.y) * 0.5f - px(1)),
             disabled ? kInkFaint : kInk, label.c_str());
@@ -457,7 +458,7 @@ struct App {
     PhoneLink phone;
     Uint32 phone_checked = 0;  // when adb was last looked for / the phones last listed (SDL ticks)
     Uint32 phone_listed = 0;
-    int phone_mode = 0;  // 0 none chosen, 1 USB, 2 Wi-Fi
+    int files_tab = 2;  // Game Files > Android game: 0 Connect with USB, 1 Pair with Wi-Fi, 2 Import APK file
     QrPairing qr;
     int qr_size = 0;
     std::vector<unsigned char> qr_dark;
@@ -677,7 +678,7 @@ void new_qr_code(App &a) {
 }
 
 // Each frame: the copy finished -> the import; adb looked for again while it is missing (Platform-Tools unpacked by
-// hand or downloaded); the phones listed again every few seconds once a way to connect is chosen.
+// hand or downloaded); the phones listed again every few seconds while the USB or Wi-Fi tab is open.
 void poll_phone(App &a) {
     std::vector<std::string> files;
     if (a.task.empty() && a.phone.take_pulled(&files)) {  // (waits while the PS1 audio is imported)
@@ -696,7 +697,7 @@ void poll_phone(App &a) {
     if (s.busy || a.page != kPageFiles) return;
     if (a.phone.adb().empty()) {
         if (now - a.phone_checked > 2000) find_phone_adb(a);
-    } else if (a.phone_mode != 0 && now - a.phone_listed > 3000) {
+    } else if (a.files_tab != 2 && now - a.phone_listed > 3000) {
         a.phone_listed = now;
         a.phone.list_devices(true);
     }
@@ -1386,19 +1387,18 @@ void draw_qr(const App &a, float module) {
     ImGui::Dummy(ImVec2(side, side));
 }
 
-// Game Files > Import from your phone: adb (found, or how to get it), USB or Wi-Fi, the phones found, then Copy and
-// import.
-void phone_section(App &a) {
+// Game Files > Android game, the USB and Wi-Fi tabs: adb (found, or how to get it), the way to connect, the phones
+// found, then Copy and import.
+void phone_tab(App &a, int tab) {
     const bool busy = !a.task.empty();
     const PhoneLink::Status s = a.phone.status();
     const bool working = s.busy && !s.quiet;
     const bool blocked = working && !s.waiting;  // a job that should not be stopped by another button
     const float h = ImGui::GetFrameHeight();
     ImGui::PushID("phone");
-    section_header("IMPORT FROM YOUR PHONE");
-    dim_text("Is the game installed on your Android phone? Copy it from there over USB or Wi-Fi, then import it. "
-             "This uses adb, Android's debugging tool, and Developer options on the phone (Settings > About phone: "
-             "tap Build number 7 times).");
+    dim_text("Is the game installed on your Android phone? Copy it from there, then import it. This uses adb, "
+             "Android's debugging tool, and Developer options on the phone (Settings > About phone: tap Build number "
+             "7 times).");
     ImGui::Dummy(ImVec2(0, px(4)));
     if (a.phone.adb().empty()) {
         dim_text("adb was not found. It comes with Google's SDK Platform-Tools: unzip them and put the platform-tools "
@@ -1416,20 +1416,11 @@ void phone_section(App &a) {
     } else {
         row_label("adb", nullptr);
         dim_text("%s", shown_path(a.paths, a.phone.adb()).c_str());
-        if (hex_button("Connect with USB", ImVec2(px(200), h), px(16), blocked)) {
-            a.phone_mode = 1;
-            a.phone_listed = SDL_GetTicks();
-            a.phone.list_devices(false);
-        }
-        ImGui::SameLine();
-        if (hex_button("Pair with Wi-Fi", ImVec2(px(200), h), px(16), blocked)) {
-            a.phone_mode = 2;
-            new_qr_code(a);
-        }
-        if (a.phone_mode == 1) {
+        if (tab == 0) {
             dim_text("On the phone: Settings > System > Developer options > USB debugging on. Connect the cable, then "
                      "allow USB debugging when the phone asks.");
-        } else if (a.phone_mode == 2) {
+        } else {
+            if (a.qr_size == 0 && !working) new_qr_code(a);  // adb found after the tab was opened
             if (a.qr_size > 0) {
                 ImGui::BeginGroup();
                 draw_qr(a, std::max(3.0f, std::floor(px(5))));
@@ -1458,53 +1449,54 @@ void phone_section(App &a) {
                 a.phone.connect(a.connect_address);
             ImGui::EndGroup();
         }
-        if (a.phone_mode != 0) {
-            ImGui::Dummy(ImVec2(0, px(4)));
-            // The phone to copy from: the one chosen, else the first ready one.
-            bool chosen_ready = false;
-            for (const AdbDevice &d : s.devices) chosen_ready |= d.serial == a.phone_serial && d.state == "device";
-            if (!chosen_ready) {
-                for (const AdbDevice &d : s.devices)
-                    if (d.state == "device") {
-                        a.phone_serial = d.serial;
-                        chosen_ready = true;
-                        break;
-                    }
-            }
-            if (s.devices.empty()) dim_text("No phone found yet.");
-            for (const AdbDevice &d : s.devices) {
-                const std::string label = (d.model.empty() ? d.serial : d.model + " (" + d.serial + ")") + "##" + d.serial;
-                ImGui::BeginDisabled(d.state != "device");
-                if (ImGui::RadioButton(label.c_str(), d.serial == a.phone_serial && d.state == "device")) a.phone_serial = d.serial;
-                ImGui::EndDisabled();
-                ImGui::SameLine();
-                coloured_text(d.state == "device" ? kOk : kWarn, "%s", phone_state_text(d).c_str());
-            }
-            if (hex_button("Copy and import", ImVec2(px(210), h), px(16), busy || blocked || !chosen_ready))
-                a.phone.pull(a.phone_serial, phone_copy_dir(a));
-            ImGui::SameLine();
-            dim_text("Copies the game's APK files (about 900 MB) into a temporary folder, imports them, then deletes them.");
+        ImGui::Dummy(ImVec2(0, px(4)));
+        // The phone to copy from: the one chosen, else the first ready one.
+        bool chosen_ready = false;
+        for (const AdbDevice &d : s.devices) chosen_ready |= d.serial == a.phone_serial && d.state == "device";
+        if (!chosen_ready) {
+            for (const AdbDevice &d : s.devices)
+                if (d.state == "device") {
+                    a.phone_serial = d.serial;
+                    chosen_ready = true;
+                    break;
+                }
         }
+        if (s.devices.empty()) dim_text("No phone found yet.");
+        for (const AdbDevice &d : s.devices) {
+            const std::string label = (d.model.empty() ? d.serial : d.model + " (" + d.serial + ")") + "##" + d.serial;
+            ImGui::BeginDisabled(d.state != "device");
+            if (ImGui::RadioButton(label.c_str(), d.serial == a.phone_serial && d.state == "device")) a.phone_serial = d.serial;
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            coloured_text(d.state == "device" ? kOk : kWarn, "%s", phone_state_text(d).c_str());
+        }
+        if (hex_button("Copy and import", ImVec2(px(210), h), px(16), busy || blocked || !chosen_ready))
+            a.phone.pull(a.phone_serial, phone_copy_dir(a));
+        ImGui::SameLine();
+        dim_text("Copies the game's APK files (about 900 MB) into a temporary folder, imports them, then deletes them.");
     }
-    if (working) {
+    ImGui::PopID();
+}
+
+// The phone's job (shown on every tab, so it can be cancelled from any of them).
+void phone_status(App &a) {
+    const PhoneLink::Status s = a.phone.status();
+    ImGui::PushID("phone_status");
+    if (s.busy && !s.quiet) {
         progress_bar(s.progress, s.line);
-        if (hex_button("Cancel", ImVec2(px(130), h), px(16))) a.phone.cancel();
+        if (hex_button("Cancel", ImVec2(px(130), ImGui::GetFrameHeight()), px(16))) a.phone.cancel();
     } else if (!s.error.empty()) {
         coloured_text(kBad, "%s", s.error.c_str());
     } else if (!s.note.empty()) {
         coloured_text(kOk, "%s", s.note.c_str());
     }
-    if (busy && a.task == "Game data" && !a.phone_dir.empty()) progress_bar(a.task_progress, a.task_line);
     ImGui::PopID();
 }
 
-void page_files(App &a) {
+void apk_tab(App &a) {
     const bool busy = !a.task.empty();
-    phone_section(a);
-    section_header("ANDROID GAME (REQUIRED)");
-    dim_text("VALKYRIE PROFILE: LENNETH for Android (Square Enix, Google Play): the split APKs "
-             "split_config.arm64_v8a.apk and split_assetPack.apk, or an .apks / .xapk / .apkm bundle holding them. "
-             "The game data is copied from them once (about 930 MB).");
+    dim_text("The split APKs split_config.arm64_v8a.apk and split_assetPack.apk, or an .apks / .xapk / .apkm bundle "
+             "holding them. The game data is copied from them once (about 930 MB).");
     ImGui::Dummy(ImVec2(0, px(4)));
     row_label("APK files", nullptr);
     {
@@ -1526,9 +1518,50 @@ void page_files(App &a) {
     ImGui::SameLine();
     if (hex_button("Import game data", ImVec2(px(210), ImGui::GetFrameHeight()), px(16), busy || a.apks.empty()))
         import_game_data(a);
+}
+
+// Game Files > Android game: three ways to get the game's files, as tabs.
+void android_section(App &a) {
+    section_header("ANDROID GAME (REQUIRED)");
+    dim_text("VALKYRIE PROFILE: LENNETH for Android (Square Enix, Google Play), copied from your phone or from its APK "
+             "files.");
+    ImGui::Dummy(ImVec2(0, px(4)));
+    const PhoneLink::Status s = a.phone.status();
+    const bool working = s.busy && !s.quiet;
+    const char *names[3] = {"Connect with USB", "Pair with Wi-Fi (QR code)", "Import APK file"};
+    const float widths[3] = {px(210), px(270), px(200)};
+    const float h = px(40);
+    const ImVec2 row = ImGui::GetCursorScreenPos();
+    for (int t = 0; t < 3; ++t) {
+        if (t) ImGui::SameLine(0, px(8));
+        if (hex_button(names[t], ImVec2(widths[t], h), px(17), false, true, a.files_tab == t) && a.files_tab != t) {
+            a.files_tab = t;
+            if (!a.phone.adb().empty() && !working) {
+                if (t == 0 || t == 1) {
+                    a.phone_listed = SDL_GetTicks();
+                    a.phone.list_devices(false);
+                }
+                if (t == 1 && !s.waiting) new_qr_code(a);
+            }
+        }
+    }
+    // A gold rule under the tabs.
+    const float line_y = row.y + h + px(6);
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(row.x, line_y), ImVec2(row.x + ImGui::GetContentRegionAvail().x, line_y),
+                                        kGoldPale, px(1.2f));
+    ImGui::Dummy(ImVec2(0, px(10)));
+    if (a.files_tab == 2) apk_tab(a);
+    else phone_tab(a, a.files_tab);
+    phone_status(a);
+    const bool busy = !a.task.empty();
     ImGui::SetCursorPosX(label_width());
     coloured_text(a.have_data ? kOk : kWarn, a.have_data ? "Game data imported." : "Game data not imported yet.");
-    if (busy && a.task == "Game data" && a.phone_dir.empty()) progress_bar(a.task_progress, a.task_line);
+    if (busy && a.task == "Game data") progress_bar(a.task_progress, a.task_line);
+}
+
+void page_files(App &a) {
+    const bool busy = !a.task.empty();
+    android_section(a);
 
     section_header("PLAYSTATION DISCS (OPTIONAL)");
     dim_text("Your own Valkyrie Profile discs as .cue / .bin or .iso images (convert a .chd with chdman first): the US discs (SLUS-01156 / 01179) "
@@ -2070,9 +2103,9 @@ int main(int argc, char **argv) {
     // LENNETH_LAUNCHER_TEST_PHONE=<1 USB | 2 Wi-Fi> (shots): Import from your phone with that way chosen; the shot once
     // the phones are listed (or the QR code waits).
     const int test_phone = std::atoi(env("LENNETH_LAUNCHER_TEST_PHONE").c_str());
+    if (test_phone == 1 || test_phone == 2) a.files_tab = test_phone - 1;
     if ((test_phone == 1 || test_phone == 2) && !a.phone.adb().empty()) {
         const int m = test_phone;
-        a.phone_mode = m;
         if (m == 1) a.phone.list_devices(false);
         else new_qr_code(a);
     }
