@@ -49,6 +49,13 @@ case "$(uname -s)" in
 esac
 if command -v clang >/dev/null 2>&1; then
     EXTRA+=(--cc=clang --cxx=clang++)
+    # The target CPU from the compiler, not uname: on Windows ARM64 runners MSYS2 itself is x86_64 (emulated), so
+    # configure would pick x86 and its assembly for a CLANGARM64 compiler.
+    CC_ARCH=$(clang -dumpmachine | cut -d- -f1)
+    EXTRA+=("--arch=$CC_ARCH")
+    case "$(uname -s)-$CC_ARCH" in
+        *_NT*-aarch64|MINGW*-aarch64|MSYS*-aarch64) EXTRA+=(--disable-asm) ;;  # FFmpeg's AArch64 assembly is not built for mingw
+    esac
 fi
 
 ./configure --prefix="$PREFIX" \
