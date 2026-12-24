@@ -1418,6 +1418,18 @@ _CALLS = None
 # callers): each leaves s0 written right before ret and never x0.
 FRET_FORCE = {0x326a40, 0x3a8e38, 0x3b2ae8, 0x3b2c5c}
 
+def stack_size(body):
+    """The emulated stack a function needs: its deepest sp descent (sub sp, ... adjustments in order) plus room, at
+    least 0x4000. A frame larger than the buffer wrote below it, over the host's own locals (Field::ReturnTitleSub's
+    16 KB frame crashed on Windows; Debugs::dprint's is 64 KB)."""
+    cur = low = 0
+    for line in body:
+        for m in re.finditer(r'\bsp = sp \+ \((-?\d+)\);', line):
+            cur += int(m.group(1))
+            low = min(low, cur)
+    need = -low + 0x400
+    return max(0x4000, (need + 0xfff) & ~0xfff)
+
 _LIDX = None
 def writes_s0(va, size, lines):
     """True if, before some ret, the last instruction touching s0/d0/v0 writes it (the function leaves a float result)."""
@@ -1534,9 +1546,9 @@ def main_fn(vaddrs):
              '                   double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {',
              '  uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7, lift_x8_pass};',
              '  u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};',
-             '  alignas(16) unsigned char stack[0x4000 + 0x80];  // the top 0x80 bytes: the caller\'s stack arguments',
-             '  uint64_t sp = (uint64_t)(stack + 0x4000); int fn = 0, fz = 0, fc = 0, fv = 0;',
-             '  if (lift_sp_pass) { memcpy(stack + 0x4000, (const void *)lift_sp_pass, 0x80); lift_sp_pass = 0; }',
+             '  alignas(16) unsigned char stack[0x%x + 0x80];  // the top 0x80 bytes: the caller\'s stack arguments' % stack_size(body),
+             '  uint64_t sp = (uint64_t)(stack + 0x%x); int fn = 0, fz = 0, fc = 0, fv = 0;' % stack_size(body),
+             '  if (lift_sp_pass) { memcpy(stack + 0x%x, (const void *)lift_sp_pass, 0x80); lift_sp_pass = 0; }' % stack_size(body),
              '  (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;'] + body + ['  return %s;' % ret_expr, '}', '',
              'static lift_fn_register lift_reg_%s(0x%xUL, (void *)&%s);' % (fn, va, fn), '']
         path = R + '/native_port/lift/generated/0x%x.c' % (va + 0x100000)

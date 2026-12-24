@@ -1,168 +1,126 @@
-# Valkyrie Profile: Lenneth — Multi-Platform Android Static Recompilation Workspace
+# Lenneth Recomp
 
-A Visual Studio Code workspace template preconfigured for **GitHub Copilot** and **Claude Code** to extract, analyze, lift, and byte-match an owned Android copy of **Valkyrie Profile: Lenneth** across **5 target platforms**:
-1. **macOS Apple Silicon** (`macos-arm64` — M1/M2/M3/M4, ANGLE -> Metal)
-2. **Windows x86_64** (`windows-x64` — ANGLE -> Direct3D 11)
-3. **Windows ARM64** (`windows-arm64` — ANGLE -> Direct3D 11)
-4. **Linux x86_64** (`linux-x64` — ANGLE / EGL + OpenGL ES 2.0)
-5. **Linux ARM64** (`linux-arm64` — AArch64, ANGLE / EGL + OpenGL ES 2.0)
+A native Windows, macOS and Linux version of **VALKYRIE PROFILE: LENNETH** for Android, made by statically
+recompiling the Android game's ARM64 code into portable C and C++. No emulator: the game's own code runs natively,
+drawing through OpenGL ES (ANGLE on Windows and macOS).
 
----
+**This repository contains no game data.** To play, you need your own copy of the Android game from Google Play;
+Lenneth Recomp imports the game data from its APK files on the first start. This project is not affiliated with or
+endorsed by Square Enix.
 
-## 1. Host Prerequisites by OS
+<p align="center">
+  <img src="docs/images/title.jpg" width="49%" alt="Title screen">
+  <img src="docs/images/opening.jpg" width="49%" alt="The opening in Asgard">
+  <img src="docs/images/field.jpg" width="49%" alt="A dungeon save point">
+  <img src="docs/images/camp-menu.jpg" width="49%" alt="Camp menu">
+</p>
 
-### macOS (Apple Silicon M-series)
-```bash
-brew install android-platform-tools jadx ghidra binutils llvm cmake ninja sdl2 angle
+## Installing
+
+Download the archive for your system from the [Releases](../../releases) page:
+
+| System | Archive |
+|---|---|
+| Windows 10/11, x64 | `lenneth-recomp-windows-x64-<version>.zip` |
+| Windows 11 on ARM | `lenneth-recomp-windows-arm64-<version>.zip` |
+| macOS 14+ on Apple silicon | `lenneth-recomp-macos-arm64-<version>.zip` |
+| Linux x64 (glibc 2.35+, e.g. Ubuntu 22.04+) | `lenneth-recomp-linux-x64-<version>.zip` |
+| Linux ARM64 (glibc 2.35+) | `lenneth-recomp-linux-arm64-<version>.zip` |
+
+Then:
+
+1. **Get the game's APK files.** From your Android device with the game installed (VALKYRIE PROFILE: LENNETH from
+   Google Play), copy `split_config.arm64_v8a.apk` and `split_assetPack.apk` to your computer, for example with
+   `adb shell pm path com.square_enix.android_googleplay.ValkyrieProfilew` and `adb pull <path>`, or a file
+   manager that exports split APKs. An `.apks` / `.xapk` bundle works too.
+2. **Unzip** the archive into a folder you can write to (Documents, Desktop; not Program Files). Everything the game
+   keeps (settings, saves, logs, game data, imported audio) stays in that folder: it is portable.
+3. **Start Lenneth Recomp** (`LennethRecomp.exe`, `Lenneth Recomp.app` or `LennethRecomp`). Windows SmartScreen or
+   macOS Gatekeeper may warn about an unsigned app the first time: Windows, **More info > Run anyway**; macOS,
+   **System Settings > Privacy & Security > Open Anyway**.
+4. In the launcher, **Game Files > Choose APK files**, then **Import game data** (about 1 GB, once).
+5. Optional: choose your own PS1 discs (US for the original sound effects and music, Japanese for the Japanese
+   voices) and **Import PS1 audio**.
+6. **Play.**
+
+[docs/release/README.md](docs/release/README.md) (also inside each archive) has the details: getting the APK files,
+where files are kept, controls, settings and troubleshooting.
+
+### The launcher
+
+The launcher sets up the game files, imports the PS1 audio, changes the settings in `vp-settings.ini` (display,
+audio, gameplay, cheats), switches between portable and user-folder storage, links to the save, log and audio folders, and updates
+itself from the latest GitHub release.
+
+<p align="center"><img src="docs/images/launcher.png" width="80%" alt="The launcher"></p>
+
+Only the Square Enix Google Play release (`com.square_enix.android_googleplay.ValkyrieProfilew`) works: the
+recompiled code matches one build of the game's `libMyGame.so`, which the program checks before importing.
+
+## Status
+
+The game is playable on Windows x64 and macOS (Apple silicon). The Windows ARM64 and Linux builds come from the same
+code and CI but have had little or no testing on real hardware. See [PLAYABLE_STATUS.md](PLAYABLE_STATUS.md) for the detailed
+history and known issues.
+
+Additions over the Android release include texture filters (bilinear, HQ2x, Eagle2x, 2xSaI) for the backgrounds and
+characters separately, 60 fps, an in-game achievements list, keyboard and controller rebinding, custom soundtracks,
+and the original PS1 sound effects, music and Japanese voices imported from your own discs.
+
+<p align="center"><img src="docs/images/options.jpg" width="60%" alt="Options menu"></p>
+
+### Filters and scalers
+
+**Texture Filtering** (Options > Display & Voices, or the launcher's Display page) sets how the pixel art is drawn;
+**Character Scaling** can give the characters a different choice from the backgrounds. Each tile below is the same
+spot (a save point at 1080p, cropped at full size); rows are the texture filter, columns the character scaling, and the
+outlined tiles on the diagonal are the same choice for both.
+
+<p align="center"><img src="docs/images/filters-mosaic.png" alt="Texture filter and character scaling combinations"></p>
+
+## Building from source
+
+The build needs CMake 3.21+, Ninja, clang, SDL2, libpng, zlib and (for movies and custom music) FFmpeg. To run a
+build you made yourself, start it once with your APK files next to it, as for a release.
+
+The targets are `valkyrie_game` (the game) and `lenneth_launcher` (the launcher, `LennethRecomp`); a release names
+the game `LennethRecomp-Game` (`scripts/ci/package_release.py`). The launcher checks for updates only when
+configured with `-DVALKYRIE_GITHUB_REPO=<owner>/<name> -DVALKYRIE_PLATFORM=<platform>` (the release workflow
+passes both), and installs them by itself only in numbered release builds.
+
+| Platform | Toolchain | Configure and build (in `native_port/`) |
+|---|---|---|
+| Windows x64 / ARM64 | [MSYS2](https://www.msys2.org/) CLANG64 / CLANGARM64 | `python win/fetch_angle.py build/win-deps [aarch64]`, then `cmake --preset windows-x64` (or `windows-arm64`) and `cmake --build --preset windows-x64 --target valkyrie_game`; or `play.ps1` in the repository root |
+| macOS (Apple silicon) | Homebrew `llvm ninja sdl2 libpng pkg-config ffmpeg`, ANGLE dylibs | `cmake --preset macos-arm64 -DANGLE_LIB_DIR=<dir with libEGL.dylib>`, then `cmake --build --preset macos-arm64 --target valkyrie_game`; or `play.sh` |
+| Linux x64 / ARM64 | clang, lld, libc++ (`libc++-dev libc++abi-dev`), `libsdl2-dev libpng-dev libegl-dev libgles-dev` | `cmake --preset linux-x64` (or `linux-arm64`), then `cmake --build --preset linux-x64 --target valkyrie_game` |
+
+The first build compiles about 9,600 generated files and takes a while. `.github/workflows/build.yml` has the exact
+steps the release builds use on each platform, including the small LGPL FFmpeg build (`scripts/ci/build_ffmpeg.sh`).
+
+How it works, the lifting tools and the developer workflow are described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+and [matching/loop/README.md](matching/loop/README.md).
+
+### Making a release
+
+Releases are built by GitHub Actions. Push a version tag and the workflow builds all five platforms and creates a
+draft release with the archives:
+
 ```
-*Note: Install **OrbStack** or **Docker Desktop** to run legacy Linux Android NDK toolchains for byte matching.*
-
-### Windows 11 (x64 & ARM64)
-Run in PowerShell:
-```powershell
-winget install Google.PlatformTools Skylot.jadx LLVM.LLVM Kitware.CMake Ninja-build.Ninja Python.Python.3.12
-```
-Install `SDL2` and `ANGLE` via `vcpkg` for both x64 and ARM64 targets:
-```powershell
-vcpkg install sdl2:x64-windows angle:x64-windows
-vcpkg install sdl2:arm64-windows angle:arm64-windows
-```
-
-### Linux (x86_64 & ARM64 — Debian/Ubuntu)
-```bash
-sudo apt update && sudo apt install -y adb jadx binutils llvm cmake ninja-build python3 libsdl2-dev libegl-dev libgles2-mesa-dev
-```
-*(Optional: build or install Google ANGLE on Linux if you want identical ANGLE shader translation behavior across all 5 targets.)*
-
----
-
-## 2. Android Emulator Debug Quick Start
-This workspace includes a project-local script to start an Android emulator in debug mode for live attach work.
-
-```bash
-# From the project root
-npm run emulator:debug
-```
-
-Required environment:
-- `ANDROID_HOME` or `ANDROID_SDK_ROOT` pointing to the Android SDK
-- an installed emulator image such as `sdk_gphone64_arm64`
-- `EMULATOR_AVD` optionally set to the AVD name you want to launch
-- `EMULATOR_PORT` optionally set to the port you want the emulator to expose (default: `5554`)
-
-For details on the required SDK files, environment values, debug workflow, and the physical-device vs. userdebug emulator setup, see [EMULATOR_DEBUG_SETUP.md](./EMULATOR_DEBUG_SETUP.md).
-
----
-
-## 3. Building the 5 Native Targets (`./native_port/`)
-This workspace includes a starter `native_port/CMakeLists.txt` and `native_port/CMakePresets.json` configured for all five targets:
-- `cmake --preset macos-arm64 && cmake --build --preset macos-arm64`
-- `cmake --preset windows-x64 && cmake --build --preset windows-x64`
-- `cmake --preset windows-arm64 && cmake --build --preset windows-arm64`
-- `cmake --preset linux-x64 && cmake --build --preset linux-x64`
-- `cmake --preset linux-arm64 && cmake --build --preset linux-arm64`
-
----
-
-## 4. Valkyrie Profile: Lenneth Technical Notes
-- **Square Enix Release (2018):** Package ID `com.square_enix.android_googleplay.ValkyrieProfilew` (Western) or `com.square_enix.android_googleplay.ValkyrieProfilej` (Japanese). Ships as a ~17 MB base APK + ~875 MB `.obb` file in `/sdcard/Android/obb/`.
-- **Crunchyroll Game Vault Release (2025):** Package ID `com.crunchyroll.gv.valkyrieprofilelenneth.game`. Ships as split APKs (~893 MB total) with no `.obb` file.
-- **Engine & ABI:** Prefer `arm64-v8a` over `armeabi-v7a` when extracting `lib/`. If `libil2cpp.so` and `global-metadata.dat` are present, run **Il2CppDumper** first to recover C# class structures and method offsets.
-
----
-
-## 5. Quick Start in VS Code
-1. Open this folder in **Visual Studio Code**.
-2. Connect your Android phone with **USB Debugging** enabled.
-3. Open **Copilot Chat** (`Ctrl+Cmd+I` on macOS / `Ctrl+Alt+I` on Windows & Linux), switch the mode dropdown to **Agent**, and run:
-   - `/phase1-extract` — Pulls the APK/OBB via ADB and inspects the `.so` ELF headers.
-   - `/phase2-lift` — Decompiles `classes*.dex`, inspects JNI/IL2CPP symbols, and populates the 5-target CMake runtime.
-   - `/phase3-match` — Sets up the Dockerized legacy Android NDK compiler and byte-matching diff scripts.
-
----
-
-## 5. Embedded Reference: `.github/copilot-instructions.md`
-
-```markdown
-# Android Static Recompilation & Byte-Matching Rules (Multi-Platform)
-
-You are assisting with a legal static recompilation and byte-matching decompilation project for an owned Android game (**Valkyrie Profile: Lenneth**), targeting cross-platform native builds across **macOS (Apple Silicon M-series / arm64)**, **Windows (x86_64 & ARM64)**, and **Linux (x86_64 & ARM64)**.
-
-## Host Environment & Tooling Detection
-Detect the user's host OS and architecture automatically before executing shell commands:
-- **macOS (Apple Silicon / arm64):**
-  - Use Homebrew GNU/LLVM tools: `greadelf`, `gobjdump`, `llvm-objdump`, `jadx`, `adb`, `cmake`, `ninja`, and `python3`. Never use macOS default `objdump` or `nm` on ELF `.so` files.
-- **Windows 11 (x86_64 or ARM64):**
-  - Use `llvm-readelf`, `llvm-objdump`, `jadx`, `adb`, `cmake`, `ninja`, and `python3` via PowerShell or WSL2.
-  - Manage C++ dependencies (`SDL2`, `ANGLE`) via `vcpkg` using explicit triplets (`x64-windows`, `arm64-windows`).
-- **Linux (x86_64 or ARM64):**
-  - Use standard GNU/LLVM tools (`readelf`, `objdump`, `llvm-objdump`, `jadx`, `adb`, `cmake`, `ninja`, `python3`) and system/vcpkg packages for `SDL2` and `ANGLE` (`libEGL`, `libGLESv2`).
-- **Context Protection:** Never dump large assembly outputs, symbol tables, or hex dumps directly to stdout. Always redirect outputs to files inside `./analysis/` and read small slices using `grep` or `Select-String` or Python scripts.
-
-## Target Build Matrix (`./native_port/`)
-All native runtime code and CMake configurations must remain strictly cross-platform (C++17) and support these 5 build targets via `CMakePresets.json`:
-1. `macos-arm64` — macOS Apple Silicon (M1/M2/M3/M4), linking SDL2 + ANGLE (Metal backend).
-2. `windows-x64` — Windows x86_64 (`x64-windows`), linking SDL2 + ANGLE (Direct3D 11 backend).
-3. `windows-arm64` — Windows on ARM (`arm64-windows`), linking SDL2 + ANGLE (Direct3D 11 backend).
-4. `linux-x64` — Linux x86_64, linking SDL2 + ANGLE / OpenGL ES 2.0 (EGL + GLESv2).
-5. `linux-arm64` — Linux ARM64 (AArch64), linking SDL2 + ANGLE / OpenGL ES 2.0 (EGL + GLESv2).
-
-Avoid platform-specific Win32, Cocoa, or X11 calls in shared game/shim code; route all windowing, input, audio, and file I/O through **SDL2** and all graphics through **OpenGL ES 2.0 (ANGLE)**.
-
-## Game-Specific Intelligence: Valkyrie Profile: Lenneth
-- **Known Package IDs:**
-  - Original Square Enix release (2018): `com.square_enix.android_googleplay.ValkyrieProfilew` (Global/Western) or `com.square_enix.android_googleplay.ValkyrieProfilej` (Japanese). Uses a ~17 MB base APK + ~875 MB `.obb` file in `/sdcard/Android/obb/`.
-  - Crunchyroll Game Vault release (2025): `com.crunchyroll.gv.valkyrieprofilelenneth.game`. Uses split APKs (~893 MB total) with no `.obb` file.
-- **ABI Priority:** Prefer `arm64-v8a` over `armeabi-v7a` if both exist in `./extracted/lib/`, as 64-bit AArch64 maps cleanly to native 64-bit targets (`arm64` and `x86_64`).
-- **Engine Check (Unity / IL2CPP vs. Native C++):**
-  - Check `./extracted/lib/` for `libil2cpp.so` and `libunity.so`, and check `./extracted/assets/bin/Data/Managed/Metadata/global-metadata.dat`.
-  - If present, prioritize **Il2CppDumper** to recover C# class definitions, method names, and offsets before doing raw assembly lifting.
-
-## Workspace Directory Structure
-Maintain this exact folder hierarchy:
-- `./raw_apk/` — Pulled `base.apk` and any `split_config.*.apk` files.
-- `./raw_obb/` — Expansion `.obb` data files from `/sdcard/Android/obb/`.
-- `./extracted/` — Unzipped APK contents (`lib/`, `assets/`, `classes*.dex`).
-- `./decompiled_java/` — JADX decompilation output of `classes*.dex`.
-- `./analysis/` — ELF headers, symbol tables, `.comment` compiler info, `.plt` imports, IL2CPP dumps, and `jni_interface.md`.
-- `./native_port/` — Cross-platform CMake project (`CMakeLists.txt` + `CMakePresets.json`) linking `SDL2` and `ANGLE` for all 5 targets.
-- `./matching/` — Python function splitters, target `.s` assembly slices, Docker/NDK compiler wrappers, and byte-matching diff scripts.
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
----
+Check the draft on the Releases page, edit the notes, and publish it. A tag with a suffix (`v1.1.0-beta.1`) is
+marked as a pre-release. Every push to `main` and every pull request runs the same builds, and their archives are kept
+for 14 days under the run's Artifacts.
 
-## 6. Embedded Reference: `CLAUDE.md`
+## Legal
 
-```markdown
-# CLAUDE.md — Android Static Recompilation & Byte-Matching Rules (Multi-Platform)
+This repository and the release archives contain no game data or assets: no graphics, sound, music, movies or text
+from the game. They do contain code generated by recompiling the Android game's `libMyGame.so` (`native_port/lift/
+generated`), together with hand-written ports and the tools that made them. The program runs only with a copy of the
+game you own. VALKYRIE PROFILE is a registered trademark of Square Enix Holdings Co., Ltd. Third-party libraries
+included in the release archives are listed in [docs/release/THIRD_PARTY_NOTICES.md](docs/release/THIRD_PARTY_NOTICES.md).
 
-You are assisting with a legal static recompilation and byte-matching decompilation project for an owned Android game (**Valkyrie Profile: Lenneth**), targeting native builds across **macOS (Apple Silicon M-series / arm64)**, **Windows (x86_64 & ARM64)**, and **Linux (x86_64 & ARM64)**.
-
-## Host Environment & Tooling
-- **Detect Host OS & Arch First:**
-  - **macOS (Apple Silicon):** Use Homebrew GNU/LLVM tools (`greadelf`, `gobjdump`, `llvm-objdump`, `jadx`, `adb`, `cmake`, `ninja`, `python3`). Never use macOS BSD `objdump` or `nm` on ELF `.so` files.
-  - **Windows 11 (x64 / ARM64):** Use `llvm-readelf`, `llvm-objdump`, `jadx`, `adb`, `cmake`, `ninja`, `python3`, and `vcpkg` (`x64-windows` / `arm64-windows`).
-  - **Linux (x64 / ARM64):** Use `readelf`, `objdump`, `llvm-objdump`, `jadx`, `adb`, `cmake`, `ninja`, `python3`.
-- **Context Safety:** Never dump massive assembly or `readelf` outputs directly to stdout. Always redirect output to files in `./analysis/` and inspect specific slices with `grep`, `Select-String`, or Python.
-
-## Cross-Platform Build Matrix (`./native_port/`)
-Maintain a portable C++17 codebase in `./native_port/` configured via `CMakeLists.txt` and `CMakePresets.json` for all 5 targets:
-1. `macos-arm64` (macOS Apple Silicon M-series, ANGLE -> Metal)
-2. `windows-x64` (Windows x86_64, ANGLE -> Direct3D 11)
-3. `windows-arm64` (Windows ARM64, ANGLE -> Direct3D 11)
-4. `linux-x64` (Linux x86_64, ANGLE / EGL + GLESv2)
-5. `linux-arm64` (Linux ARM64, ANGLE / EGL + GLESv2)
-
-## Valkyrie Profile: Lenneth Specifics
-- **Package IDs:** `com.square_enix.android_googleplay.ValkyrieProfilew`, `com.square_enix.android_googleplay.ValkyrieProfilej`, or `com.crunchyroll.gv.valkyrieprofilelenneth.game`.
-- **Data Layout:** Square Enix release uses a ~17 MB base APK + ~875 MB `.obb`; Crunchyroll release uses split APKs (~893 MB total).
-- **ABI & Engine Check:** Prefer `arm64-v8a` over `armeabi-v7a`. Check for `libil2cpp.so` + `global-metadata.dat` first; if Unity IL2CPP is used, run **Il2CppDumper** before raw assembly lifting.
-
-## Directory Layout
-- `./raw_apk/` & `./raw_obb/`: Original files pulled via ADB.
-- `./extracted/`: Unzipped APK contents.
-- `./decompiled_java/`: JADX output from `classes*.dex`.
-- `./analysis/`: Symbol tables, `.comment` compiler strings, IL2CPP dumps, and `jni_interface.md`.
-- `./native_port/`: Cross-platform CMake + SDL2 + ANGLE runtime shim (`CMakePresets.json` for all 5 targets).
-- `./matching/`: Function splitter, legacy NDK compiler scripts, and byte diffing.
-```
+The project's own work is released under the [MIT License](LICENSE); it grants no rights in the game or in other
+Square Enix material.

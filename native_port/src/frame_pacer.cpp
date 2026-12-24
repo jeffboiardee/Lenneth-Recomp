@@ -11,6 +11,12 @@
 #include <mach/mach_time.h>
 #include <mach/thread_policy.h>
 #include <pthread.h>
+#elif defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <dwmapi.h>
+#include <timeapi.h>
 #endif
 
 namespace {
@@ -167,6 +173,34 @@ FramePacerVsync frame_pacer_vsync(std::int64_t now_ns) {
     // Plausible refresh (24..500 Hz) and a timestamp from the last quarter second (the link pauses when the window is
     // hidden or the display sleeps; the plain timer takes over then).
     v.valid = v.last_ns != 0 && v.period_ns >= 2000000 && v.period_ns <= 42000000 && now_ns - v.last_ns < 250000000;
+    return v;
+}
+#elif defined(_WIN32)
+void frame_pacer_start_display_link() {}
+void frame_pacer_follow_display(int, int) {}
+
+bool frame_pacer_set_realtime(std::int64_t) {
+    // Sleeps end on 1 ms steps instead of 15.6 ms, and the loop runs ahead of ordinary threads.
+    static const bool timer = timeBeginPeriod(1) == TIMERR_NOERROR;
+    return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) != 0 && timer;
+}
+
+FramePacerVsync frame_pacer_vsync(std::int64_t now_ns) {
+    FramePacerVsync v;
+    if (synthetic_vsync(now_ns, &v)) return v;
+    // The compositor's last vertical blank and refresh period, in performance counter ticks (steady_clock's source).
+    DWM_TIMING_INFO info{};
+    info.cbSize = sizeof info;
+    LARGE_INTEGER freq, now;
+    if (FAILED(DwmGetCompositionTimingInfo(nullptr, &info)) || !QueryPerformanceFrequency(&freq) ||
+        !QueryPerformanceCounter(&now)) {
+        return v;
+    }
+    const double ns = 1e9 / static_cast<double>(freq.QuadPart);
+    v.period_ns = static_cast<std::int64_t>(static_cast<double>(info.qpcRefreshPeriod) * ns);
+    const std::int64_t age = now.QuadPart - static_cast<std::int64_t>(info.qpcVBlank);
+    v.last_ns = now_ns - static_cast<std::int64_t>(static_cast<double>(age) * ns);
+    v.valid = v.period_ns >= 2000000 && v.period_ns <= 42000000 && std::llabs(now_ns - v.last_ns) < 250000000;
     return v;
 }
 #else

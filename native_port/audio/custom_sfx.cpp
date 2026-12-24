@@ -16,9 +16,13 @@ namespace {
 
 constexpr int kMaxId = 4096;
 
+// The PS1 sound effects imported into custom-sfx; [audio] ps1_sound_effects = false keeps the remaster's.
 const std::string &sfx_dir() {
+    static const std::string none;
     static const std::string &dir = *new std::string(custom_audio_folder("VALKYRIE_CUSTOM_SFX", "custom-sfx"));
-    return dir;
+    bool on = true;
+    vp_settings_bool("audio.ps1_sound_effects", &on);
+    return on ? dir : none;
 }
 
 // Never destroyed: the preload thread may still be decoding when the process exits.

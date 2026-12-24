@@ -165,9 +165,48 @@ void valkyrie_save_pages_install();   // lift/save_pages_port.cpp
 void valkyrie_battle_win_auto_install();  // lift/battle_win_auto_port.cpp
 void valkyrie_party_bars_install();       // lift/battle_party_bars_port.cpp
 void valkyrie_ps1_texture_filter_frame();  // lift/ps1_texture_filter_port.cpp
+void valkyrie_fb_filter_frame();           // lift/vpsp_fb_sprite_create_port.cpp
+void valkyrie_achievement_notice_frame();  // lift/achievement_notice_port.cpp
+
+// VALKYRIE_SETTINGS_AT="frame:key=value;..." (tests): sets a setting as the in-game menus do, at that frame of this
+// hook (once per game frame), e.g. "5400:display.filter=hq2x".
+void settings_at_frame() {
+    static const char *spec = std::getenv("VALKYRIE_SETTINGS_AT");
+    if (spec == nullptr) return;
+    static long frame = 0;
+    ++frame;
+    for (const char *p = spec; *p != '\0';) {
+        const char *end = std::strchr(p, ';');
+        const std::string item(p, end != nullptr ? end - p : std::strlen(p));
+        p = end != nullptr ? end + 1 : p + item.size();
+        const std::size_t colon = item.find(':'), eq = item.find('=');
+        if (colon == std::string::npos || eq == std::string::npos || eq < colon) continue;
+        if (std::atol(item.c_str()) != frame) continue;
+        const std::string key = item.substr(colon + 1, eq - colon - 1), value = item.substr(eq + 1);
+        std::fprintf(stderr, "settings: frame %ld: %s = %s (VALKYRIE_SETTINGS_AT)\n", frame, key.c_str(), value.c_str());
+        vp_settings_set_string(key.c_str(), value);
+    }
+}
+
+// VALKYRIE_TEST_ENCOUNT=<frame>[:<id>] (tests): at that frame of this hook, Field::EncountRequest(id) (ELF 0x463920),
+// the field's encounter request, so a battle starts where the party is.
+void test_encount_frame() {
+    static const long at = std::getenv("VALKYRIE_TEST_ENCOUNT") ? std::atol(std::getenv("VALKYRIE_TEST_ENCOUNT")) : -1;
+    if (at < 0) return;
+    static long frame = 0;
+    if (++frame != at) return;
+    const char *colon = std::strchr(std::getenv("VALKYRIE_TEST_ENCOUNT"), ':');
+    const int id = colon != nullptr ? static_cast<int>(std::strtol(colon + 1, nullptr, 0)) : 0;
+    std::fprintf(stderr, "test: Field::EncountRequest(%d) at frame %ld (VALKYRIE_TEST_ENCOUNT)\n", id, frame);
+    reinterpret_cast<void (*)(int)>(lift_resolve(0x463920UL))(id);  // Field::EncountRequest
+}
 
 void valkyrie_settings_frame() {
+    settings_at_frame();
+    test_encount_frame();
+    valkyrie_achievement_notice_frame();
     valkyrie_ps1_texture_filter_frame();
+    valkyrie_fb_filter_frame();
     valkyrie_unlock_cheats_frame();
     valkyrie_camp_settings_frame();
     valkyrie_save_pages_install();
@@ -504,16 +543,11 @@ void valkyrie_cheats_frame() {
     if (cheats().unlimited && !valkyrie_title_active()) apply_unlimited();
 }
 
-// cheats.win_battle ("Auto-Victory Button" in the settings pages), read live. Left out, it is on when a key or button
-// is set in cheats.win_battle_key / win_battle_button (those settings once were the only switch).
+// cheats.win_battle ("Auto-Victory Button" in the settings pages), read live; on when left out.
 bool valkyrie_cheat_win_enabled() {
-    bool on = false;
-    if (vp_settings_bool("cheats.win_battle", &on)) return on;
-    for (const char *k : {"cheats.win_battle_key", "cheats.win_battle_button"}) {
-        std::string v;
-        if (vp_settings_string(k, &v) && !v.empty()) return true;
-    }
-    return false;
+    bool on = true;
+    vp_settings_bool("cheats.win_battle", &on);
+    return on;
 }
 
 // The Auto-Victory button's sound: se-182 from the custom-sfx folder (audio/custom_sfx.h), on the host's cue voice at

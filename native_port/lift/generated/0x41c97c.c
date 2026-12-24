@@ -490,14 +490,8 @@ L_31cefc:;
   x[0] = x[21];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
   { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3224f8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN11CVPDataBase18setIsNowAutoSavingEb
-  { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (32))), 8); x[0] = (uint64_t)t; }
-  x[1] = (uint32_t)(0x1ULL);
-  lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2e7670UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8CSprSSBP10StInfoSSAE7SetDispEb
-  { uint64_t t = 0; memcpy(&t, (const void *)((x[19] + (32))), 8); x[0] = (uint64_t)t; }
-  x[1] = (uint32_t)(0x1ULL);
-  lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x2e74d0UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); x[0] = r_.a; x[1] = r_.b; }  // _ZN8CSprSSBP10StInfoSSAE4PlayEb
+  // Port change: the bottom-centre "Auto saving" mark (vpad_autosave, FieldScene +0x20) is not shown (SetDisp(true)
+  // and Play(true) dropped); the autosave itself still runs.
   goto L_31cf5c;
 L_31cf24:;
   if ((((uint32_t)x[0] >> 0) & 1) == 0) goto L_31cf5c;

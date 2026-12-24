@@ -232,7 +232,9 @@ void lib_scene_manager_update(void *self, float dt) {
         multiInputGuard[0] = 1;
     }
     unsigned char *multiInput = reinterpret_cast<unsigned char *>(lift_load(&PTR_singleton_00bc2628, 0, 8));
-    if (get<std::uint8_t>(multiInput, 0x104) != 0 && get<std::uint8_t>(vpg, 0x92) == 0) {
+    // Port change: the bottom-centre "Unable to use back button" notice (BackKeyAnimManager, the Android BACK key
+    // pressed where the game ignores it) is not shown; Escape / Backspace / controller Back stand in for that key.
+    if ((false) && get<std::uint8_t>(multiInput, 0x104) != 0 && get<std::uint8_t>(vpg, 0x92) == 0) {
         void *backKey = lazy_singleton(reinterpret_cast<void **>(&DAT_00c1d698), 8, 0x2e1128UL);
         void *info = get<void *>(backKey, 0);
         if (info != nullptr) {

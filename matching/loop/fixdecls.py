@@ -1,7 +1,7 @@
 """For each pending (excluded) generated body, find 'use of undeclared identifier X' errors where X is defined by
 another generated body, and append a declaration copied from that definition to engine_stubs.h."""
 import re, subprocess, glob, os
-R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NP = R + '/native_port'
 pending = [l.strip() for l in open(NP + '/lift/excluded_pending.txt') if l.startswith('0x')]
 defs = {}

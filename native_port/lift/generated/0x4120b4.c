@@ -6,7 +6,7 @@
 /* ss_SsEffectRenderV2_drawSprite(SsCellValue*, SsPoint2, SsPoint2, float, float,
    ss::SsTColor<float>, ss::SsRenderBlendType::_enum) */
 
-void ss_SsEffectRenderV2_drawSprite(float param_1_00,float param_2,undefined8 param_3,undefined8 param_4,float param_5,
+void ss_SsEffectRenderV2_drawSprite(float param_1_00,float param_2,float param_3,float param_4,float param_5,
                float param_6,long param_1,int *param_8,float *param_9)
 
 {
@@ -58,7 +58,7 @@ void ss_SsEffectRenderV2_drawSprite(float param_1_00,float param_2,undefined8 pa
                          param_1_00 * lift_f32lo(*(undefined8 *)(param_1 + 0x50)));
                     /* try { // try from 004121cc to 004121d7 has its CatchHandler @ 00412444 */
   lift_icall((void *)(*(long *)((unsigned char *)self) + 0x98), self,local_e8);
-  lift_icall((void *)(*(long *)((unsigned char *)self) + 0x90), param_3,param_4,self);
+  lift_icall((void *)(*(long *)((unsigned char *)self) + 0x90), self,param_3,param_4);
   cocos2d_Vec3_Vec3((Vec3 *)aVStack_d8,0.0,0.0,param_6 * -57.295776 - param_5);
                     /* try { // try from 00412228 to 00412247 has its CatchHandler @ 0041244c */
   lift_icall((void *)(*(long *)((unsigned char *)self) + 0x180), self,aVStack_d8);
@@ -128,4 +128,4 @@ LAB_004123f0:
 }
 
 
-static lift_fn_register lift_reg_ss_SsEffectRenderV2_drawSprite(0x3120b4UL, (void *)static_cast<void (*)(float, float, undefined8, undefined8, float, float, long, int *, float *)>(&ss_SsEffectRenderV2_drawSprite));
+static lift_fn_register lift_reg_ss_SsEffectRenderV2_drawSprite(0x3120b4UL, (void *)static_cast<void (*)(float, float, float, float, float, float, long, int *, float *)>(&ss_SsEffectRenderV2_drawSprite));

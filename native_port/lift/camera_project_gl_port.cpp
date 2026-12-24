@@ -3,6 +3,7 @@
 
 // Camera::projectGL(Vec3 const&) returns Vec3 through x8. This stub moves x8 into the first argument
 // so the C implementation below can write the result to the caller's buffer.
+#if defined(__aarch64__)
 __asm__(
     ".text\n"
     ".globl " LIFT_ASM_STR(__USER_LABEL_PREFIX__) "valk_camera_project_gl_entry\n"
@@ -14,6 +15,13 @@ __asm__(
 
 extern "C" void valk_camera_project_gl_entry(void);
 extern "C" void valk_camera_project_gl(float *out, void *self, const float *p);
+#else
+// No x8 on this host: every caller leaves the result address in lift_x8_pass (win/lift_abi.h).
+extern "C" void valk_camera_project_gl(float *out, void *self, const float *p);
+extern "C" void valk_camera_project_gl_entry(void *self, const float *p) {
+    valk_camera_project_gl(reinterpret_cast<float *>(lift_x8_pass), self, p);
+}
+#endif
 
 namespace {
 

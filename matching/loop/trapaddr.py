@@ -1,8 +1,9 @@
 """usage: trapaddr.py <trap symbol>  -> prints the vaddr of the game function behind a LIFT-TRAP name.
 Trap names are lifted C names (Class_Method / Ns_Class_Method, Itanium-mangled with lift params), so the
 ELF symbol is found by matching the nested-name prefix and the lifted parameter count against dynsyms."""
+import os
 import re, sys, subprocess
-R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 name = sys.argv[1].lstrip('_')
 m0 = re.fullmatch(r'FUN_([0-9a-f]{8})', name)
 if m0:  # unnamed function: ghidra address in the name

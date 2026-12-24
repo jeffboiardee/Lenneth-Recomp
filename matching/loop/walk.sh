@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: walk.sh <prefix> <seed_decomp_dir> <maxdepth>  -> analysis/<prefix>_L1.. decomp dirs
 S="$(cd "$(dirname "$0")" && pwd)/work"; mkdir -p "$S/run"
-cd /Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5
+cd "$(dirname "$0")/../.."
 prev=$2
 for i in $(seq ${START:-1} $3); do
   python3 $(dirname "$0")/closure.py $prev analysis/$1_L${i}_targets.tsv | grep -v "^NOTE" 

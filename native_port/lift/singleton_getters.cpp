@@ -15,7 +15,8 @@ extern "C" void *lift_getter_Director(void) {
 
 extern "C" void *lift_getter_Application(void) __asm__("_cocos2d_Application_getInstance");
 extern "C" void *lift_getter_Application(void) {
-    return reinterpret_cast<void *>(static_cast<undefined8 (*)()>(&cocos2d_Application_getInstance)());
+    const undefined8 app = static_cast<undefined8 (*)()>(&cocos2d_Application_getInstance)();
+    return reinterpret_cast<void *>(app);
 }
 
 extern "C" void *lift_getter_GLProgramCache(void) __asm__("_cocos2d_GLProgramCache_getInstance");

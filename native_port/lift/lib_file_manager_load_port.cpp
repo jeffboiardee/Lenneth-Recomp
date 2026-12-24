@@ -1,4 +1,5 @@
 #include "native_port/lift/fn_table.h"
+#include "native_port/src/game_data.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -45,7 +46,7 @@ std::FILE *open_asset(const char *name) {
     if (name == nullptr || name[0] == '\0' || name[0] == '/' || std::strstr(name, "..") != nullptr) {
         return nullptr;
     }
-    const std::string path = std::string(VALKYRIE_ASSET_ROOT) + "/" + name;
+    const std::string path = valkyrie_asset_root() + "/" + name;
     return std::fopen(path.c_str(), "rb");
 }
 

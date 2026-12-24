@@ -27,7 +27,9 @@ static inline u128 lift_vshift(u128 a, int op, int ew, int cnt, int sh) { u128 r
 static inline u128 lift_vi(int op, u128 a, u128 b, int ew, int n) { u128 r = 0; u128 m = ew == 64 ? (u128)~0ULL : (((u128)1 << ew) - 1); for (int i = 0; i < n; ++i) { uint64_t x = (uint64_t)((a >> (ew * i)) & m), y = (uint64_t)((b >> (ew * i)) & m); int64_t sx = ew == 64 ? (int64_t)x : (int64_t)(x << (64 - ew)) >> (64 - ew), sy = ew == 64 ? (int64_t)y : (int64_t)(y << (64 - ew)) >> (64 - ew); uint64_t z; switch (op) { case 0: z = x + y; break; case 1: z = x - y; break; case 2: z = x * y; break; case 3: z = x == y ? ~0ULL : 0; break; case 4: z = x > y ? ~0ULL : 0; break; case 5: z = sx > sy ? ~0ULL : 0; break; case 6: z = x >= y ? ~0ULL : 0; break; case 7: z = sx >= sy ? ~0ULL : 0; break; default: { int8_t sh = (int8_t)(y & 0xff); if (sh >= 0) z = sh >= 64 ? 0 : x << sh; else if (op == 8) z = -sh >= 64 ? 0 : x >> -sh; else z = (uint64_t)(sx >> (-sh >= 64 ? 63 : -sh)); } } r |= ((u128)z & m) << (ew * i); } return r; }
 static inline uint64_t lift_sum8(uint64_t v) { uint64_t r = 0; for (int i = 0; i < 8; ++i) r += (v >> (8 * i)) & 0xff; return r; }
 
-static lift_x01 asm_3f70f0(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
+// Port change: a tail call (b) to the four-float drawCh, so the result is its float advance in s0 (asm2c saw no s0
+// write before a ret and returned x0:x1). The world map description's characters were placed by a garbage advance.
+static float asm_3f70f0(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
                    double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) {
   uint64_t x[31] = {a0, a1, a2, a3, a4, a5, a6, a7, lift_x8_pass};
   u128 v[32] = {lift_dbits(d0), lift_dbits(d1), lift_dbits(d2), lift_dbits(d3), lift_dbits(d4), lift_dbits(d5), lift_dbits(d6), lift_dbits(d7)};
@@ -37,17 +39,15 @@ static lift_x01 asm_3f70f0(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, u
   (void)x; (void)v; (void)sp; (void)fn; (void)fz; (void)fc; (void)fv;
   v[3] = v[2];
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3f70f8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3])); x[0] = r_.a; x[1] = r_.b; }  // _ZN6XpFont6drawChEPmRPhffffj
-  return lift_x01{x[0], x[1]};
-  return lift_x01{x[0], x[1]};
+  return lift_call_args<float>((unsigned long)(0x3f70f8UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]));  // _ZN6XpFont6drawChEPmRPhffffj
 }
 
 
 
 // The generated name, kept for callers that link to it by name.
-void __thiscall XpFont_drawCh(XpFont *self,ulong *param_1,uchar **param_2,float param_3,float param_4,float param_5 ,uint param_6)
+float __thiscall XpFont_drawCh(XpFont *self,ulong *param_1,uchar **param_2,float param_3,float param_4,float param_5 ,uint param_6)
 {
-  asm_3f70f0((uint64_t)(uintptr_t)self, (uint64_t)(uintptr_t)param_1, (uint64_t)(uintptr_t)param_2, (uint64_t)param_6, 0, 0, 0, 0, lift_f64(lift_fbits(param_3)), lift_f64(lift_fbits(param_4)), lift_f64(lift_fbits(param_5)), 0.0, 0.0, 0.0, 0.0, 0.0).a;
+  return asm_3f70f0((uint64_t)(uintptr_t)self, (uint64_t)(uintptr_t)param_1, (uint64_t)(uintptr_t)param_2, (uint64_t)param_6, 0, 0, 0, 0, lift_f64(lift_fbits(param_3)), lift_f64(lift_fbits(param_4)), lift_f64(lift_fbits(param_5)), 0.0, 0.0, 0.0, 0.0, 0.0);
 }
 
 static lift_fn_register lift_reg_asm_3f70f0(0x3f70f0UL, (void *)&asm_3f70f0);

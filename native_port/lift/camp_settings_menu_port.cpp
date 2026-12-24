@@ -30,6 +30,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <unordered_map>
 #include <cstring>
 #include <string>
 
@@ -49,6 +50,10 @@ void valkyrie_unlock_cheats_refresh();    // cheat_unlock_port.cpp
 void valkyrie_collection_unlock_apply();  // collection_unlock_port.cpp
 bool valkyrie_cheat_win_enabled();        // vp_settings_game_port.cpp
 extern "C" void fine_lib_AndroidManager_appTerminate(void);  // app_terminate_port.cpp
+int valkyrie_achievement_count();                              // lib_game_center_port.cpp
+int valkyrie_achievements_unlocked();
+std::string valkyrie_achievement_label(int i);
+bool valkyrie_achievement_unlocked(int i, std::string *date);
 
 namespace {
 
@@ -213,7 +218,7 @@ int aspect_match(const std::string &v) {
 const Choice kFilters[] = {
     {"nearest", "Nearest", "Hard pixel edges."},
     {"sharp", "Sharp", "Crisp, even pixels."},
-    {"bilinear", "Bilinear", "Smooth stretch, sharp PS1 pixels (default)."},
+    {"bilinear", "Bilinear", "Smooth textures and stretch (default)."},
     {"2xsai", "2xSaI", "PS1 pixels smoothed along their edges."},
     {"eagle2x", "Eagle2x", "PS1 pixel corners filled in, colours kept."},
     {"hq2x", "HQ2x", "PS1 pixel edges rounded and blended."},
@@ -232,6 +237,30 @@ int filter_match(const std::string &v) {
     return -1;
 }
 const Select kFilterSelect = {"Texture Filtering", kFilters, kFilterCount, filter_get, filter_set, filter_match};
+// Character Scaling: display.char_filter (lift/ps1_texture_filter_port.cpp tells characters' draws apart).
+const Choice kCharFilters[] = {
+    {"same", "Same as Texture Filtering", "Characters follow Texture Filtering (default)."},
+    {"nearest", "Nearest", "Hard pixel edges."},
+    {"bilinear", "Bilinear", "Smooth characters."},
+    {"2xsai", "2xSaI", "Character pixels smoothed along their edges."},
+    {"eagle2x", "Eagle2x", "Character pixel corners filled in, colours kept."},
+    {"hq2x", "HQ2x", "Character pixel edges rounded and blended."},
+};
+constexpr int kCharFilterCount = sizeof kCharFilters / sizeof kCharFilters[0];
+std::string char_filter_get() {
+    std::string v = "same";
+    vp_settings_string("display.char_filter", &v);
+    return v == "linear" ? "bilinear" : v;
+}
+void char_filter_set(const std::string &v) { vp_settings_set_string("display.char_filter", v); }
+int char_filter_match(const std::string &v) {
+    for (int i = 0; i < kCharFilterCount; ++i) {
+        if (v == kCharFilters[i].value) return i;
+    }
+    return -1;
+}
+const Select kCharFilterSelect = {"Character Scaling", kCharFilters, kCharFilterCount, char_filter_get, char_filter_set,
+                                  char_filter_match};
 const Select kResolutionSelect = {"Display Resolution", kResolutions, kResolutionCount, host_window_resolution_pref,
                                   host_window_set_resolution_pref, resolution_match};
 const Select kAspectSelect = {"Aspect Ratio", kAspects, kAspectCount, host_window_aspect_pref,
@@ -241,15 +270,15 @@ const Page kCheatPages[] = {
     {"Battle Cheats",
      {{"cheats.infinite_hp", false, "Never Die", "Nobody in the party can fall in battle."},
       {"cheats.unlimited_hp_mp_exp", false, "Infinite DME, MP and EXP", "Unlimited stats for the party while in battle."},
-      {"cheats.win_battle", false, "Auto-Victory Button",
+      {"cheats.win_battle", true, "Auto-Victory Button",
        "Press F9 or right analog (R3) for immediate victory.", win_get, win_set}},
      3},
     {"Unlocks",
      {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
       {"cheats.unlock_all_abilities", false, "All Abilities", "Every skill at its top level. Saves keep yours."},
       {"cheats.unlock_all_items", false, "All Items", "99 of every item. Saves keep your inventory."},
-      {"cheats.unlock_movie_gallery", true, "All Movies", "Unlock every movie in the Movie Gallery."},
-      {"cheats.unlock_voice_gallery", true, "All Voice Lines", "Unlock every line in the Voice Collection."}},
+      {"cheats.unlock_movie_gallery", false, "All Movies", "Unlock every movie in the Movie Gallery."},
+      {"cheats.unlock_voice_gallery", false, "All Voice Lines", "Unlock every line in the Voice Collection."}},
      5},
     {"Extras", {}, 5, true},
 };
@@ -258,15 +287,17 @@ const Page kVoicePages[] = {
      {{"display.window_mode", false, "Fullscreen", "Fill the screen (F11 also switches).", fullscreen_get,
        fullscreen_set},
       {"display.resolution", false, "Display Resolution", "", nullptr, nullptr, &kResolutionSelect},
-      {"display.aspect", false, "Aspect Ratio", "", nullptr, nullptr, &kAspectSelect}},
-     3},
+      {"display.aspect", false, "Aspect Ratio", "", nullptr, nullptr, &kAspectSelect},
+      {"options.achievement_notice", true, "Achievement Notices", "Show a message at the bottom when one is unlocked."}},
+     4},
     {"Display",
-     {{"display.filter", false, "Texture Filtering", "", nullptr, nullptr, &kFilterSelect},
+     {{"display.char_filter", false, "Character Scaling", "", nullptr, nullptr, &kCharFilterSelect},
+      {"display.filter", false, "Texture Filtering", "", nullptr, nullptr, &kFilterSelect},
       {"display.target_fps", false, "60 Frames per Second", "Smoother motion; the game keeps its speed.", fps60_get,
        fps60_set},
       {"options.face_display", true, "Show Portraits", "Show the speaker's portrait in message windows.", portraits_get,
        portraits_set}},
-     3},
+     4},
     {"Voices",
      {{"audio.undub", false, "Japanese Voices",
        "Use the original Japanese voice track instead|(not compatible with Generated Voices).", nullptr, undub_set},
@@ -278,11 +309,20 @@ const Page kVoicePages[] = {
      2},
 };
 constexpr int kVoicesPage = 2, kUndubRow = 0, kGeneratedRow = -1;  // -1: no Generated Voices row
-enum { kMenuCheats, kMenuVoices };
+enum { kMenuCheats, kMenuVoices, kMenuAchievements };
 const Menu kMenus[] = {
     {"Cheats & Unlocks", kCheatPages, sizeof kCheatPages / sizeof kCheatPages[0]},
     {"Display & Voices", kVoicePages, sizeof kVoicePages / sizeof kVoicePages[0]},
+    {"Achievements", nullptr, 0},  // pages made from the local achievements (achievement_page)
 };
+
+// Achievements (Options > Achievements): the 44 local achievements (lib_game_center_port.cpp), five a page, each row
+// its label and when it was unlocked, its switch on when it is. Read-only: a switch moved goes back (keep_achievement_
+// switches), and nothing is written.
+constexpr int kAchievementsPerPage = 5;
+int achievement_pages() { return (valkyrie_achievement_count() + kAchievementsPerPage - 1) / kAchievementsPerPage; }
+// A row's achievement, from its key ("a<index>").
+int achievement_of(const Row &r) { return r.key != nullptr && r.key[0] == 'a' ? std::atoi(r.key + 1) : -1; }
 int g_menu = kMenuCheats;  // the menu shown (while g_dlc is set)
 int g_page = 0;
 // A choice's pages (while g_select is set): its values, a row each, in pages of up to five.
@@ -295,7 +335,33 @@ int select_rows(const Select &c, int pg) {
     const int n = c.count - select_first(c, pg);
     return n < select_per_page(c) ? n : select_per_page(c);
 }
+const Page &achievement_page() {
+    static Page pg;
+    static std::string title, keys[kAchievementsPerPage], labels[kAchievementsPerPage], texts[kAchievementsPerPage];
+    // Built again only when the page or the count changes: the rows on screen hold these strings' pointers (a string
+    // assigned again could free the buffer a row still shows).
+    static int built_page = -1, built_count = -1;
+    if (built_page == g_page && built_count == valkyrie_achievements_unlocked()) return pg;
+    built_page = g_page;
+    built_count = valkyrie_achievements_unlocked();
+    title = "Achievements: " + std::to_string(valkyrie_achievements_unlocked()) + " of " +
+            std::to_string(valkyrie_achievement_count());
+    pg = Page{title.c_str(), {}, 0};
+    for (int i = 0; i < kAchievementsPerPage; ++i) {
+        const int a = g_page * kAchievementsPerPage + i;
+        if (a >= valkyrie_achievement_count()) break;
+        std::string date;
+        const bool got = valkyrie_achievement_unlocked(a, &date);
+        keys[i] = "a" + std::to_string(a);
+        labels[i] = valkyrie_achievement_label(a);
+        texts[i] = got ? (date.empty() ? std::string("Unlocked") : "Unlocked " + date) : std::string("Not yet unlocked");
+        pg.rows[i] = Row{keys[i].c_str(), false, labels[i].c_str(), texts[i].c_str()};
+        pg.count = i + 1;
+    }
+    return pg;
+}
 const Page &page() {
+    if (g_select == nullptr && g_menu == kMenuAchievements) return achievement_page();
     if (g_select == nullptr) return kMenus[g_menu].pages[g_page];
     static Page choice_page;
     choice_page = Page{g_select->title, {}, select_rows(*g_select, g_select_page)};
@@ -305,7 +371,10 @@ const Page &page() {
     }
     return choice_page;
 }
-int page_count() { return g_select != nullptr ? select_pages(*g_select) : kMenus[g_menu].count; }
+int page_count() {
+    if (g_select != nullptr) return select_pages(*g_select);
+    return g_menu == kMenuAchievements ? achievement_pages() : kMenus[g_menu].count;
+}
 int &page_index() { return g_select != nullptr ? g_select_page : g_page; }
 
 // The label of a choice's current value.
@@ -318,6 +387,7 @@ std::string select_label(const Select &c) {
 bool row_value(const Row &r) {
     if (g_select != nullptr) return g_select->match(g_select->get()) == g_select->match(r.key);  // a choice page
     if (r.select != nullptr) return false;
+    if (g_menu == kMenuAchievements) return valkyrie_achievement_unlocked(achievement_of(r), nullptr);
     if (r.get != nullptr) return r.get();
     bool on = r.fallback;
     vp_settings_bool(r.key, &on);
@@ -356,14 +426,14 @@ void hide_part(void *btn, const char *part) {
 // the anchor must stay visible), with part `hide` (the label art) hidden. Returns the text slot index, or -1.
 int label_button(void *btn, const char *anchor, const char *hide, const char *text, int size = 28,
                  unsigned colour = 0xff3a3a3au, bool edge = false, unsigned shadow = 0xffffffffu, int align = 1,
-                 int dx = 0, int dy = 0, bool drop_shadow = true) {
+                 int dx = 0, int dy = 0, bool drop_shadow = true, int font = 0) {
     const int idx = get<int>(btn, 0x30d0);
     if (idx < 0 || idx >= 0x80) return -1;
     unsigned char *slot = static_cast<unsigned char *>(btn) + 0x8d0 + idx * 0x50;
     std::memset(slot + 0x10, 0, 0x40);
     put<int>(slot, 0x10, dx);
     put<int>(slot, 0x14, dy);
-    put<int>(slot, 0x18, 0);  // font type
+    put<int>(slot, 0x18, font);  // font type: 0 the text font, 6 bold sans (fonts/texFontTable06)
     put<int>(slot, 0x1c, size);
     put<int>(slot, 0x20, size);
     slot[0x24] = drop_shadow ? 1 : 0;        // shadow
@@ -399,6 +469,7 @@ constexpr unsigned long kOptBook = 0x100;     // slot 2: our button
 constexpr unsigned long kOptExtras = 0x110;   // slot 4
 constexpr unsigned long kOptLicense = 0x120;  // slot 6
 constexpr unsigned long kOptExit = 0x128;     // slot 7: Exit Game (title only)
+constexpr unsigned long kOptAchievements = 0x108;  // slot 3: Achievements (the game's ShowAchievementList)
 
 void *g_orig_init_title = nullptr;
 void *g_orig_init_camp = nullptr, *g_orig_option_update = nullptr, *g_orig_option_dtor = nullptr;
@@ -411,10 +482,72 @@ bool released(const void *btn) {
     return b != nullptr && b[6] != 0 && b[5] != 0 && b[0xc] != 0;  // StInfoSSAE::IsRelease
 }
 
+// A slight Gaussian blur on a label's glyphs, so our text is as soft as the game's label art: each glyph sprite
+// (FLabel +0 vector<CHAR_DATA*>, CHAR_DATA +0x10 a cocos2d::Sprite on the font atlas) gets a 3x3 Gaussian shader,
+// half blended with the sharp glyph.
+// Glyph sprites are pooled, so a blurred one keeps its own GLProgramState here and gets it back when it is next
+// given a glyph (valkyrie_glyph_unblur, from CHAR_DATA::init in lift/char_data_font_port.cpp).
+std::unordered_map<void *, void *> g_blurred_glyphs;  // glyph sprite -> its own GLProgramState (retained)
+constexpr float kBlurStep = 1.0f, kBlurMix = 0.5f;  // atlas texels between taps; share of the blur (subtle)
+
+void *blur_program() {
+    static void *program = nullptr;
+    if (program != nullptr) return program;
+    static const char kVert[] =
+        "attribute vec4 a_position;\nattribute vec2 a_texCoord;\nattribute vec4 a_color;\n"
+        "varying lowp vec4 v_fragmentColor;\nvarying highp vec2 v_texCoord;\n"
+        "void main() {\n  gl_Position = CC_PMatrix * a_position;\n  v_fragmentColor = a_color;\n"
+        "  v_texCoord = a_texCoord;\n}\n";
+    char frag[1024];
+    std::snprintf(frag, sizeof frag,
+                  "varying lowp vec4 v_fragmentColor;\nvarying highp vec2 v_texCoord;\n"
+                  "const highp vec2 kStep = vec2(%.6f, %.6f);\n"  // the font atlases are 2048 x 2048
+                  "const lowp float kMix = %.3f;\n"
+                  "void main() {\n"
+                  "  highp vec2 u = v_texCoord;\n"
+                  "  lowp vec4 s = texture2D(CC_Texture0, u);\n"
+                  "  lowp vec4 c = s * 4.0;\n"
+                  "  c += (texture2D(CC_Texture0, u + vec2(kStep.x, 0.0)) + texture2D(CC_Texture0, u - vec2(kStep.x, 0.0))\n"
+                  "      + texture2D(CC_Texture0, u + vec2(0.0, kStep.y)) + texture2D(CC_Texture0, u - vec2(0.0, kStep.y))) * 2.0;\n"
+                  "  c += texture2D(CC_Texture0, u + kStep) + texture2D(CC_Texture0, u - kStep)\n"
+                  "      + texture2D(CC_Texture0, u + vec2(kStep.x, -kStep.y)) + texture2D(CC_Texture0, u + vec2(-kStep.x, kStep.y));\n"
+                  "  gl_FragColor = v_fragmentColor * mix(s, c / 16.0, kMix);\n"
+                  "}\n",
+                  kBlurStep / 2048.0f, kBlurStep / 2048.0f, kBlurMix);
+    // cocos2d::GLProgram::createWithByteArrays (autoreleased): kept for the run.
+    program = reinterpret_cast<void *(*)(const char *, const char *)>(lift_resolve(0x76a148UL))(kVert, frag);
+    if (program != nullptr) reinterpret_cast<void (*)(void *)>(lift_resolve(0x74f464UL))(program);  // Ref::retain
+    else std::fprintf(stderr, "camp settings: label blur shader failed\n");
+    return program;
+}
+
+void blur_label(void *btn, int idx) {
+    if (idx < 0) return;
+    void *program = blur_program();
+    if (program == nullptr) return;
+    auto *label = get<unsigned char *>(btn, 0x8d0 + idx * 0x50 + 8);
+    if (label == nullptr) return;
+    auto **begin = get<void **>(label, 0), **end = get<void **>(label, 8);
+    for (void **it = begin; it != nullptr && it < end; ++it) {
+        if (*it == nullptr) continue;
+        void *sprite = get<void *>(*it, 0x10);
+        if (sprite == nullptr || g_blurred_glyphs.count(sprite) != 0) continue;
+        // cocos2d::Node::getGLProgramState() const, then setGLProgram(GLProgram*).
+        void *state = reinterpret_cast<void *(*)(void *)>(lift_resolve(0x6ff61cUL))(sprite);
+        if (state == nullptr) continue;
+        reinterpret_cast<void (*)(void *)>(lift_resolve(0x74f464UL))(state);  // Ref::retain
+        g_blurred_glyphs[sprite] = state;
+        reinterpret_cast<void (*)(void *, void *)>(lift_resolve(0x6ff680UL))(sprite, program);
+    }
+}
+
 // The label of one of our Options buttons, drawn to sit with the game's own label art.
 void label_menu_button(void *btn, const char *text) {
-    // No drop shadow: plain text in the label art's colour.
-    label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 32, 0xff4a4a56u, false, 0u, 1, 0, 0, false);
+    // The bold sans of fonts/texFontTable06 (the label art's typeface), at the art's letter height (29) and in its
+    // colour (#3b3033, measured from Achievements), no shadow.
+    const int idx =
+        label_button(btn, "camp_btn_list_l02", "camp_txt_list_invo", text, 29, 0xff3b3033u, false, 0u, 1, 0, 0, false, 6);
+    blur_label(btn, idx);
 }
 
 void show_button(void *btn, float x, float y, const char *text) {
@@ -494,6 +627,9 @@ lift_x01 hook_option_update(LIFT_ARGS) {
             return open_menu(self, kOptExtras, kMenuCheats, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
         if (released(get<void *>(self, kOptLicense)))
             return open_menu(self, kOptLicense, kMenuVoices, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (released(get<void *>(self, kOptAchievements)))
+            return open_menu(self, kOptAchievements, kMenuAchievements, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0,
+                             0, 0);
         if (released(get<void *>(self, kOptExit))) {
             fine_lib_AndroidManager_appTerminate();  // the main loop stops after this frame and closes the window
             return call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
@@ -503,6 +639,9 @@ lift_x01 hook_option_update(LIFT_ARGS) {
             return open_menu(self, kOptBook, kMenuCheats, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
         if (released(get<void *>(self, kOptExtras)))
             return open_menu(self, kOptExtras, kMenuVoices, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (released(get<void *>(self, kOptAchievements)))
+            return open_menu(self, kOptAchievements, kMenuAchievements, a0, a1, a2, a3, a4, a5, a6, a7, 0, 0, 0, 0, 0, 0,
+                             0, 0);
     }
     return call_orig(g_orig_option_update, a0, a1, a2, a3, a4, a5, a6, a7);
 }
@@ -597,6 +736,7 @@ void save_page(void *dlc) {
         return;
     }
     if (g_select != nullptr) return;  // a choice applies when picked
+    if (g_menu == kMenuAchievements) return;  // read-only
     bool changed = false;
     for (int i = 0; i < pg.count; ++i) {
         if (pg.rows[i].select != nullptr) continue;
@@ -873,9 +1013,22 @@ bool pick_choice(void *self) {
 // Next Page acts as the game's IsTrigger says (lift/pad_nav_port.cpp): for a tap, on touch-down; for keyboard and
 // controller navigation, only on confirm (focusing it presses it, to show the focus, but does not count). The game's
 // own modeItem then must not see the press (it would open the shop): the button is inactive for that call.
+// Achievements are read-only: a switch moved goes back to what the achievement is.
+void keep_achievement_switches(void *dlc) {
+    if (g_menu != kMenuAchievements || g_select != nullptr) return;
+    bool moved = false;
+    for (int i = 0; i < page().count; ++i) {
+        if (switch_on(dlc, i) == g_values[i]) continue;
+        set_switch(dlc, i, g_values[i]);
+        moved = true;
+    }
+    if (moved) update_list(dlc);
+}
+
 lift_x01 hook_mode_item(LIFT_ARGS) {
     void *self = reinterpret_cast<void *>(a0);
     if (self == g_dlc) exclusive_switches(self);
+    if (self == g_dlc) keep_achievement_switches(self);
     if (self == g_dlc) apply_row_reveal(self);
     if (self == g_dlc && g_turn != 0) {
         turn_page(self, g_turn);
@@ -945,6 +1098,15 @@ lift_x01 hook_is_cancel(LIFT_ARGS) {
 }
 
 }  // namespace
+
+// A glyph sprite is given a new glyph (lift/char_data_font_port.cpp): if blur_label blurred it, its own shader again.
+void valkyrie_glyph_unblur(void *sprite) {
+    auto it = g_blurred_glyphs.find(sprite);
+    if (it == g_blurred_glyphs.end()) return;
+    reinterpret_cast<void (*)(void *, void *)>(lift_resolve(0x6ff624UL))(sprite, it->second);  // setGLProgramState
+    reinterpret_cast<void (*)(void *)>(lift_resolve(0x74f474UL))(it->second);                  // Ref::release
+    g_blurred_glyphs.erase(it);
+}
 
 // For lift/save_pages_port.cpp: a text label on a button (see label_button).
 int valkyrie_label_button(void *btn, const char *anchor, const char *hide, const char *text, int size,

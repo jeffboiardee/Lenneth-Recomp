@@ -68,11 +68,12 @@ __attribute__((naked)) float cocos2d_Node_getPositionY(const Node *) {
     __asm__("ldr s0, [x0, #0x3c]\n\tfmov w0, s0\n\tret");
 }
 #else
-float cocos2d_Node_getPositionX(const Node *self) {
-    return *reinterpret_cast<const float *>(reinterpret_cast<const unsigned char *>(self) + 0x38);
+// lift_float_and_word (win/lift_abi.h) is stored in both registers.
+lift_float_and_word cocos2d_Node_getPositionX(const Node *self) {
+    return {*reinterpret_cast<const float *>(reinterpret_cast<const unsigned char *>(self) + 0x38)};
 }
-float cocos2d_Node_getPositionY(const Node *self) {
-    return *reinterpret_cast<const float *>(reinterpret_cast<const unsigned char *>(self) + 0x3c);
+lift_float_and_word cocos2d_Node_getPositionY(const Node *self) {
+    return {*reinterpret_cast<const float *>(reinterpret_cast<const unsigned char *>(self) + 0x3c)};
 }
 #endif
 

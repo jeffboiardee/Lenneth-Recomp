@@ -24,9 +24,35 @@ void glBufferData(unsigned int target, long size, const void *data, unsigned int
 void glDrawElements(unsigned int mode, int count, unsigned int type, const void *indices);
 void glVertexAttribPointer(unsigned int index, int size, unsigned int type, unsigned char normalized, int stride,
                            const void *pointer);
+#if !defined(__linux__)
 void *glMapBufferOES(unsigned int target, unsigned int access);
 unsigned char glUnmapBufferOES(unsigned int target);
+#else
+void (*eglGetProcAddress(const char *name))(void);
+#endif
 }
+
+#if defined(__linux__)
+// Mesa's libGLESv2 exports only core entry points: the OES buffer mapping comes from eglGetProcAddress. (Copied
+// through memcpy: the translated build would route a function-pointer cast through its call adapters.)
+namespace {
+template <class F>
+F gl_proc(const char *name) {
+    F fn = nullptr;
+    void (*p)(void) = eglGetProcAddress(name);
+    std::memcpy(&fn, &p, sizeof fn);
+    return fn;
+}
+void *glMapBufferOES(unsigned int target, unsigned int access) {
+    static const auto fn = gl_proc<void *(*)(unsigned int, unsigned int)>("glMapBufferOES");
+    return fn != nullptr ? fn(target, access) : nullptr;
+}
+unsigned char glUnmapBufferOES(unsigned int target) {
+    static const auto fn = gl_proc<unsigned char (*)(unsigned int)>("glUnmapBufferOES");
+    return fn != nullptr ? fn(target) : 0;
+}
+}  // namespace
+#endif
 
 namespace {
 

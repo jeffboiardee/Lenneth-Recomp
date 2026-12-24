@@ -7,7 +7,7 @@
 namespace {
 
 template <typename Fn>
-Fn body(unsigned long vaddr) {
+auto body(unsigned long vaddr) {
     return reinterpret_cast<Fn>(lift_resolve(vaddr));
 }
 

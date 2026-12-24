@@ -3,6 +3,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#if defined(__linux__)
+#include <sys/random.h>
+#include <sys/types.h>
+#endif
 #include "native_port/lift/fn_table.h"
 
 extern "C" {
@@ -24,7 +28,20 @@ void lift_ndk_random_device_ctor(void *self, const void *) {
 }
 
 // std::__ndk1::random_device::operator()(): 32 random bits.
+#if defined(__GLIBC__)
+#if !__GLIBC_PREREQ(2, 36)  // glibc has arc4random from 2.36
+#define LIFT_NO_ARC4RANDOM 1
+#endif
+#endif
+#if defined(LIFT_NO_ARC4RANDOM)
+unsigned lift_ndk_random_device_call(void *) {
+    unsigned v = 0;
+    if (getrandom(&v, sizeof v, 0) != static_cast<ssize_t>(sizeof v)) v = static_cast<unsigned>(std::rand());
+    return v;
+}
+#else
 unsigned lift_ndk_random_device_call(void *) { return arc4random(); }
+#endif
 
 }  // extern "C"
 

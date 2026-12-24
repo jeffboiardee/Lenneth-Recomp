@@ -4,8 +4,34 @@ project(ValkyrieProfileNativePort LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# SDL2 comes from Homebrew via pkg-config on macOS, and from the vcpkg manifest (native_port/vcpkg.json) elsewhere.
-if(APPLE)
+# Sources: the tree itself on AArch64 hosts (macOS, Linux ARM64), or a translated copy in the build folder where the
+# C calling convention is not AAPCS64: Windows (x64 and ARM64; long is also 32 bits there) and Linux x86-64. See
+# win/translate_sources.py and win/lift_abi.h. play.ps1 refreshes the copy before each build.
+set(PORT_SRC ${CMAKE_SOURCE_DIR})
+set(LIFT_TRANSLATE OFF)
+if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$"))
+    set(LIFT_TRANSLATE ON)
+endif()
+if(LIFT_TRANSLATE)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(PORT_SRC ${CMAKE_BINARY_DIR}/translated/native_port)
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/win/translate_sources.py ${CMAKE_SOURCE_DIR}
+        ${PORT_SRC} COMMAND_ERROR_IS_FATAL ANY)
+    add_compile_definitions(_FILE_OFFSET_BITS=64)
+    if(WIN32)
+        add_compile_definitions(_USE_MATH_DEFINES)
+    endif()
+    set(LIFT_WIN_FLAGS -w -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # The hand ports lay out std::string and the containers as the game's own libc++ does (static_asserts check it).
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>)
+    add_link_options(-stdlib=libc++)
+endif()
+
+# SDL2 comes through pkg-config on macOS (Homebrew) and Linux (the distribution's libsdl2-dev), and from its CMake
+# config elsewhere (MSYS2 on Windows).
+if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # pkg-config avoids the SDL2 CMake config, whose @rpath imported targets fail on this toolchain.
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
@@ -28,7 +54,7 @@ find_library(EGL_LIBRARY NAMES EGL libEGL HINTS ${ANGLE_LIB_DIR})
 find_library(GLESV2_LIBRARY NAMES GLESv2 libGLESv2 HINTS ${ANGLE_LIB_DIR})
 
 add_executable(valkyrie_recomp
-    src/main.cpp
+    ${PORT_SRC}/src/main.cpp
 )
 
 if(APPLE)
@@ -335,6 +361,8 @@ set(LIFT_GAME_EXCLUDED
     0x43bbd4 0x43c494
     # ss::Player::setFrame: compiled inside lift/ss_player_set_frame_port.cpp (Voice card text nudge).
     0x406a08
+    # CSprSSBP::StInfoSSAE::Clean: compiled inside lift/ssae_clean_port.cpp (navigation forgets the button).
+    0x3e46c0
     # CMenuLibSound::Action: compiled inside lift/sound_mode_action_port.cpp (track arrow pacing).
     0x429848
     # CMenuLibMovie ctor and D2: compiled inside lift/movie_gallery_nav_port.cpp / movie_gallery_nav_dtor_port.cpp.
@@ -357,7 +385,7 @@ file(STRINGS ${CMAKE_SOURCE_DIR}/lift/excluded_pending.txt LIFT_GAME_EXCLUDED_PE
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/lift/excluded_pending.txt)
 list(APPEND LIFT_GAME_EXCLUDED ${LIFT_GAME_EXCLUDED_PENDING})
 string(REPLACE ";" "|" LIFT_GAME_EXCLUDED_RE "${LIFT_GAME_EXCLUDED}")
-file(GLOB LIFT_GAME_GENERATED CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/lift/generated/*.c)
+file(GLOB LIFT_GAME_GENERATED CONFIGURE_DEPENDS ${PORT_SRC}/lift/generated/*.c)
 list(FILTER LIFT_GAME_GENERATED EXCLUDE REGEX "/(${LIFT_GAME_EXCLUDED_RE})\\.c$")
 # libpng and libjpeg bodies are replaced by the host libraries, so drop every generated body whose name
 # (the "// name @ 0xADDR" header comment) is a libpng or libjpeg function. Their callers in the build are
@@ -370,24 +398,81 @@ foreach(_lift_file IN LISTS LIFT_GAME_GENERATED)
     endif()
 endforeach()
 set(LIFT_GAME_GENERATED ${LIFT_GAME_GENERATED_FILTERED})
-file(GLOB LIFT_GAME_HAND CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/lift/*.cpp)
+file(GLOB LIFT_GAME_HAND CONFIGURE_DEPENDS ${PORT_SRC}/lift/*.cpp)
 # Hand ports of libpng and libjpeg internals are dead once the system libpng is linked. Their host tests still build.
 list(FILTER LIFT_GAME_HAND EXCLUDE REGEX "/(zlib_inflate|zlib_tables|png_create_struct|png_icc|png_error_port|png_gamma_table|png_filters_neon_init|png_read_rows|png_math|png_filters|png_read_state|jpeg_dqt|jpeg_dri)\\.cpp$")
 set_source_files_properties(${LIFT_GAME_GENERATED} PROPERTIES LANGUAGE CXX)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT LIFT_TRANSLATE)
+    # Linux ARM64 builds the hand ports as they are, but a few name their symbols with Mach-O asm labels
+    # (__asm__("_name")). ELF symbols have no leading underscore, so those files are built from copies without it
+    # (the translated builds strip it in win/translate_sources.py).
+    set(_lift_elf_dir ${CMAKE_BINARY_DIR}/lift_elf)
+    set(_lift_hand_elf "")
+    foreach(_src IN LISTS LIFT_GAME_HAND)
+        file(READ ${_src} _text)
+        if(_text MATCHES "__asm__\\(\"_")
+            string(REPLACE "__asm__(\"_" "__asm__(\"" _text "${_text}")
+            get_filename_component(_name ${_src} NAME)
+            if(_name STREQUAL "trap_stubs.cpp")
+                # Traps are fallbacks. Where long and uint64_t mangle alike (Linux), a trap can share its name with a
+                # body that does exist, so on ELF the traps are weak and the real definition wins.
+                string(REGEX REPLACE "(__asm__\\(\"[^\"]*\"\\));" "\\1 __attribute__((weak));" _text "${_text}")
+            endif()
+            set(_out ${_lift_elf_dir}/${_name})
+            set(_old "")
+            if(EXISTS ${_out})
+                file(READ ${_out} _old)
+            endif()
+            if(NOT _old STREQUAL _text)
+                file(WRITE ${_out} "${_text}")
+            endif()
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_src})
+            list(APPEND _lift_hand_elf ${_out})
+        else()
+            list(APPEND _lift_hand_elf ${_src})
+        endif()
+    endforeach()
+    set(LIFT_GAME_HAND ${_lift_hand_elf})
+endif()
 
+if(LIFT_TRANSLATE)
+    # The generated bodies all start with the same large headers, so they share a precompiled one.
+    add_library(valkyrie_lifted OBJECT ${LIFT_GAME_GENERATED})
+    target_include_directories(valkyrie_lifted PRIVATE ${PORT_SRC}/.. ${PORT_SRC}/lift ${PORT_SRC}/host_compat)
+    if(WIN32)
+        target_include_directories(valkyrie_lifted PRIVATE ${PORT_SRC}/win/include)
+    endif()
+    target_precompile_headers(valkyrie_lifted PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${PORT_SRC}/win/lifted_pch.h>")
+    target_compile_options(valkyrie_lifted PRIVATE ${LIFT_WIN_FLAGS})
+    set(LIFT_GAME_GENERATED $<TARGET_OBJECTS:valkyrie_lifted>)
+endif()
 add_executable(valkyrie_game
-    src/game_main.cpp
-    src/frame_pacer.cpp
-    src/host_window.cpp
-    src/vp_settings.cpp
+    ${PORT_SRC}/src/game_main.cpp
+    ${PORT_SRC}/src/frame_pacer.cpp
+    ${PORT_SRC}/src/host_window.cpp
+    ${PORT_SRC}/src/vp_settings.cpp
     ${LIFT_GAME_GENERATED}
     ${LIFT_GAME_HAND}
 )
 target_include_directories(valkyrie_game PRIVATE
-    ${CMAKE_SOURCE_DIR}/.. ${CMAKE_SOURCE_DIR}/lift ${CMAKE_SOURCE_DIR}/host_compat)
-target_compile_definitions(valkyrie_game PRIVATE
-    LIFT_DATA_IMAGE_PATH="${CMAKE_SOURCE_DIR}/../build/data/libmygame_image.bin"
-    VALKYRIE_ASSET_ROOT="${CMAKE_SOURCE_DIR}/../extracted/assets")
+    ${PORT_SRC}/.. ${PORT_SRC}/lift ${PORT_SRC}/host_compat)
+# The game data is found at run time (src/game_data.cpp): game-data beside the program or in the user data folder,
+# imported from the player's APK files on the first start. A developer build also finds the extracted APK and data
+# image in the source tree; release builds (-DVALKYRIE_RELEASE=ON) leave those paths out.
+option(VALKYRIE_RELEASE "Release build: no source-tree paths compiled in" OFF)
+set(VALKYRIE_VERSION "dev" CACHE STRING "Version shown in the log (the release tag without its v)")
+target_sources(valkyrie_game PRIVATE ${PORT_SRC}/src/game_data.cpp ${PORT_SRC}/src/user_paths.cpp ${PORT_SRC}/src/app_icon.cpp)
+target_include_directories(valkyrie_game PRIVATE ${CMAKE_BINARY_DIR}/launcher)  # icon_png.inc (src/app_icon.cpp)
+if(VALKYRIE_RELEASE)
+    # src/user_paths.cpp: a release build keeps the player's files in their data folder (or the portable folder).
+    set_source_files_properties(${PORT_SRC}/src/user_paths.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_RELEASE_BUILD=1)
+endif()
+target_compile_definitions(valkyrie_game PRIVATE VALKYRIE_VERSION_STRING="${VALKYRIE_VERSION}")
+if(NOT VALKYRIE_RELEASE)
+    target_compile_definitions(valkyrie_game PRIVATE
+        VALKYRIE_DEV_DATA_IMAGE="${CMAKE_SOURCE_DIR}/../build/data/libmygame_image.bin"
+        VALKYRIE_DEV_ASSET_ROOT="${CMAKE_SOURCE_DIR}/../extracted/assets")
+endif()
 target_link_libraries(valkyrie_game PRIVATE ZLIB::ZLIB PNG::PNG)
 if(APPLE)
     # src/frame_pacer.cpp: vsync timestamps (CVDisplayLink) and the display under the window.
@@ -395,25 +480,62 @@ if(APPLE)
     # audio/sound_mixer.cpp: output through the default output unit (SDL audio would also open recording devices).
     target_link_libraries(valkyrie_game PRIVATE "-framework AudioToolbox")
 endif()
+if(WIN32)
+    file(GLOB VALKYRIE_WIN_SOURCES CONFIGURE_DEPENDS ${PORT_SRC}/win/*.cpp)
+    list(FILTER VALKYRIE_WIN_SOURCES EXCLUDE REGEX "/test_globals\\.cpp$")
+    enable_language(RC)
+    target_sources(valkyrie_game PRIVATE ${VALKYRIE_WIN_SOURCES} ${CMAKE_SOURCE_DIR}/win/valkyrie_game.rc)
+    target_include_directories(valkyrie_game PRIVATE ${PORT_SRC}/win/include ${ANGLE_INCLUDE_DIR})
+    target_compile_options(valkyrie_game PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${PORT_SRC}/win/win_compat.h>" "$<$<COMPILE_LANGUAGE:CXX>:${LIFT_WIN_FLAGS}>")
+    target_link_libraries(valkyrie_game PRIVATE dbghelp dwmapi winmm psapi pthread)
+    # Each translated function keeps a 16 KB emulated stack in its host frame, and the calls nest deeply.
+    target_link_options(valkyrie_game PRIVATE -Wl,--stack,268435456 -Wl,--error-limit=0)
+    get_filename_component(LIFT_TOOLS_DIR ${CMAKE_CXX_COMPILER} DIRECTORY)
+    add_custom_command(TARGET valkyrie_game POST_BUILD COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_SOURCE_DIR}/win/copy_dlls.py $<TARGET_FILE:valkyrie_game> ${LIFT_TOOLS_DIR}/llvm-objdump.exe
+        ${ANGLE_LIB_DIR}/../bin ${LIFT_TOOLS_DIR} VERBATIM)
+elseif(LIFT_TRANSLATE)
+    # Linux x86-64: the calling-convention adapters and the host function table of the Windows build, without its
+    # Windows API stand-ins (win_compat.cpp).
+    target_sources(valkyrie_game PRIVATE ${PORT_SRC}/win/lift_abi.cpp ${PORT_SRC}/win/host_functions.cpp
+        ${PORT_SRC}/win/zlib_win64.cpp)
+    target_compile_options(valkyrie_game PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${PORT_SRC}/win/win_compat.h>" "$<$<COMPILE_LANGUAGE:CXX>:${LIFT_WIN_FLAGS}>")
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(valkyrie_game PRIVATE pthread dl)
+    # ELF has no alias to a symbol of another object file (lift/ghidra_shim.h LIFT_ALIAS_LABEL): the code-address
+    # labels of generated/label_aliases.c become symbol assignments in a linker script.
+    file(STRINGS ${PORT_SRC}/lift/generated/label_aliases.c _lift_alias_lines REGEX "^LIFT_ALIAS_LABEL")
+    set(_lift_alias_script "/* Generated by CMakeLists.txt from lift/generated/label_aliases.c. */\n")
+    foreach(_line IN LISTS _lift_alias_lines)
+        string(REGEX REPLACE "^LIFT_ALIAS_LABEL\\(\"([^\"]+)\", *\"([^\"]+)\"\\).*" "\\1 = \\2;" _assign "${_line}")
+        string(APPEND _lift_alias_script "${_assign}\n")
+    endforeach()
+    file(WRITE ${CMAKE_BINARY_DIR}/label_aliases.ld "${_lift_alias_script}")
+    target_link_options(valkyrie_game PRIVATE ${CMAKE_BINARY_DIR}/label_aliases.ld)
+    if(VALKYRIE_RELEASE)
+        # Release archives keep SDL2, libpng, FFmpeg and libc++ in lib/ beside the program (scripts/ci/package_release.py).
+        set_target_properties(valkyrie_game PROPERTIES BUILD_RPATH "\$ORIGIN/lib")
+    endif()
+endif()
 # SDL2 opens the window (--window) and supplies keyboard, mouse, touch and gamepad input (src/host_window.cpp).
 if(APPLE)
     # Same plain -I / direct link as valkyrie_recomp (see the note there about the stale x86 SDL2 headers).
     foreach(_sdl2_inc IN LISTS SDL2_INCLUDE_DIRS)
-        set_source_files_properties(src/host_window.cpp PROPERTIES COMPILE_OPTIONS "-I${_sdl2_inc}")
+        set_source_files_properties(${PORT_SRC}/src/host_window.cpp PROPERTIES COMPILE_OPTIONS "-I${_sdl2_inc}")
     endforeach()
     target_link_libraries(valkyrie_game PRIVATE ${SDL2_LDFLAGS})
     set_target_properties(valkyrie_game PROPERTIES BUILD_RPATH "${SDL2_LIBRARY_DIRS}")
 else()
     target_link_libraries(valkyrie_game PRIVATE ${SDL2_TARGET})
-    if(WIN32)
-        target_link_libraries(valkyrie_game PRIVATE SDL2::SDL2main)
-    endif()
 endif()
 # Movie playback (step 12): host USM demuxer + FFmpeg libavcodec decoders (mpeg1video, adpcm_adx), used by
 # lift/xp_movie_port.cpp. FFmpeg is optional: without it movies are skipped (the game's "no movie" path).
 # libavcodec/libavutil are LGPL-2.1+ when FFmpeg is configured without --enable-gpl (vcpkg's default); Homebrew's
 # ffmpeg is a GPL build, so link an LGPL build for redistribution.
-file(GLOB VALKYRIE_MOVIE_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/movie/*.cpp)
+file(GLOB VALKYRIE_MOVIE_SOURCES CONFIGURE_DEPENDS ${PORT_SRC}/movie/*.cpp)
 target_sources(valkyrie_game PRIVATE ${VALKYRIE_MOVIE_SOURCES})
 find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
@@ -421,18 +543,18 @@ if(PKG_CONFIG_FOUND)
 endif()
 if(VALKYRIE_FFMPEG_FOUND)
     target_link_libraries(valkyrie_game PRIVATE PkgConfig::VALKYRIE_FFMPEG)
-    set_source_files_properties(movie/movie_decoder.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG=1)
+    set_source_files_properties(${PORT_SRC}/movie/movie_decoder.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG=1)
     # Host test: decodes every movie in movieData.cpk (tests/movie_decoder_test.cpp).
-    add_executable(movie_decoder_test tests/movie_decoder_test.cpp movie/usm_demuxer.cpp movie/movie_decoder.cpp
-        movie/movie_audio.cpp lift/cpk_archive.cpp)
-    target_include_directories(movie_decoder_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+    add_executable(movie_decoder_test ${PORT_SRC}/tests/movie_decoder_test.cpp ${PORT_SRC}/movie/usm_demuxer.cpp ${PORT_SRC}/movie/movie_decoder.cpp
+        ${PORT_SRC}/movie/movie_audio.cpp ${PORT_SRC}/lift/cpk_archive.cpp)
+    target_include_directories(movie_decoder_test PRIVATE ${PORT_SRC}/..)
     target_link_libraries(movie_decoder_test PRIVATE PkgConfig::VALKYRIE_FFMPEG ZLIB::ZLIB)
 else()
     find_package(FFMPEG QUIET)  # vcpkg's ffmpeg wrapper (FFMPEG_INCLUDE_DIRS / FFMPEG_LIBRARIES)
     if(FFMPEG_FOUND)
         target_include_directories(valkyrie_game PRIVATE ${FFMPEG_INCLUDE_DIRS})
         target_link_libraries(valkyrie_game PRIVATE ${FFMPEG_LIBRARIES})
-        set_source_files_properties(movie/movie_decoder.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG=1)
+        set_source_files_properties(${PORT_SRC}/movie/movie_decoder.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG=1)
     else()
         message(WARNING "FFmpeg (libavcodec, libavutil) not found: valkyrie_game will skip movies")
     endif()
@@ -446,51 +568,59 @@ endif()
 # --- Audio (roadmap step 11) ---
 # Host back end of the Lib_CRISoundManager port (lift/lib_cri_sound_manager_port.cpp): HCA decoding with the vendored
 # clHCA (third_party/clhca, ISC licence, from vgmstream) and SDL2 audio output. No CRI code is used.
-add_library(valkyrie_clhca STATIC third_party/clhca/clhca.c)
+add_library(valkyrie_clhca STATIC ${PORT_SRC}/third_party/clhca/clhca.c)
 target_link_libraries(valkyrie_game PRIVATE valkyrie_clhca)
-target_sources(valkyrie_game PRIVATE audio/sound_mixer.cpp audio/custom_ost.cpp audio/custom_sfx.cpp)
+target_sources(valkyrie_game PRIVATE ${PORT_SRC}/audio/sound_mixer.cpp ${PORT_SRC}/audio/custom_ost.cpp ${PORT_SRC}/audio/custom_sfx.cpp)
 # Custom soundtrack files (audio/custom_ost.cpp): FFmpeg's libavformat / libswresample decode mp3, wav, flac, ogg.
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(VALKYRIE_FFMPEG_AUDIO IMPORTED_TARGET libavformat libavcodec libavutil libswresample)
 endif()
 if(VALKYRIE_FFMPEG_AUDIO_FOUND)
     target_link_libraries(valkyrie_game PRIVATE PkgConfig::VALKYRIE_FFMPEG_AUDIO)
-    set_source_files_properties(audio/custom_ost.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG_AUDIO=1)
+    set_source_files_properties(${PORT_SRC}/audio/custom_ost.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG_AUDIO=1)
 else()
     message(WARNING "FFmpeg (libavformat, libswresample) not found: custom soundtrack files will not play")
 endif()
 # Optional PS1 sound effects imported from the player's own discs (ps1/ps1_sounds.h).
-target_sources(valkyrie_game PRIVATE ps1/disc_image.cpp ps1/ps1_sounds.cpp)
+target_sources(valkyrie_game PRIVATE ${PORT_SRC}/ps1/disc_image.cpp ${PORT_SRC}/ps1/ps1_sounds.cpp)
+# The PS1 audio import (ps1/ps1_import.h, `--import-ps1`): sound effects, music and the Japanese voices rendered from
+# the player's own discs through the game's sound driver (MIPS interpreter + SPU model).
+target_sources(valkyrie_game PRIVATE ${PORT_SRC}/ps1/vp_disc.cpp ${PORT_SRC}/ps1/ps1_mips.cpp
+    ${PORT_SRC}/ps1/ps1_spu.cpp ${PORT_SRC}/ps1/ps1_driver.cpp ${PORT_SRC}/ps1/ps1_audio_file.cpp
+    ${PORT_SRC}/ps1/ps1_import.cpp)
+if(VALKYRIE_FFMPEG_AUDIO_FOUND)
+    set_source_files_properties(${PORT_SRC}/ps1/ps1_audio_file.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG_AUDIO=1)
+endif()
 if(APPLE)
     foreach(_sdl2_inc IN LISTS SDL2_INCLUDE_DIRS)
-        set_property(SOURCE audio/sound_mixer.cpp APPEND PROPERTY COMPILE_OPTIONS "-I${_sdl2_inc}")
+        set_property(SOURCE ${PORT_SRC}/audio/sound_mixer.cpp APPEND PROPERTY COMPILE_OPTIONS "-I${_sdl2_inc}")
     endforeach()
 endif()
-add_executable(hca_decode_test tests/hca_decode_test.cpp lift/cpk_archive.cpp)
-target_include_directories(hca_decode_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+add_executable(hca_decode_test ${PORT_SRC}/tests/hca_decode_test.cpp ${PORT_SRC}/lift/cpk_archive.cpp)
+target_include_directories(hca_decode_test PRIVATE ${PORT_SRC}/..)
 target_link_libraries(hca_decode_test PRIVATE valkyrie_clhca)
 add_test(NAME hca_decode_test COMMAND hca_decode_test ${CMAKE_SOURCE_DIR}/../extracted/assets/soundData.cpk)
 
 # Host-only tests for hand-ported lifted code. These are not linked into valkyrie_recomp.
 enable_testing()
 # Frame pacer scheduling checks and a simulation of the windowed loop against 60 / 59.94 / 120 Hz displays.
-add_executable(frame_pacer_test tests/frame_pacer_test.cpp src/frame_pacer.cpp)
+add_executable(frame_pacer_test ${PORT_SRC}/tests/frame_pacer_test.cpp ${PORT_SRC}/src/frame_pacer.cpp)
 if(APPLE)
     target_link_libraries(frame_pacer_test PRIVATE "-framework CoreVideo" "-framework CoreGraphics")
 endif()
 add_test(NAME frame_pacer_test COMMAND frame_pacer_test)
 
 add_executable(unz_reader_test
-    tests/unz_reader_test.cpp
-    lift/unz_reader.cpp
+    ${PORT_SRC}/tests/unz_reader_test.cpp
+    ${PORT_SRC}/lift/unz_reader.cpp
 )
-target_include_directories(unz_reader_test PRIVATE ${CMAKE_SOURCE_DIR}/.. ${CMAKE_SOURCE_DIR}/lift)
+target_include_directories(unz_reader_test PRIVATE ${PORT_SRC}/.. ${PORT_SRC}/lift)
 add_test(NAME unz_reader_test
     COMMAND unz_reader_test ${CMAKE_SOURCE_DIR}/../raw_apk/split_config.en.apk)
 
 # Runs the lifted zlib inflate against a zlib.compress stream. Only the lifted objects are linked, not host zlib,
 # so the test uses ZLIB_INCLUDE_DIR for the z_stream header alone.
-set(ZLIB_LIFTED_DIR ${CMAKE_SOURCE_DIR}/../native_port/lift)
+set(ZLIB_LIFTED_DIR ${PORT_SRC}/lift)
 set(ZLIB_LIFTED_GEN ${ZLIB_LIFTED_DIR}/generated)
 set(ZLIB_LIFTED_SOURCES
     ${ZLIB_LIFTED_GEN}/0x9b9f24.c
@@ -506,116 +636,125 @@ set(ZLIB_LIFTED_SOURCES
 )
 set_source_files_properties(${ZLIB_LIFTED_SOURCES} PROPERTIES LANGUAGE CXX)
 add_executable(zlib_inflate_test
-    tests/zlib_inflate_test.cpp
+    ${PORT_SRC}/tests/zlib_inflate_test.cpp
     ${ZLIB_LIFTED_SOURCES}
     ${ZLIB_LIFTED_DIR}/zlib_inflate.cpp
     ${ZLIB_LIFTED_DIR}/zlib_tables.cpp
     ${ZLIB_LIFTED_DIR}/data_image.cpp
 )
-target_include_directories(zlib_inflate_test PRIVATE ${CMAKE_SOURCE_DIR}/.. ${ZLIB_LIFTED_DIR} ${ZLIB_INCLUDE_DIR})
+target_include_directories(zlib_inflate_test PRIVATE ${PORT_SRC}/.. ${ZLIB_LIFTED_DIR} ${ZLIB_INCLUDE_DIR})
 add_test(NAME zlib_inflate_test COMMAND zlib_inflate_test ${CMAKE_SOURCE_DIR}/../build/data/libmygame_image.bin)
 
 # Checks the libpng row unfilters bound to the LAB_ filter labels against hand-computed PNG vectors.
 add_executable(png_filters_test
-    tests/png_filters_test.cpp
-    lift/png_filters.cpp
+    ${PORT_SRC}/tests/png_filters_test.cpp
+    ${PORT_SRC}/lift/png_filters.cpp
 )
 add_test(NAME png_filters_test COMMAND png_filters_test)
 
 # Checks the hand-ported libpng muldiv, reciprocal, and gamma helpers against hand-computed values.
 add_executable(png_math_test
-    tests/png_math_test.cpp
-    lift/png_math.cpp
+    ${PORT_SRC}/tests/png_math_test.cpp
+    ${PORT_SRC}/lift/png_math.cpp
 )
 add_test(NAME png_math_test COMMAND png_math_test)
 
 # Checks the hand-ported libc++ throw helpers (out_of_range and length_error) through their registered vaddrs.
 add_executable(std_throw_test
-    tests/std_throw_test.cpp
-    lift/std_throw.cpp
+    ${PORT_SRC}/tests/std_throw_test.cpp
+    ${PORT_SRC}/lift/std_throw.cpp
 )
 add_test(NAME std_throw_test COMMAND std_throw_test)
-target_include_directories(std_throw_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(std_throw_test PRIVATE ${PORT_SRC}/..)
 
 # Checks the hand-ported libpng read-path helpers (set_read_fn, read_chunk_header, set_sPLT, free_jmpbuf)
 # against hand-computed struct state, with the libpng helpers they call faked.
 add_executable(png_read_state_test
-    tests/png_read_state_test.cpp
-    lift/png_read_state.cpp
+    ${PORT_SRC}/tests/png_read_state_test.cpp
+    ${PORT_SRC}/lift/png_read_state.cpp
 )
-target_include_directories(png_read_state_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(png_read_state_test PRIVATE ${PORT_SRC}/..)
 add_test(NAME png_read_state_test COMMAND png_read_state_test)
 
 # Checks the hand-ported png_icc_set_sRGB against a synthetic profile, using real zlib checksums.
 add_executable(png_icc_test
-    tests/png_icc_test.cpp
-    lift/png_icc.cpp
+    ${PORT_SRC}/tests/png_icc_test.cpp
+    ${PORT_SRC}/lift/png_icc.cpp
 )
-target_include_directories(png_icc_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(png_icc_test PRIVATE ${PORT_SRC}/..)
 target_link_libraries(png_icc_test PRIVATE ZLIB::ZLIB)
 add_test(NAME png_icc_test COMMAND png_icc_test)
 
 # Checks the hand-ported png_build_gamma_table on a fake png_struct. The gamma helpers come from png_math.cpp.
 add_executable(png_gamma_table_test
-    tests/png_gamma_table_test.cpp
-    lift/png_gamma_table.cpp
-    lift/png_math.cpp
+    ${PORT_SRC}/tests/png_gamma_table_test.cpp
+    ${PORT_SRC}/lift/png_gamma_table.cpp
+    ${PORT_SRC}/lift/png_math.cpp
 )
-target_include_directories(png_gamma_table_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(png_gamma_table_test PRIVATE ${PORT_SRC}/..)
 add_test(NAME png_gamma_table_test COMMAND png_gamma_table_test)
 
 # Checks the hand-ported png_create_png_struct against faked libpng helpers and a synthetic data image.
 add_executable(png_create_struct_test
-    tests/png_create_struct_test.cpp
-    lift/png_create_struct.cpp
+    ${PORT_SRC}/tests/png_create_struct_test.cpp
+    ${PORT_SRC}/lift/png_create_struct.cpp
 )
-target_include_directories(png_create_struct_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(png_create_struct_test PRIVATE ${PORT_SRC}/..)
 add_test(NAME png_create_struct_test COMMAND png_create_struct_test)
 
 # Checks the hand-ported png_read_start_row and png_read_finish_row against faked libpng helpers.
 add_executable(png_read_rows_test
-    tests/png_read_rows_test.cpp
-    lift/png_read_rows.cpp
+    ${PORT_SRC}/tests/png_read_rows_test.cpp
+    ${PORT_SRC}/lift/png_read_rows.cpp
 )
-target_include_directories(png_read_rows_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(png_read_rows_test PRIVATE ${PORT_SRC}/..)
 add_test(NAME png_read_rows_test COMMAND png_read_rows_test)
 
 add_executable(png_filters_neon_init_test
-    tests/png_filters_neon_init_test.cpp
-    lift/png_filters_neon_init.cpp
+    ${PORT_SRC}/tests/png_filters_neon_init_test.cpp
+    ${PORT_SRC}/lift/png_filters_neon_init.cpp
 )
-target_include_directories(png_filters_neon_init_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(png_filters_neon_init_test PRIVATE ${PORT_SRC}/..)
 add_test(NAME png_filters_neon_init_test COMMAND png_filters_neon_init_test)
 
 # Runs the seven generated NEON row filters through the function table and checks them against scalar PNG rules.
 set(PNG_NEON_ROW_SOURCES
-    ${CMAKE_SOURCE_DIR}/lift/generated/0x97b010.c
-    ${CMAKE_SOURCE_DIR}/lift/generated/0x97b03c.c
-    ${CMAKE_SOURCE_DIR}/lift/generated/0x97b138.c
-    ${CMAKE_SOURCE_DIR}/lift/generated/0x97b2a4.c
-    ${CMAKE_SOURCE_DIR}/lift/generated/0x97b0ac.c
-    ${CMAKE_SOURCE_DIR}/lift/generated/0x97b1d8.c
-    ${CMAKE_SOURCE_DIR}/lift/generated/0x97b410.c
+    ${PORT_SRC}/lift/generated/0x97b010.c
+    ${PORT_SRC}/lift/generated/0x97b03c.c
+    ${PORT_SRC}/lift/generated/0x97b138.c
+    ${PORT_SRC}/lift/generated/0x97b2a4.c
+    ${PORT_SRC}/lift/generated/0x97b0ac.c
+    ${PORT_SRC}/lift/generated/0x97b1d8.c
+    ${PORT_SRC}/lift/generated/0x97b410.c
 )
 set_source_files_properties(${PNG_NEON_ROW_SOURCES} PROPERTIES LANGUAGE CXX)
 add_executable(png_neon_filters_test
-    tests/png_neon_filters_test.cpp
-    lift/neon_helpers.cpp
+    ${PORT_SRC}/tests/png_neon_filters_test.cpp
+    ${PORT_SRC}/lift/neon_helpers.cpp
     ${PNG_NEON_ROW_SOURCES}
 )
-target_include_directories(png_neon_filters_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+target_include_directories(png_neon_filters_test PRIVATE ${PORT_SRC}/..)
 add_test(NAME png_neon_filters_test COMMAND png_neon_filters_test)
 
 # Checks that a function registered under its original vaddr resolves and is callable.
-add_executable(fn_table_test tests/fn_table_test.cpp)
-target_include_directories(fn_table_test PRIVATE ${CMAKE_SOURCE_DIR}/..)
+add_executable(fn_table_test ${PORT_SRC}/tests/fn_table_test.cpp)
+target_include_directories(fn_table_test PRIVATE ${PORT_SRC}/..)
 add_test(NAME fn_table_test COMMAND fn_table_test)
 
+# Windows only: the emulated AArch64 argument registers (win/lift_abi.h) that lifted indirect calls go through.
+if(WIN32)
+    add_executable(lift_abi_test ${PORT_SRC}/tests/lift_abi_test.cpp ${PORT_SRC}/win/lift_abi.cpp)
+    target_include_directories(lift_abi_test PRIVATE ${PORT_SRC}/..)
+    add_test(NAME lift_abi_test COMMAND lift_abi_test)
+endif()
+
 # Needs a display: creates a hidden SDL2 window and GL context, then presents frames.
-add_executable(sdl_gl_probe tests/sdl_gl_probe.cpp)
+add_executable(sdl_gl_probe ${PORT_SRC}/tests/sdl_gl_probe.cpp)
 target_link_libraries(sdl_gl_probe PRIVATE ${SDL2_TARGET})
 if(WIN32)
-    target_link_libraries(sdl_gl_probe PRIVATE SDL2::SDL2main)
+    # The probe's main() takes no arguments, so SDL2main's renaming to SDL_main(int, char**) cannot apply.
+    target_compile_definitions(sdl_gl_probe PRIVATE SDL_MAIN_HANDLED)
+    target_link_libraries(sdl_gl_probe PRIVATE opengl32)
 endif()
 if(APPLE)
     find_library(OPENGL_FRAMEWORK OpenGL REQUIRED)
@@ -625,19 +764,105 @@ add_test(NAME sdl_gl_probe COMMAND sdl_gl_probe)
 
 # Loads ANGLE's libEGL/libGLESv2 from ANGLE_LIB_DIR at runtime and draws a GLES 2.0 triangle offscreen.
 # Set with -DANGLE_LIB_DIR=/path/to/dir containing libEGL.dylib and libGLESv2.dylib.
-if(ANGLE_LIB_DIR)
-    add_executable(gles_probe tests/gles_probe.cpp)
+if(ANGLE_LIB_DIR AND NOT WIN32)
+    add_executable(gles_probe ${PORT_SRC}/tests/gles_probe.cpp)
     target_link_libraries(gles_probe PRIVATE ${CMAKE_DL_LIBS})
     add_test(NAME gles_probe COMMAND gles_probe ${ANGLE_LIB_DIR})
 
     # Links the hand-ported GLProgram link/uniform code against ANGLE (forwarded GL imports).
     add_executable(gl_program_link_test
-        tests/gl_program_link_test.cpp
-        lift/gl_program.cpp
-        lift/gl_program_slots.cpp
-        lift/data_image.cpp
+        ${PORT_SRC}/tests/gl_program_link_test.cpp
+        ${PORT_SRC}/lift/gl_program.cpp
+        ${PORT_SRC}/lift/gl_program_slots.cpp
+        ${PORT_SRC}/lift/data_image.cpp
     )
-    target_include_directories(gl_program_link_test PRIVATE ${CMAKE_SOURCE_DIR}/.. ${CMAKE_SOURCE_DIR}/lift)
+    target_include_directories(gl_program_link_test PRIVATE ${PORT_SRC}/.. ${PORT_SRC}/lift)
     target_link_libraries(gl_program_link_test PRIVATE ${CMAKE_DL_LIBS})
     add_test(NAME gl_program_link_test COMMAND gl_program_link_test ${ANGLE_LIB_DIR} ${CMAKE_SOURCE_DIR}/../build/data/libmygame_image.bin)
+endif()
+
+# The host tests compile the same translated sources as the game, so on Windows they need its compatibility layer too:
+# the forced win_compat.h include, the POSIX shim headers, the lifted-code flags, the shim and ABI sources, and the
+# system libraries those use.
+if(WIN32)
+    foreach(_t hca_decode_test frame_pacer_test unz_reader_test zlib_inflate_test png_filters_test png_math_test
+               std_throw_test png_read_state_test png_icc_test png_gamma_table_test png_create_struct_test
+               png_read_rows_test png_filters_neon_init_test png_neon_filters_test fn_table_test sdl_gl_probe
+               lift_abi_test movie_decoder_test)
+        if(TARGET ${_t})
+            target_sources(${_t} PRIVATE ${PORT_SRC}/win/win_compat.cpp ${PORT_SRC}/win/lift_abi.cpp
+                ${PORT_SRC}/win/zlib_win64.cpp ${PORT_SRC}/win/test_globals.cpp)
+            target_include_directories(${_t} PRIVATE ${PORT_SRC}/.. ${PORT_SRC}/win/include)
+            target_compile_options(${_t} PRIVATE
+                "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${PORT_SRC}/win/win_compat.h>" "$<$<COMPILE_LANGUAGE:CXX>:${LIFT_WIN_FLAGS}>")
+            target_link_libraries(${_t} PRIVATE ZLIB::ZLIB dbghelp dwmapi winmm psapi pthread)
+        endif()
+    endforeach()
+endif()
+
+# The launcher (launcher/): game files, the PS1 audio import, vp-settings.ini and the portable switch, then Play. It
+# runs the game's own executable for the imports, so it needs none of the lifted code: Dear ImGui on SDL_Renderer,
+# tinyfiledialogs for the file choosers, the Marcellus font compiled in. Built from the untranslated sources.
+# Embedded files as byte arrays (<build>/launcher/*.inc): the launcher's fonts (launcher/fonts: Marcellus, and Cinzel
+# for its lining digits), the logo, and the app icon the game's window shows too (src/app_icon.cpp).
+foreach(_font launcher/fonts/Marcellus-Regular.ttf:marcellus_ttf launcher/fonts/Cinzel-Variable.ttf:cinzel_ttf
+              resources/logo.png:logo_png resources/icon-512.png:icon_png)
+    string(REPLACE ":" ";" _font "${_font}")
+    list(GET _font 0 _ttf)
+    list(GET _font 1 _inc)
+    set(_ttf ${CMAKE_SOURCE_DIR}/${_ttf})
+    set(_inc ${CMAKE_BINARY_DIR}/launcher/${_inc}.inc)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_ttf})  # a changed file reruns this
+    if(NOT EXISTS ${_inc} OR ${_ttf} IS_NEWER_THAN ${_inc})
+        file(READ ${_ttf} _font_hex HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _font_hex "${_font_hex}")
+        string(REGEX REPLACE "((0x..,){16})" "\\1\n" _font_hex "${_font_hex}")
+        file(WRITE ${_inc} "${_font_hex}\n")
+    endif()
+endforeach()
+option(VALKYRIE_LAUNCHER "Build the launcher (LennethRecomp)" ON)
+if(VALKYRIE_LAUNCHER)
+    set(_imgui ${CMAKE_SOURCE_DIR}/third_party/imgui)
+    add_executable(lenneth_launcher
+        ${CMAKE_SOURCE_DIR}/launcher/launcher_main.cpp
+        ${CMAKE_SOURCE_DIR}/launcher/child_process.cpp
+        ${CMAKE_SOURCE_DIR}/launcher/ini_file.cpp
+        ${CMAKE_SOURCE_DIR}/launcher/updater.cpp
+        ${CMAKE_SOURCE_DIR}/src/user_paths.cpp
+        ${_imgui}/imgui.cpp ${_imgui}/imgui_draw.cpp ${_imgui}/imgui_tables.cpp ${_imgui}/imgui_widgets.cpp
+        ${_imgui}/backends/imgui_impl_sdl2.cpp ${_imgui}/backends/imgui_impl_sdlrenderer2.cpp
+        ${CMAKE_SOURCE_DIR}/third_party/tinyfiledialogs/tinyfiledialogs.c)
+    set_target_properties(lenneth_launcher PROPERTIES OUTPUT_NAME LennethRecomp)
+    target_include_directories(lenneth_launcher PRIVATE ${CMAKE_SOURCE_DIR}/.. ${CMAKE_SOURCE_DIR}/launcher
+        ${CMAKE_BINARY_DIR}/launcher ${_imgui} ${CMAKE_SOURCE_DIR}/third_party/tinyfiledialogs)
+    # Updates: the latest release of VALKYRIE_GITHUB_REPO (owner/name; the release workflow passes its own repository),
+    # archive lenneth-recomp-<VALKYRIE_PLATFORM>-<version>.zip. Left empty, the launcher does not check.
+    set(VALKYRIE_GITHUB_REPO "" CACHE STRING "GitHub repository (owner/name) whose releases the launcher updates from")
+    set(VALKYRIE_PLATFORM "" CACHE STRING "Release platform name (windows-x64, macos-arm64, linux-x64, ...)")
+    target_compile_definitions(lenneth_launcher PRIVATE VALKYRIE_VERSION_STRING="${VALKYRIE_VERSION}" SDL_MAIN_HANDLED
+        VALKYRIE_GITHUB_REPO="${VALKYRIE_GITHUB_REPO}" VALKYRIE_PLATFORM="${VALKYRIE_PLATFORM}")
+    if(VALKYRIE_RELEASE)
+        target_compile_definitions(lenneth_launcher PRIVATE VALKYRIE_RELEASE_BUILD=1)
+    endif()
+    if(APPLE)
+        target_include_directories(lenneth_launcher PRIVATE ${SDL2_INCLUDE_DIRS})
+        target_link_libraries(lenneth_launcher PRIVATE ${SDL2_LDFLAGS})
+        set_target_properties(lenneth_launcher PROPERTIES BUILD_RPATH "${SDL2_LIBRARY_DIRS}")
+        if(VALKYRIE_RELEASE)
+            set_target_properties(lenneth_launcher PROPERTIES INSTALL_RPATH "@executable_path/../Frameworks")
+        endif()
+    else()
+        target_link_libraries(lenneth_launcher PRIVATE ${SDL2_TARGET})
+    endif()
+    target_link_libraries(lenneth_launcher PRIVATE PNG::PNG ZLIB::ZLIB)  # the logo and icon; the update archive
+    if(WIN32)
+        target_sources(lenneth_launcher PRIVATE ${CMAKE_SOURCE_DIR}/win/valkyrie_game.rc)
+        target_link_libraries(lenneth_launcher PRIVATE comdlg32 ole32 shell32)
+        target_link_options(lenneth_launcher PRIVATE -mwindows)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_libraries(lenneth_launcher PRIVATE pthread)
+        if(VALKYRIE_RELEASE)
+            set_target_properties(lenneth_launcher PROPERTIES BUILD_RPATH "\$ORIGIN/lib")
+        endif()
+    endif()
 endif()

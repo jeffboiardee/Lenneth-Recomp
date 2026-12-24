@@ -120,7 +120,7 @@ L_312500:;
   { uint32_t t = (uint32_t)((uint64_t)(v[16] & 0xffffffffULL)); memcpy((void *)(((sp + (8))) + 0), &t, 4); }
   { uint32_t t = (uint32_t)((uint64_t)(v[17] & 0xffffffffULL)); memcpy((void *)(((sp + (8))) + 4), &t, 4); }
   lift_x8_pass = x[8]; lift_sp_pass = sp;
-  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3120b4UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1])); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss16SsEffectRenderV210drawSpriteEPNS_11SsCellValueENS_8SsPoint2ES3_ffNS_8SsTColorIfEENS_17SsRenderBlendType5_enumE
+  { lift_x01 r_ = lift_call_args<lift_x01>((unsigned long)(0x3120b4UL), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], lift_f32(v[0]), lift_f32(v[1]), lift_f32(v[2]), lift_f32(v[3]), lift_f32(v[4]), lift_f32(v[5])); x[0] = r_.a; x[1] = r_.b; }  // _ZN2ss16SsEffectRenderV210drawSpriteEPNS_11SsCellValueENS_8SsPoint2ES3_ffNS_8SsTColorIfEENS_17SsRenderBlendType5_enumE
 L_312570:;
   x[25] = x[25] + (1);
   { uint64_t a = (uint64_t)(x[26]), b = (uint64_t)(x[25]), r = a - b; fn = (int64_t)r < 0; fz = r == 0; fc = a >= b; fv = (int64_t)((a ^ b) & (a ^ r)) < 0; }

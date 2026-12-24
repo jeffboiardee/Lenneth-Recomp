@@ -16,7 +16,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 RUN_DIR="$ROOT/matching/loop/work/run"
 BIN="$ROOT/native_port/build/macos-arm64/valkyrie_game"
-ANGLE_DIR="${ANGLE_LIB_DIR:-/Users/jeff/angle-build/electron-angle/lib}"
+ANGLE_DIR="${ANGLE_LIB_DIR:-$HOME/angle-build/electron-angle/lib}"
 
 build=1
 run=1

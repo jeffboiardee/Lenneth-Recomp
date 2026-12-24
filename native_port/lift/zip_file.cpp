@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <string>
 
@@ -12,8 +13,9 @@ struct unz_file_info64_s;
 struct unz_file_pos_s;
 
 // The unz bodies in generated/0x897708.c and 0x897c90.c return an int status (0 or a negative
-// error), so these prototypes match what the callers read from w0.
-int cocos2d_unzGoToFirstFile64(void *file, unz_file_info64_s *info, char *name, unsigned long size);
+// error), so these prototypes match what the callers read from w0. The size is the body's ulong (uint64_t), so the
+// mangled names agree on every host (uint64_t is unsigned long on Linux, unsigned long long on macOS and Windows).
+int cocos2d_unzGoToFirstFile64(void *file, unz_file_info64_s *info, char *name, std::uint64_t size);
 int cocos2d_unzGoToNextFile64(void *file, unz_file_info64_s *info, char *name, unsigned long size);
 int cocos2d_unzGetFilePos(void *file, unz_file_pos_s *pos);
 

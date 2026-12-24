@@ -1,4 +1,5 @@
 #include <sys/types.h>
+#include "native_port/src/game_data.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -25,7 +26,7 @@ bool load_asset(const char *filename, std::vector<unsigned char> *out) {
     if (filename == nullptr || std::strstr(filename, "..") != nullptr || filename[0] == '/') {
         return false;
     }
-    std::string path = std::string(VALKYRIE_ASSET_ROOT) + "/" + filename;
+    std::string path = valkyrie_asset_root() + "/" + filename;
     std::FILE *f = std::fopen(path.c_str(), "rb");
     if (f == nullptr) {
         return false;

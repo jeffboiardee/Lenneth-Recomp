@@ -11,6 +11,7 @@
 
 // Calls a lifted function whose Vec3 result is returned through the x8 indirect-result register:
 // fn(self, arg) with x8 = out. Lifted call templates cannot set x8, so this trampoline does.
+#if defined(__aarch64__)
 __asm__(
     ".text\n"
     ".globl " LIFT_ASM_STR(__USER_LABEL_PREFIX__) "valk_call_sret_vec3\n"
@@ -26,6 +27,12 @@ __asm__(
     "ret\n");
 
 extern "C" void valk_call_sret_vec3(void *out, void *self, const void *arg, void *fn);
+#else
+static void valk_call_sret_vec3(void *out, void *self, const void *arg, void *fn) {
+    lift_x8_pass = reinterpret_cast<std::uint64_t>(out);
+    reinterpret_cast<void (*)(void *, const void *)>(fn)(self, arg);
+}
+#endif
 
 namespace {
 

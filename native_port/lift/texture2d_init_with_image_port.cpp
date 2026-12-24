@@ -104,8 +104,9 @@ static long texture2d_init_with_image_format(void *self, void *image, int reques
     return 1;
 }
 
-static void texture2d_init_with_image_default(void *self, void *image) {
-    texture2d_init_with_image_format(self, image, default_pixel_format());
+static long texture2d_init_with_image_default(void *self, void *image) {
+    // The original tail-calls, so callers read the inner result; return it explicitly.
+    return texture2d_init_with_image_format(self, image, default_pixel_format());
 }
 
 static lift_fn_register lift_reg_texture2d_init_with_image(0x7829a8UL,

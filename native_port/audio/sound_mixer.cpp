@@ -719,4 +719,19 @@ bool decode_hca_mono(const void *data, std::size_t size, std::vector<float> *out
     return true;
 }
 
+bool decode_hca_stereo(const void *data, std::size_t size, std::vector<float> *out, int *rate) {
+    HcaStream stream;
+    const auto *p = static_cast<const unsigned char *>(data);
+    if (!stream.open(std::vector<unsigned char>(p, p + size), false)) return false;
+    stream.set_loop_limit(0);
+    out->clear();
+    float l = 0, r = 0;
+    while (stream.next(l, r)) {
+        out->push_back(l);
+        out->push_back(stream.channels() > 1 ? r : l);
+    }
+    *rate = stream.rate();
+    return true;
+}
+
 }  // namespace valkyrie::audio

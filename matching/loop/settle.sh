@@ -1,7 +1,7 @@
 #!/bin/bash
 # Excludes generated bodies that fail to compile (into native_port/lift/excluded_pending.txt) and traps the
 # symbols that then go undefined, until valkyrie_game links. Prints what it excluded and trapped.
-R=/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5
+R="$(cd "$(dirname "$0")/../.." && pwd)"
 W=$R/matching/loop/work; cd $R/native_port
 cmake --preset macos-arm64 -S . >/dev/null 2>&1
 for i in $(seq 1 30); do

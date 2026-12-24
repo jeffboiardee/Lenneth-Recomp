@@ -1,7 +1,7 @@
 """classtargets.py <out.tsv> <Class> [<Class> ...]: unlifted defined functions whose mangled name is a member of one
 of the classes/namespaces (prefix _ZN<len><Class>), as a GhidraDecompileBoot target list (Ghidra = vaddr+0x100000)."""
 import sys, os, re, subprocess
-R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 out, classes = sys.argv[1], sys.argv[2:]
 enc = [''.join('%d%s' % (len(x), x) for x in c.split('::')) for c in classes]
 prefixes = tuple('_ZN' + e for e in enc) + tuple('_ZNK' + e for e in enc)

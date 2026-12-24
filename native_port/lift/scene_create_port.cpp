@@ -140,12 +140,14 @@ void scene_init_fields(void *self) {
     lift_string name;
     lift_string_lift_string(&name, eventName);
 
-    // In-place std::function holding the bound member: vptr, callback word, zero, and `this`.
-    std::uint64_t functor[4];
+    // In-place std::function holding the bound member: vptr, callback word, zero, `this`, and at +0x20 the __f_
+    // pointer to this same buffer.
+    std::uint64_t functor[5];
     functor[0] = vtable_value(&PTR_vtable_00bc02a8);
     functor[1] = lift_load(&PTR_onProjectionChanged_00bc00b8, 0, 8);
     functor[2] = 0;
     functor[3] = reinterpret_cast<std::uint64_t>(self);
+    functor[4] = reinterpret_cast<std::uint64_t>(functor);
     *field<void *>(self, 0x2e8) = cocos2d_EventDispatcher_addCustomEventListener(
         dispatcher, &name, reinterpret_cast<function *>(functor));
     lift_icall(reinterpret_cast<void *>(functor[0] + 0x20), functor);

@@ -48,6 +48,9 @@ struct HostViewSize {
 // for 21:9): `resolution` (720 .. 2160), or if empty VALKYRIE_RESOLUTION, then "resolution=" in display.cfg, then 1080.
 // Headless runs default to 720.
 bool host_view_size(const std::string &choice, const std::string &resolution, bool windowed, HostViewSize *size);
+// A message box before the game window opens (game data import). Prints to stderr instead in headless runs
+// (VALKYRIE_FRAMES set) or when no box can be shown. ok_cancel: OK and Cancel buttons; returns false on Cancel.
+bool host_message_box(bool error, const char *title, const std::string &text, bool ok_cancel = false);
 
 // Opens a window showing a drawable of size.surface pixels; the window itself opens at the layout size on macOS. On success *native_window is the EGLNativeWindowType
 // for eglCreateWindowSurface (CAMetalLayer* on macOS, HWND on Windows, X11 Window on Linux).

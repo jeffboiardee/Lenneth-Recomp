@@ -1,8 +1,9 @@
 """Pairs `extern "C" long NAME(...);` in engine_stubs.h with a generated C++ definition of NAME. The variadic C
 declaration makes callers bind to the unmangled C symbol (a trap) and, on Darwin arm64, pass arguments with the
 variadic convention. Replaces the declaration with the definition's typed prototype and gives the definition C linkage."""
+import os
 import re, glob
-NP = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5/native_port'
+NP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) + '/native_port'
 sp = NP + '/lift/engine_stubs.h'
 stubs = open(sp).read()
 variadic = set(re.findall(r'^extern "C" long (\w+)\(\.\.\.\);$', stubs, re.M))

@@ -1,8 +1,9 @@
 """Restores vaddr-dispatch templates (matching/loop/baseline_templates.txt, from before 2026-12-18) for names whose
 template the lifter replaced with a typed declaration but whose symbol is undefined at link (no compiled body).
 Removes loop-added traps (id >= 100) for those names. Input: names on argv, or the undefined C++ names in build.log."""
+import os
 import re, sys, subprocess
-R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 base = {}
 for l in open(R + '/matching/loop/baseline_templates.txt'):
     m = re.match(r'template <class\.\.\. A> inline long (\w+)\(', l)

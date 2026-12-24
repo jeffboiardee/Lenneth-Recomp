@@ -231,6 +231,8 @@ std::string exe_dir() {
         std::string p(buf, static_cast<std::size_t>(n));
         return p.substr(0, p.find_last_of('/'));
     }
+#elif defined(_WIN32)
+    return lift_win_exe_dir();
 #endif
     return ".";
 }
@@ -423,8 +425,8 @@ std::string find_file() {
         return p;
     }
     std::vector<std::string> dirs = {exe_dir(), exe_dir() + "/../Resources", "."};
-#if defined(VALKYRIE_ASSET_ROOT)
-    dirs.push_back(std::string(VALKYRIE_ASSET_ROOT) + "/../..");
+#if defined(VALKYRIE_DEV_ASSET_ROOT)
+    dirs.push_back(std::string(VALKYRIE_DEV_ASSET_ROOT) + "/../..");
 #endif
     for (const std::string &d : dirs) {
         if (is_file(d + "/vp-settings.ini")) return d + "/vp-settings.ini";

@@ -7,14 +7,14 @@ set -euo pipefail
 # debuggable app build. The previous failure was due to using the wrong
 # gdbserver path and missing adb from PATH.
 
-ADB_BIN="${ADB_BIN:-/Users/jeff/Library/Android/sdk/platform-tools/adb}"
+ADB_BIN="${ADB_BIN:-$HOME/Library/Android/sdk/platform-tools/adb}"
 GDBHOST="${GDBHOST:-}"
 PACKAGE="com.square_enix.android_googleplay.ValkyrieProfilew"
 ACTIVITY="org.cocos2dx.cpp.AppActivity"
 PORT="${PORT:-5678}"
 GDBSERVER_REMOTE="/data/local/tmp/gdbserver"
-LIB_PATH="/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5/extracted/lib/arm64-v8a/libMyGame.so"
-NATIVE_GDBSERVER="/Users/jeff/Library/Android/sdk/ndk-bundle/prebuilt/android-arm64/gdbserver/gdbserver"
+LIB_PATH="$(cd "$(dirname "$0")" && pwd)/extracted/lib/arm64-v8a/libMyGame.so"
+NATIVE_GDBSERVER="$HOME/Library/Android/sdk/ndk-bundle/prebuilt/android-arm64/gdbserver/gdbserver"
 
 if [[ ! -x "${ADB_BIN}" ]]; then
   echo "adb not found at ${ADB_BIN}. Install Android platform-tools or set ADB_BIN."
@@ -23,8 +23,8 @@ fi
 
 if [[ -z "${GDBHOST}" ]]; then
   for candidate in \
-    /Users/jeff/Library/Android/sdk/ndk-bundle/prebuilt/darwin-x86_64/bin/gdb \
-    /Users/jeff/Library/Android/sdk/ndk-bundle/prebuilt/darwin-x86_64/bin/gdb-orig \
+    $HOME/Library/Android/sdk/ndk-bundle/prebuilt/darwin-x86_64/bin/gdb \
+    $HOME/Library/Android/sdk/ndk-bundle/prebuilt/darwin-x86_64/bin/gdb-orig \
     /opt/homebrew/bin/gdb \
     /usr/local/bin/gdb-multiarch \
     /usr/bin/gdb-multiarch \

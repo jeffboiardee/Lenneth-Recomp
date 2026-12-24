@@ -8,9 +8,10 @@ anything else alone. Prints the files it changed.
 
 usage: fix_icall_receiver.py [files...]   (default: every generated body)
 """
+import os
 import glob, re, sys
 
-ROOT = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 files = sys.argv[1:] or sorted(glob.glob(ROOT + '/native_port/lift/generated/0x*.c'))
 
 def calls(s):

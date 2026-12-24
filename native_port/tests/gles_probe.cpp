@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #include <string>
 
 typedef void* EGLDisplay;
@@ -169,7 +170,7 @@ GLuint compile(const Gl& g, GLenum type, const char* src) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    const std::string dir = argc > 1 ? argv[1] : "/Users/jeff/angle-build/electron-angle/lib";
+    const std::string dir = argc > 1 ? argv[1] : std::string(std::getenv("HOME") ? std::getenv("HOME") : "") + "/angle-build/electron-angle/lib";
     void* eglLib = dlopen((dir + "/libEGL.dylib").c_str(), RTLD_NOW | RTLD_LOCAL);
     void* glLib = dlopen((dir + "/libGLESv2.dylib").c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!eglLib || !glLib) {

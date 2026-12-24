@@ -3602,7 +3602,7 @@ void ss_SsEffectRenderParticle_updateDelta(SsEffectRenderParticle *self,float pa
 void ss_SsEffectRenderParticle_updateForce(SsEffectRenderParticle *self,float param_1);
 void ss_SsEffectRenderV2_clearEmitterList(SsEffectRenderV2 *self);
 void ss_SsEffectRenderV2_draw(SsEffectRenderV2 *self);
-void ss_SsEffectRenderV2_drawSprite(float param_1_00,float param_2,undefined8 param_3,undefined8 param_4,float param_5,
+void ss_SsEffectRenderV2_drawSprite(float param_1_00,float param_2,float param_3,float param_4,float param_5,
                float param_6,long param_1,int *param_8,float *param_9);
 void ss_SsEffectRenderV2_dtor(SsEffectRenderV2 *self);
 int ss_SsEffectRenderV2_getCurrentFPS(SsEffectRenderV2 *self);
@@ -7426,7 +7426,7 @@ void CMenuOptionLicense_Draw(CMenuOptionLicense *self);
 void CMenuOptionLicense_actionDrawLicense(ACTIONDATA *param_1);
 void CMenuOptionLicense_drawTexts(CMenuOptionLicense *self,int param_1);
 float XpFont_drawCh(XpFont *self,ulong *param_1,uchar **param_2,float param_3,float param_4,float param_5
-              ,float param_6,uint param_7); void XpFont_drawCh(XpFont *self,ulong *param_1,uchar **param_2,float param_3,float param_4,float param_5
+              ,float param_6,uint param_7); float XpFont_drawCh(XpFont *self,ulong *param_1,uchar **param_2,float param_3,float param_4,float param_5
               ,uint param_6);
 void XpFont_setAlphaAdr(XpFont *self,uint param_1,int param_2);
 void XpFont_setColorNo(XpFont *self,uint param_1);

@@ -317,7 +317,7 @@ void testUniformCacheSkipsUnchangedValues() {
 }  // namespace
 
 int main(int argc, char **argv) {
-    const std::string dir = argc > 1 ? argv[1] : "/Users/jeff/angle-build/electron-angle/lib";
+    const std::string dir = argc > 1 ? argv[1] : std::string(std::getenv("HOME") ? std::getenv("HOME") : "") + "/angle-build/electron-angle/lib";
     if (!initAngle(dir)) {
         std::fprintf(stderr, "ANGLE initialisation failed\n");
         return 1;

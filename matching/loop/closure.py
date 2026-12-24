@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """closure.py <decomp_dir> <out_targets.tsv>: lists callees of the decompiled bodies that are not lifted/hand-registered."""
 import re, subprocess, sys, pathlib, glob, collections
-R = pathlib.Path('/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5')
+R = pathlib.Path(__file__).resolve().parents[2]
 D = pathlib.Path(sys.argv[1]); out = sys.argv[2]
 syms = []
 for l in (R/'analysis/dynsyms_defined.txt').read_text().splitlines():

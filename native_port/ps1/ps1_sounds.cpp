@@ -17,6 +17,7 @@
 #include "native_port/lift/cpk_archive.h"
 #include "native_port/lift/data_image.h"
 #include "native_port/ps1/disc_image.h"
+#include "native_port/src/vp_settings.h"
 
 namespace valkyrie::ps1 {
 namespace {
@@ -497,8 +498,10 @@ bool toggle_enabled() {
 }
 
 bool render_replacement(const unsigned char *hca, std::size_t size, unsigned samples, std::vector<float> *out) {
+    bool on = true;  // [audio] ps1_sound_effects = false: the remaster's sounds
+    vp_settings_bool("audio.ps1_sound_effects", &on);
     std::lock_guard<std::mutex> lock(g_mu);
-    if (!g_enabled || g_index.empty()) return false;
+    if (!on || !g_enabled || g_index.empty()) return false;
     const auto it = g_index.find(fnv1a(hca, size));
     if (it == g_index.end()) return false;
     decode_adpcm(g_blob.data() + it->second.offset, it->second.size, samples, out);

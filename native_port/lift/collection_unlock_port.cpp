@@ -1,6 +1,6 @@
 // Collection and Extras: as after the "Complete Collection" purchase, every Movie Gallery and Voice Collection item
 // is available, unless vp-settings.ini turns that off (cheats.unlock_movie_gallery / cheats.unlock_voice_gallery,
-// default on). The purchase sets two flags in the system save data (CVPSystemData::StSaveData, singleton at
+// default off). The purchase sets two flags in the system save data (CVPSystemData::StSaveData, singleton at
 // s_pInstance GOT 0xac5e48) byte +0x20:
 //   bit 7: movie collection complete (CVPDataBase::IsMovieCollectionRate100, ELF 0x3253f4, then counts all 12 movies)
 //   bit 6: voice collection complete (CVPDataBase::IsVoiceCollectionRate100, ELF 0x3252c0)
@@ -41,7 +41,7 @@ unsigned char *system_save() {
 }
 
 bool cheat_on(const char *path) {
-    bool on = true;
+    bool on = false;  // the gallery unlocks are off unless switched on
     vp_settings_bool(path, &on);
     return on;
 }

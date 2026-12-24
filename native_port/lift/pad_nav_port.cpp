@@ -557,6 +557,8 @@ void clear_slot0(unsigned char *cursor) {
 // the focused button as soon as focus arrives, so for it a trigger counts only on the confirm frame.
 namespace {
 const void *g_trigger_ok = nullptr;
+std::vector<const void *> g_back_hidden;  // Back buttons hidden while a controller is in use
+Button g_last_focus{};                    // the focused button as last seen
 }  // namespace
 
 // CSprSSBP::StInfoSSAE::IsTouch (lift/ccursor_sprite_predicates_port.cpp) asks this. Navigation keeps a touch on the
@@ -628,6 +630,29 @@ int nav_side_press(const void *ssae, int dir) {
 }
 }  // namespace
 
+// CSprSSBP::StInfoSSAE::Clean is about to reset this button, or its CSprSSBP to free it (lift/ssae_clean_port.cpp).
+// Every pointer kept to it goes, so nothing reads or writes the button after its screen is gone.
+void pad_nav_forget(const void *ssae) {
+    if (ssae == nullptr) return;
+    auto drop = [ssae](std::vector<Button> &v) {
+        v.erase(std::remove_if(v.begin(), v.end(), [ssae](const Button &b) { return b.ssae == ssae; }), v.end());
+    };
+    drop(g_seen);
+    drop(g_buttons);
+    g_queried.erase(ssae);
+    g_first_seen.erase(ssae);
+    g_focus_stack.erase(std::remove(g_focus_stack.begin(), g_focus_stack.end(), ssae), g_focus_stack.end());
+    g_back_hidden.erase(std::remove(g_back_hidden.begin(), g_back_hidden.end(), ssae), g_back_hidden.end());
+    if (g_nav.focus == ssae) g_nav.focus = nullptr;
+    if (g_nav.came_from == ssae) g_nav.came_from = nullptr;
+    if (g_blurred == ssae) g_blurred = nullptr;
+    if (g_focus_rest.ssae == ssae) g_focus_rest = Rest{};
+    if (g_blurred_rest.ssae == ssae) g_blurred_rest = Rest{};
+    if (g_long_tap_req == ssae) g_long_tap_req = nullptr;
+    if (g_trigger_ok == ssae) g_trigger_ok = nullptr;
+    if (g_last_focus.ssae == ssae) g_last_focus = Button{};
+}
+
 // Called by Lib_SceneManager::update right after CCursor::Action.
 void pad_nav_apply_cursor() {
     // While navigation holds a press, some menus (Settings' scroll list) stop asking the other buttons isHit, so the
@@ -649,6 +674,10 @@ void pad_nav_apply_cursor() {
     } else {
         g_buttons.swap(g_seen);
     }
+    // The buttons the game asked about since the last update. A button kept from earlier (while a press is held) may
+    // belong to a screen that has closed and been freed, so only these are written to.
+    std::vector<const void *> live;
+    for (const Button &b : holding ? g_seen : g_buttons) live.push_back(b.ssae);
     g_seen.clear();
     // A pop-up dialog (CommonDialog) on screen: only its buttons are navigated, not the screen's behind it.
     common_dialog_nav_install();
@@ -726,21 +755,24 @@ void pad_nav_apply_cursor() {
     // With a controller the menus' Back button is not drawn (StInfoSSAE +0x6f alpha, as the field's buttons fade);
     // without one it is put back.
     {
-        static std::vector<const void *> hidden;
         std::vector<const void *> now;
         bool any_back = false;
         for (const Button &b : g_buttons) {
             if (!is_back_button(b) || g_onscreen_only) continue;
             any_back = true;
+            if (std::find(live.begin(), live.end(), b.ssae) == live.end()) {
+                if (std::find(g_back_hidden.begin(), g_back_hidden.end(), b.ssae) != g_back_hidden.end()) now.push_back(b.ssae);
+                continue;
+            }
             auto *bs = static_cast<unsigned char *>(const_cast<void *>(b.ssae));
             if (back_by_controller()) {
                 bs[0x6f] = 0;
                 now.push_back(b.ssae);
-            } else if (std::find(hidden.begin(), hidden.end(), b.ssae) != hidden.end()) {
+            } else if (std::find(g_back_hidden.begin(), g_back_hidden.end(), b.ssae) != g_back_hidden.end()) {
                 bs[0x6f] = 0xff;
             }
         }
-        hidden.swap(now);
+        g_back_hidden.swap(now);
         // The menu closed: no Back for a while (30 cursor updates, a quarter of a second, so a frame between two
         // screens does not count).
         static int without_back = 0;
@@ -765,26 +797,25 @@ void pad_nav_apply_cursor() {
     const Button *focus = find(g_nav.focus);
     // A frame with no buttons at all (the game skipped its hit tests) keeps the focus where it was; it is dropped
     // only when other buttons show and it is not among them (the screen changed).
-    static Button last_focus{};
     static std::vector<const void *> focus_screen;  // the buttons on screen while the focus was last seen
     static int empty_updates = 0;
     empty_updates = g_buttons.empty() ? empty_updates + 1 : 0;
     if (focus == nullptr && g_nav.focus != nullptr && empty_updates > 0 && empty_updates <= 8 &&
-        last_focus.ssae == g_nav.focus) {
-        g_buttons.push_back(last_focus);  // up to 8 cursor updates (4 frames); a longer gap means the buttons left
+        g_last_focus.ssae == g_nav.focus) {
+        g_buttons.push_back(g_last_focus);  // up to 8 cursor updates (4 frames); a longer gap means the buttons left
         focus = &g_buttons.back();
     }
     // The focused button alone stopped being hit-tested while the rest of the screen stayed (the selected Movie
     // Gallery tile is not hit-tested while it is selected): the focus is kept as long as every other button is
     // unchanged, instead of being dropped (which let the screen's first button take it, so the highlight jumped back).
-    if (focus == nullptr && g_nav.focus != nullptr && !g_buttons.empty() && last_focus.ssae == g_nav.focus &&
+    if (focus == nullptr && g_nav.focus != nullptr && !g_buttons.empty() && g_last_focus.ssae == g_nav.focus &&
         g_buttons.size() + 1 >= focus_screen.size()) {
         bool same = true;
         for (const Button &b : g_buttons) {
             same = same && std::find(focus_screen.begin(), focus_screen.end(), b.ssae) != focus_screen.end();
         }
         if (same) {
-            g_buttons.push_back(last_focus);
+            g_buttons.push_back(g_last_focus);
             focus = &g_buttons.back();
         }
     }
@@ -794,11 +825,11 @@ void pad_nav_apply_cursor() {
     for (const Button &b : g_buttons) {
         kept += std::find(focus_screen.begin(), focus_screen.end(), b.ssae) != focus_screen.end() ? 1 : 0;
     }
-    if (focus == nullptr && g_nav.focus != nullptr && last_focus.ssae == g_nav.focus &&
+    if (focus == nullptr && g_nav.focus != nullptr && g_last_focus.ssae == g_nav.focus &&
         kept * 4 >= static_cast<int>(g_buttons.size()) * 3) {  // the rest of the screen stayed
         for (const Button &b : g_buttons) {
-            if (std::fabs(b.cx - last_focus.cx) < 2.0f && std::fabs(b.cy - last_focus.cy) < 2.0f &&
-                std::fabs(b.w - last_focus.w) < 2.0f && std::fabs(b.h - last_focus.h) < 2.0f && navigable(b)) {
+            if (std::fabs(b.cx - g_last_focus.cx) < 2.0f && std::fabs(b.cy - g_last_focus.cy) < 2.0f &&
+                std::fabs(b.w - g_last_focus.w) < 2.0f && std::fabs(b.h - g_last_focus.h) < 2.0f && navigable(b)) {
                 g_nav.focus = b.ssae;
                 focus = &b;
                 break;
@@ -957,7 +988,7 @@ void pad_nav_apply_cursor() {
         }
     }
     focus = find(g_nav.focus);
-    if (focus != nullptr) last_focus = *focus;
+    if (focus != nullptr) g_last_focus = *focus;
     settings_nav_focus(focus != nullptr ? focus->ssae : nullptr);
     static const bool trace = std::getenv("VALKYRIE_NAV_TRACE") != nullptr;
     if (trace && action != 0) {

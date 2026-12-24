@@ -14,6 +14,8 @@
 // initWithTexture skips the Texture2D::getContentSize call: its Size result is discarded in the original.
 // The Rect it passes is copied from the zero rect at PTR_ZERO_00bbff08 (ELF 0xabff08).
 
+void valkyrie_glyph_unblur(void *sprite);  // lift/camp_settings_menu_port.cpp
+
 namespace {
 
 std::uint16_t read_u16(const unsigned char *p, unsigned long off) {
@@ -197,6 +199,8 @@ void char_data_set_order(unsigned char *self, int order) {
 std::uint64_t char_data_init(unsigned char *self, std::uint32_t code, void *parent, int order,
                              std::uint32_t font_type) {
     void *const tex = reinterpret_cast<void *>(lift_fcall(0x3b7224UL, font_type));
+    // A pooled glyph sprite that one of our labels blurred gets its own shader back (lift/camp_settings_menu_port.cpp).
+    if (void *reused = *reinterpret_cast<void **>(self + 0x10)) valkyrie_glyph_unblur(reused);
     if (*reinterpret_cast<void **>(self + 0x10) == nullptr) {
         void *sprite = operator_new__(0x4e0, reinterpret_cast<nothrow_t *>(&PTR_nothrow_00bc58f0));
         bool ok = false;

@@ -100,7 +100,8 @@ void lib_game_manager_set_game_view_mode(int param) {
     void *third = *reinterpret_cast<void **>(gameLayers + kGameLayerThirdOffset);
     float scale = float_at(&PTR_s_gameViewScale_00bc59c0);
 
-    lift_icall(vtable_slot(first, kVptrRefreshView), first);
+    // Both calls are setScale(float): the first one takes the scale that the original leaves in s0.
+    lift_icall(vtable_slot(first, kVptrRefreshView), first, scale);
     lift_icall(vtable_slot(first, kVptrSetOffset), first, offsetX, offsetY);
 
     lift_icall(vtable_slot(third, kVptrRefreshView), third, scale);

@@ -1,6 +1,10 @@
 #include "host_window.h"
 #include "vp_settings.h"
+#include "app_icon.h"
 
+#ifdef _WIN32
+#define SDL_MAIN_HANDLED  // main() is the program's own, not SDL2main's
+#endif
 #include <SDL.h>
 #include <SDL_syswm.h>
 
@@ -18,6 +22,10 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
+#elif defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 #endif
 
 // cocos2d::EventKeyboard::KeyCode values used by the game (cocos2d-x 3.x enum order). getKeyboardMask (ELF 0x3d4f24)
@@ -507,6 +515,29 @@ void ask_aspect() {
 
 }  // namespace
 
+bool host_message_box(bool error, const char *title, const std::string &text, bool ok_cancel) {
+    std::fprintf(stderr, "%s: %s\n", title, text.c_str());
+    // Headless runs and the launcher's imports (VALKYRIE_NO_DIALOGS) answer OK without asking.
+    if (std::getenv("VALKYRIE_FRAMES") != nullptr || std::getenv("VALKYRIE_NO_DIALOGS") != nullptr) return true;
+    SDL_MessageBoxButtonData buttons[2] = {};
+    buttons[0].buttonid = 1;
+    buttons[0].text = "OK";
+    buttons[0].flags = SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT;
+    buttons[1].buttonid = 0;
+    buttons[1].text = "Cancel";
+    buttons[1].flags = SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT;
+    if (!ok_cancel) buttons[0].flags |= SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT;
+    SDL_MessageBoxData box = {};
+    box.flags = error ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION;
+    box.title = title;
+    box.message = text.c_str();
+    box.numbuttons = ok_cancel ? 2 : 1;
+    box.buttons = buttons;
+    int hit = 1;
+    if (SDL_ShowMessageBox(&box, &hit) != 0) return true;
+    return hit == 1;
+}
+
 bool host_view_size(const std::string &choice, const std::string &resolution, bool windowed, HostViewSize *size) {
     std::string text = choice;
     if (text.empty()) {
@@ -646,6 +677,50 @@ void *create_picture_layer() {
     fit_picture();
     return g_picture_layer;
 }
+#elif defined(_WIN32)
+// The picture is drawn into its own child window, whose surface keeps the internal resolution (EGL_FIXED_SIZE_ANGLE in
+// src/game_main.cpp) and is stretched to the child's size. The child is kept centred in the picture's shape, with the
+// black window behind it as bars. It is disabled, so the mouse goes to the SDL window.
+HWND g_picture_hwnd = nullptr;
+
+HWND sdl_hwnd() {
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    return SDL_GetWindowWMInfo(g_window, &info) ? info.info.win.window : nullptr;
+}
+
+void fit_picture() {
+    if (g_picture_hwnd == nullptr) return;
+    RECT r;
+    if (!GetClientRect(GetParent(g_picture_hwnd), &r)) return;
+    const int ww = r.right, wh = r.bottom;
+    static int last_w = 0, last_h = 0;
+    if (ww <= 0 || wh <= 0 || (ww == last_w && wh == last_h)) return;
+    last_w = ww;
+    last_h = wh;
+    const double scale = std::min(static_cast<double>(ww) / g_surface_w, static_cast<double>(wh) / g_surface_h);
+    const int w = std::max(1, static_cast<int>(g_surface_w * scale + 0.5));
+    const int h = std::max(1, static_cast<int>(g_surface_h * scale + 0.5));
+    SetWindowPos(g_picture_hwnd, nullptr, (ww - w) / 2, (wh - h) / 2, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    InvalidateRect(GetParent(g_picture_hwnd), nullptr, TRUE);
+}
+
+void *create_picture_window() {
+    const HWND parent = sdl_hwnd();
+    if (parent == nullptr) return nullptr;
+    WNDCLASSA cls{};
+    cls.style = CS_OWNDC;
+    cls.lpfnWndProc = DefWindowProcA;
+    cls.hInstance = GetModuleHandleA(nullptr);
+    cls.lpszClassName = "ValkyriePicture";
+    RegisterClassA(&cls);
+    SetClassLongPtrA(parent, GCLP_HBRBACKGROUND, reinterpret_cast<LONG_PTR>(GetStockObject(BLACK_BRUSH)));
+    SetWindowLongPtrA(parent, GWL_STYLE, GetWindowLongPtrA(parent, GWL_STYLE) | WS_CLIPCHILDREN);
+    g_picture_hwnd = CreateWindowExA(WS_EX_NOPARENTNOTIFY, cls.lpszClassName, "", WS_CHILD | WS_VISIBLE | WS_DISABLED, 0,
+                                     0, g_surface_w, g_surface_h, parent, nullptr, cls.hInstance, nullptr);
+    fit_picture();
+    return g_picture_hwnd;
+}
 #else
 void fit_picture() {}
 #endif
@@ -656,6 +731,9 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
     // Controller buttons by position, not by label: BUTTON_A is always the south button and BUTTON_B the east one
     // (Nintendo pads otherwise swap them to match their printed letters). East = cancel / Back in the menus.
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
+#ifdef _WIN32
+    SDL_SetMainReady();
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return false;
@@ -664,9 +742,22 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
     Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
 #ifdef __APPLE__
     flags |= SDL_WINDOW_METAL;
+#elif defined(__linux__)
+    // Linux: SDL makes an OpenGL ES 2.0 context through the system EGL (X11 or Wayland alike); src/game_main.cpp
+    // create_context takes it over.
+    flags |= SDL_WINDOW_OPENGL;
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+    SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
 #endif
     int window_w = size.surface_w, window_h = size.surface_h;
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(_WIN32)
     // The window opens at the layout size whatever the internal resolution is (the layer scales the picture).
     // A picture larger than the desktop (32:9 on a laptop) opens in a smaller window of the same shape; the layer
     // scales it. Elsewhere the surface follows the window, so the window keeps the picture's size.
@@ -686,12 +777,31 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         return false;
     }
+#if !defined(_WIN32)  // Windows: SDL uses the program's own icon (win/valkyrie_game.rc), drawn for each size
+    {  // the app icon (taskbar, title bar, window switcher)
+        std::vector<std::uint8_t> rgba;
+        int w = 0, h = 0;
+        if (valkyrie_app_icon_rgba(&rgba, &w, &h)) {
+            if (SDL_Surface *icon = SDL_CreateRGBSurfaceWithFormatFrom(rgba.data(), w, h, 32, w * 4, SDL_PIXELFORMAT_RGBA32)) {
+                SDL_SetWindowIcon(g_window, icon);
+                SDL_FreeSurface(icon);
+            }
+        }
+    }
+#endif
     g_surface_w = size.surface_w;
     g_surface_h = size.surface_h;
 #ifdef __APPLE__
     // ANGLE's Metal backend takes a CAMetalLayer as the native window.
     g_metal_view = SDL_Metal_CreateView(g_window);
     *native_window = g_metal_view != nullptr ? create_picture_layer() : nullptr;
+#elif defined(__linux__)
+    SDL_GLContext gl = SDL_GL_CreateContext(g_window);
+    if (gl == nullptr || SDL_GL_MakeCurrent(g_window, gl) != 0) {
+        std::fprintf(stderr, "OpenGL ES 2.0 context failed: %s\n", SDL_GetError());
+        return false;
+    }
+    *native_window = g_window;  // the context is current: create_context reads its EGL display and surface
 #else
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
@@ -700,7 +810,7 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
         return false;
     }
 #if defined(_WIN32)
-    *native_window = info.info.win.window;
+    *native_window = create_picture_window();
 #else
     *native_window = reinterpret_cast<void *>(static_cast<uintptr_t>(info.info.x11.window));
 #endif

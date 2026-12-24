@@ -1,3 +1,4 @@
+#include "native_port/src/vp_settings.h"
 #include "native_port/audio/custom_ost.h"
 
 #include <sys/mman.h>
@@ -15,6 +16,8 @@
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
+#elif defined(__linux__)
+#include <unistd.h>
 #endif
 
 #include "native_port/lift/data_image.h"
@@ -68,13 +71,19 @@ std::string exe_dir() {
         std::string p(buf, static_cast<std::size_t>(n));
         return p.substr(0, p.find_last_of('/'));
     }
+#elif defined(_WIN32)
+    return lift_win_exe_dir();
 #endif
     return ".";
 }
 
+// The PS1 soundtrack imported into custom-bgm; [audio] ps1_music = false keeps the remaster's.
 const std::string &ost_dir() {
+    static const std::string none;
     static const std::string dir = custom_audio_folder("VALKYRIE_CUSTOM_BGM", "custom-bgm");
-    return dir;
+    bool on = true;
+    vp_settings_bool("audio.ps1_music", &on);
+    return on ? dir : none;
 }
 
 // The "key": "value" string pairs of a flat JSON object (nested objects are searched too); enough for a track map.
@@ -297,8 +306,8 @@ std::string custom_audio_folder(const char *env, const char *name) {
     }
     const std::string n(name);
     std::vector<std::string> candidates = {exe_dir() + "/" + n, exe_dir() + "/../Resources/" + n, n};
-#if defined(VALKYRIE_ASSET_ROOT)
-    candidates.push_back(std::string(VALKYRIE_ASSET_ROOT) + "/../../" + n);
+#if defined(VALKYRIE_DEV_ASSET_ROOT)
+    candidates.push_back(std::string(VALKYRIE_DEV_ASSET_ROOT) + "/../../" + n);
 #endif
     for (const std::string &c : candidates) {
         if (is_dir(c)) return c;

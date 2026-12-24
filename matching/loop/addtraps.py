@@ -1,7 +1,8 @@
 """Appends a trap to native_port/lift/trap_stubs.cpp for each undefined symbol in the last valkyrie_game link.
 C++ names in the linker output are demangled, so their mangled forms are recovered from `nm -u` of the objects."""
+import os
 import re, subprocess, glob
-R = '/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5'
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 log = open(R + '/matching/loop/work/build.log').read()
 undef = [m.group(1) for m in re.finditer(r'^  "(.+)", referenced from:', log, re.M)]
 plain = [n for n in undef if n.startswith('_') and '(' not in n]

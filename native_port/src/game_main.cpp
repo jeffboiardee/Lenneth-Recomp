@@ -12,19 +12,25 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <cstdlib>
 #include <exception>
 #include <string>
 #include <thread>
 #include <vector>
+#include <sys/stat.h>
 
 #include <jni.h>
 
 #include "data_image.h"
 #include "fn_table.h"
 #include "frame_pacer.h"
+#include "game_data.h"
 #include "host_window.h"
+#include "native_port/ps1/ps1_import.h"
 #include "native_port/ps1/ps1_sounds.h"
+#include "native_port/ps1/vp_disc.h"
+#include "user_paths.h"
 #include "native_port/audio/custom_ost.h"
 #include "native_port/audio/sound_mixer.h"
 #include "native_port/movie/movie_audio.h"
@@ -104,6 +110,9 @@ EGLint eglGetError(void);
 EGLSurface eglCreateWindowSurface(EGLDisplay display, EGLConfig config, void* native_window, const EGLint* attribs);
 EGLBoolean eglSwapBuffers(EGLDisplay display, EGLSurface surface);
 EGLBoolean eglSwapInterval(EGLDisplay display, EGLint interval);
+EGLDisplay eglGetDisplay(void* native);
+EGLDisplay eglGetCurrentDisplay(void);
+EGLSurface eglGetCurrentSurface(EGLint which);
 
 void glViewport(int x, int y, int w, int h);
 void glClearColor(float r, float g, float b, float a);
@@ -119,6 +128,14 @@ namespace {
 constexpr EGLenum kEglPlatformAngle = 0x3202;
 constexpr EGLAttrib kEglPlatformAngleType = 0x3203;
 constexpr EGLAttrib kEglPlatformAngleTypeMetal = 0x3489;
+constexpr EGLAttrib kEglPlatformAngleTypeD3D11 = 0x3208;
+constexpr EGLint kEglFixedSizeAngle = 0x3201;
+constexpr EGLint kEglTrue = 1;
+#if defined(_WIN32)
+constexpr EGLAttrib kEglPlatformType = kEglPlatformAngleTypeD3D11;
+#else
+constexpr EGLAttrib kEglPlatformType = kEglPlatformAngleTypeMetal;
+#endif
 constexpr EGLAttrib kEglPlatformAngleDeviceType = 0x3209;
 constexpr EGLAttrib kEglPlatformAngleDeviceTypeHardware = 0x320A;
 constexpr EGLint kEglNone = 0x3038;
@@ -179,14 +196,36 @@ Fn lifted_body(unsigned long vaddr) {
 EGLDisplay g_display = nullptr;
 EGLSurface g_surface = nullptr;
 
-// Creates the ANGLE GLES 2.0 context on a pbuffer (headless) or on the window's native handle.
+// Creates the ANGLE GLES 2.0 context on a pbuffer (headless) or on the window's native handle. Linux uses the system
+// EGL (Mesa or the GPU vendor's): SDL makes the window's context (host_window_open), headless runs a pbuffer on Mesa's
+// surfaceless display.
 bool create_context(void* native_window) {
+#if defined(__linux__)
+    if (native_window != nullptr) {
+        constexpr EGLint kEglDraw = 0x3059;
+        EGLDisplay current = eglGetCurrentDisplay();
+        EGLSurface current_surface = eglGetCurrentSurface(kEglDraw);
+        if (current == nullptr || current_surface == nullptr) {
+            std::fprintf(stderr, "no current EGL context from SDL\n");
+            return false;
+        }
+        g_display = current;
+        g_surface = current_surface;
+        eglSwapInterval(current, 1);
+        std::fprintf(stderr, "GLES 2.0 context ready (system EGL, window)\n");
+        return true;
+    }
+    constexpr EGLenum kEglPlatformSurfacelessMesa = 0x31DD;
+    EGLDisplay display = eglGetPlatformDisplay(kEglPlatformSurfacelessMesa, nullptr, nullptr);
+    if (display == nullptr) display = eglGetDisplay(nullptr);
+#else
     const EGLAttrib display_attribs[] = {
-        kEglPlatformAngleType, kEglPlatformAngleTypeMetal,
+        kEglPlatformAngleType, kEglPlatformType,
         kEglPlatformAngleDeviceType, kEglPlatformAngleDeviceTypeHardware,
         kEglNone,
     };
     EGLDisplay display = eglGetPlatformDisplay(kEglPlatformAngle, nullptr, display_attribs);
+#endif
     if (display == nullptr) {
         std::fprintf(stderr, "eglGetPlatformDisplay failed: 0x%x\n", eglGetError());
         return false;
@@ -220,7 +259,14 @@ bool create_context(void* native_window) {
     }
 
     const EGLint pbuffer_attribs[] = {kEglWidth, g_view_width, kEglHeight, g_view_height, kEglNone};
-    EGLSurface surface = native_window != nullptr ? eglCreateWindowSurface(display, config, native_window, nullptr)
+#if defined(_WIN32)
+    // The surface keeps the internal resolution; the picture window stretches it (fit_picture in src/host_window.cpp).
+    const EGLint window_attribs[] = {kEglFixedSizeAngle, kEglTrue, kEglWidth, g_view_width, kEglHeight, g_view_height,
+                                     kEglNone};
+#else
+    const EGLint* window_attribs = nullptr;
+#endif
+    EGLSurface surface = native_window != nullptr ? eglCreateWindowSurface(display, config, native_window, window_attribs)
                                                   : eglCreatePbufferSurface(display, config, pbuffer_attribs);
     if (surface == nullptr || !eglMakeCurrent(display, surface, surface, ctx)) {
         std::fprintf(stderr, "pbuffer/MakeCurrent failed: 0x%x\n", eglGetError());
@@ -282,6 +328,7 @@ void report_frame_pixels() {
 
 // VALKYRIE_DUMP_EVERY=N with VALKYRIE_DUMP_DIR=<dir> writes every Nth frame there as frame_<n>.ppm, at half size,
 // so one headless run shows a whole scene sequence. VALKYRIE_DUMP_FROM=<frame>: none before that frame.
+// VALKYRIE_DUMP_FULL=1 writes them at full size instead (screenshots, filter comparisons).
 extern "C" void valkyrie_dump_vram(const char *path);
 // VALKYRIE_DUMP_VRAM=1 also writes the emulated PS1 VRAM as vram_<n>.ppm at each of those frames.
 void dump_periodic_frame(int frame) {
@@ -300,11 +347,12 @@ void dump_periodic_frame(int frame) {
     }
     std::snprintf(path, sizeof path, "%s/frame_%06d.ppm", dir, frame);
     if (FILE* f = std::fopen(path, "wb"); f != nullptr) {
-        const int w = g_view_width / 2, h = g_view_height / 2;
+        static const int step = std::getenv("VALKYRIE_DUMP_FULL") != nullptr ? 1 : 2;
+        const int w = g_view_width / step, h = g_view_height / step;
         std::fprintf(f, "P6\n%d %d\n255\n", w, h);
         for (int y = h - 1; y >= 0; --y) {
             for (int x = 0; x < w; ++x) {
-                std::fwrite(&pixels[(static_cast<size_t>(y * 2) * g_view_width + x * 2) * 4], 1, 3, f);
+                std::fwrite(&pixels[(static_cast<size_t>(y * step) * g_view_width + x * step) * 4], 1, 3, f);
             }
         }
         std::fclose(f);
@@ -998,15 +1046,18 @@ void dispatch_key(int key, bool pressed) {
         }
     }
     // Controller Select / Share / Back / Minus (Alt, 16) while walking in the field opens the map screen like L2 (sent
-    // as Ctrl, 14): field pad modes 1 to 7 outside battles. The game opens the map screen only in dungeons. On the
-    // world map (free movement, mode 11) it starts Spiritual Concentration (sensing) like the west button (Square /
-    // Xbox X / Nintendo Y: the a key, 124).
+    // as Ctrl, 14): field pad modes 1 to 7 outside battles, unless the Skip button is shown (Select presses it then).
+    // The game opens the map screen only in dungeons. On the world map (free movement, mode 11) it starts Spiritual
+    // Concentration (sensing) like the west button (Square / Xbox X / Nintendo Y: the a key, 124).
     if (key == 16) {
         static int as = 0;  // the key the press went to (14 or 124), or 0
         if (pressed) {
             const int mode = pad_mode();
             as = 0;
-            if (!valkyrie_movie_playing() && pad_scene && mode >= 1 && mode <= 7 && battle_main() == nullptr) as = 14;
+            float sx = 0, sy = 0;  // a shown Skip button takes Select first (below), as in the opening scenes
+            if (!valkyrie_movie_playing() && pad_scene && mode >= 1 && mode <= 7 && battle_main() == nullptr &&
+                !skip_button_pos(&sx, &sy))
+                as = 14;
             if (!valkyrie_movie_playing() && world_map_nav()) as = 124;
         }
         if (as != 0) {
@@ -1404,8 +1455,8 @@ void trace_script(int frame) {
     static long last_battle = -2;
     unsigned char* bm = battle_main();
     const long battle = bm == nullptr ? -1 : (bm[0x1c8] | (*reinterpret_cast<int*>(bm + 0x1f4) << 1) |
-                                              ((*reinterpret_cast<void**>(bm + 0x70) != nullptr) << 2) | (long(*reinterpret_cast<int*>(bm + 0x1d8)) << 4) |
-                                              (long(*reinterpret_cast<int*>(bm + 0x68)) << 8) | (long(bm[0x202]) << 12) | (long(bm[0x204]) << 13));
+                                              ((*reinterpret_cast<void**>(bm + 0x70) != nullptr) << 2) | (static_cast<long>(*reinterpret_cast<int*>(bm + 0x1d8)) << 4) |
+                                              (static_cast<long>(*reinterpret_cast<int*>(bm + 0x68)) << 8) | (static_cast<long>(bm[0x202]) << 12) | (static_cast<long>(bm[0x204]) << 13));
     unsigned char* jp = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xb1e3a8));
     static int last_jp = -1;
     int jpv = -1;
@@ -1576,14 +1627,16 @@ void run_scripted_input(const std::vector<ScriptedInput>& script, int frame) {
     if (any_right) on_right_stick(stick[2], stick[3]);
 }
 
+// A window unless the run is headless: --headless, VALKYRIE_WINDOW=0, or VALKYRIE_FRAMES (the test runs) without
+// --window / VALKYRIE_WINDOW=1. Started plainly (by the launcher, a double-click) the game opens its window.
 bool windowed_from_args(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) == "--window") {
-            return true;
-        }
+        const std::string a = argv[i];
+        if (a == "--window") return true;
+        if (a == "--headless") return false;
     }
-    const char* env = std::getenv("VALKYRIE_WINDOW");
-    return env != nullptr && *env != '\0' && *env != '0';
+    if (const char* env = std::getenv("VALKYRIE_WINDOW"); env != nullptr && *env != '\0') return *env != '0';
+    return std::getenv("VALKYRIE_FRAMES") == nullptr;
 }
 
 }  // namespace
@@ -1614,7 +1667,14 @@ bool valkyrie_field_select_scene(bool* keys_in_use) {
 #include <csignal>
 #include <unistd.h>
 #include <dlfcn.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#else
 #include <sys/ucontext.h>
+#endif
 // The crash report also goes to crash.log beside the saves (VALKYRIE_SAVE_DIR, or on macOS ~/Library/Application
 // Support/ValkyrieProfileRecomp), so a crash in a game started from Finder can be reported. Set before the handler.
 char g_crash_log_path[1024] = {};
@@ -1629,6 +1689,10 @@ static long long process_footprint() {
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&vm), &count) == KERN_SUCCESS)
         return static_cast<long long>(vm.phys_footprint);
+#elif defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS_EX pmc{};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof pmc))
+        return static_cast<long long>(pmc.WorkingSetSize);
 #endif
     return 0;
 }
@@ -1688,6 +1752,97 @@ static void memory_monitor_start() {
     }).detach();
 }
 
+#ifdef _WIN32
+static void crash_print(int fd, const char* format, ...) {
+    char line[512];
+    va_list ap;
+    va_start(ap, format);
+    const int n = std::vsnprintf(line, sizeof line, format, ap);
+    va_end(ap);
+    if (n > 0) write(fd, line, static_cast<unsigned>(std::min<int>(n, sizeof line - 1)));
+}
+
+static void crash_report(int fd, unsigned long code, const EXCEPTION_RECORD* rec, const CONTEXT* ctx) {
+    if (lift_fatal_note[0] != '\0') crash_print(fd, "%s\n", lift_fatal_note);
+    long live = 0;
+    long long decoded = 0, reserved = 0;
+    valkyrie::audio::custom_audio_stats(&live, &decoded, &reserved);
+    crash_print(fd, "memory: frame=%d footprint=%lldMB audio_buffers=%ld decoded=%lldMB reserved=%lldMB\n", g_frame_no,
+                process_footprint() >> 20, live, decoded >> 20, reserved >> 20);
+#if defined(_M_ARM64) || defined(__aarch64__)
+#define VALKYRIE_CTX_PC Pc
+#define VALKYRIE_CTX_SP Sp
+#else
+#define VALKYRIE_CTX_PC Rip
+#define VALKYRIE_CTX_SP Rsp
+#endif
+    if (rec != nullptr && ctx != nullptr) {
+        crash_print(fd, "crash: code=%#x addr=%p pc=%p sp=%p\n", static_cast<unsigned>(code),
+                    rec->NumberParameters > 1 ? reinterpret_cast<void*>(rec->ExceptionInformation[1]) : nullptr,
+                    reinterpret_cast<void*>(ctx->VALKYRIE_CTX_PC), reinterpret_cast<void*>(ctx->VALKYRIE_CTX_SP));
+        // Unwind from the faulting frame, not from this handler.
+        void* frames[64];
+        int n = 0;
+        CONTEXT c = *ctx;
+        while (n < 64 && c.VALKYRIE_CTX_PC != 0) {
+            frames[n++] = reinterpret_cast<void*>(c.VALKYRIE_CTX_PC);
+            DWORD64 base = 0;
+            const PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(c.VALKYRIE_CTX_PC, &base, nullptr);
+            if (fn == nullptr) break;
+            void* data = nullptr;
+            DWORD64 frame = 0;
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.VALKYRIE_CTX_PC, fn, &c, &data, &frame, nullptr);
+        }
+        backtrace_symbols_fd(frames, n, fd);
+    } else {
+        crash_print(fd, "crash: abort\n");
+        void* frames[64];
+        backtrace_symbols_fd(frames, backtrace(frames, 64), fd);
+    }
+}
+
+static void crash_report_everywhere(unsigned long code, const EXCEPTION_RECORD* rec, const CONTEXT* ctx) {
+    crash_report(2, code, rec, ctx);
+    if (g_crash_log_path[0] != '\0') {
+        const int fd = open(g_crash_log_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd >= 0) {
+            crash_report(fd, code, rec, ctx);
+            close(fd);
+        }
+    }
+}
+
+static LONG WINAPI crash_exception_filter(EXCEPTION_POINTERS* p) {
+    crash_report_everywhere(p->ExceptionRecord->ExceptionCode, p->ExceptionRecord, p->ContextRecord);
+    TerminateProcess(GetCurrentProcess(), 139);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static void crash_abort_handler(int) {
+    crash_report_everywhere(0, nullptr, nullptr);
+    TerminateProcess(GetCurrentProcess(), 134);
+}
+
+static void install_crash_handler() {
+    ULONG guarantee = 1 << 16;  // room for the report after a stack overflow
+    SetThreadStackGuarantee(&guarantee);
+    SetUnhandledExceptionFilter(crash_exception_filter);
+    std::signal(SIGABRT, crash_abort_handler);
+}
+
+// The save folder: every part of the port looks at VALKYRIE_SAVE_DIR first, so it is set here when the player has not.
+static void set_default_save_dir() {
+    if (const char* d = std::getenv("VALKYRIE_SAVE_DIR"); d != nullptr && *d != '\0') return;
+    const char* appdata = std::getenv("APPDATA");
+    if (appdata == nullptr || *appdata == '\0') return;
+    std::string dir = std::string(appdata) + "/ValkyrieProfileRecomp";
+    for (char& c : dir) {
+        if (c == '\\') c = '/';
+    }
+    CreateDirectoryA(dir.c_str(), nullptr);
+    _putenv_s("VALKYRIE_SAVE_DIR", dir.c_str());
+}
+#else
 static void crash_report(int fd, int sig, siginfo_t* info, ucontext_t* uc) {
     if (lift_fatal_note[0] != '\0') dprintf(fd, "%s\n", lift_fatal_note);
     {
@@ -1698,15 +1853,32 @@ static void crash_report(int fd, int sig, siginfo_t* info, ucontext_t* uc) {
         dprintf(fd, "memory: frame=%d footprint=%lldMB audio_buffers=%ld decoded=%lldMB reserved=%lldMB\n", g_frame_no,
                 process_footprint() >> 20, live, decoded >> 20, reserved >> 20);
     }
-    dprintf(fd, "crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr, (void*)uc->uc_mcontext->__ss.__pc,
-            (void*)uc->uc_mcontext->__ss.__lr);
+#if defined(__APPLE__)
+    void* const pc = (void*)uc->uc_mcontext->__ss.__pc;
+    void* const lr = (void*)uc->uc_mcontext->__ss.__lr;
+#elif defined(__aarch64__)
+    void* const pc = (void*)uc->uc_mcontext.pc;
+    void* const lr = (void*)uc->uc_mcontext.regs[30];
+#elif defined(__x86_64__)
+    void* const pc = (void*)uc->uc_mcontext.gregs[REG_RIP];
+    void* const lr = nullptr;  // no link register; the backtrace below has the callers
+#else
+    void* const pc = nullptr;
+    void* const lr = nullptr;
+#endif
+    dprintf(fd, "crash: sig=%d addr=%p pc=%p lr=%p\n", sig, info->si_addr, pc, lr);
+#if defined(__APPLE__)
     for (int i = 0; i < 29; ++i) dprintf(fd, "  x%d=%#llx%s", i, uc->uc_mcontext->__ss.__x[i], (i % 4 == 3) ? "\n" : "");
+#elif defined(__aarch64__)
+    for (int i = 0; i < 29; ++i)
+        dprintf(fd, "  x%d=%#llx%s", i, (unsigned long long)uc->uc_mcontext.regs[i], (i % 4 == 3) ? "\n" : "");
+#endif
     dprintf(fd, "\n");
     Dl_info di;
-    if (dladdr((void*)uc->uc_mcontext->__ss.__pc, &di) && di.dli_sname)
-        dprintf(fd, "  pc sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__pc - (char*)di.dli_saddr));
-    if (dladdr((void*)uc->uc_mcontext->__ss.__lr, &di) && di.dli_sname)
-        dprintf(fd, "  lr sym=%s + %ld\n", di.dli_sname, (long)((char*)uc->uc_mcontext->__ss.__lr - (char*)di.dli_saddr));
+    if (pc != nullptr && dladdr(pc, &di) && di.dli_sname)
+        dprintf(fd, "  pc sym=%s + %ld\n", di.dli_sname, (long)((char*)pc - (char*)di.dli_saddr));
+    if (lr != nullptr && dladdr(lr, &di) && di.dli_sname)
+        dprintf(fd, "  lr sym=%s + %ld\n", di.dli_sname, (long)((char*)lr - (char*)di.dli_saddr));
     void* frames[64];
     int n = backtrace(frames, 64);
     backtrace_symbols_fd(frames, n, fd);
@@ -1724,6 +1896,24 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ctx) {
     }
     _exit(128 + sig);
 }
+
+static void install_crash_handler() {
+    // Run the crash handler on its own stack so a stack overflow (runaway recursion in lifted code) still reports.
+    static unsigned char crash_stack[1 << 18];
+    stack_t alt{};
+    alt.ss_sp = crash_stack;
+    alt.ss_size = sizeof(crash_stack);
+    sigaltstack(&alt, nullptr);
+    struct sigaction sa{};
+    sa.sa_sigaction = crash_signal_handler;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigaction(SIGSEGV, &sa, nullptr);
+    sigaction(SIGBUS, &sa, nullptr);
+    sigaction(SIGILL, &sa, nullptr);
+    sigaction(SIGTRAP, &sa, nullptr);
+    sigaction(SIGABRT, &sa, nullptr);
+}
+#endif
 
 // Disc images dropped on the window: the PS1 sound import runs on a worker thread (it takes about a minute) and the
 // window title reports it; the sounds are used as soon as it ends.
@@ -1747,7 +1937,7 @@ void on_files_dropped(const std::vector<std::string>& paths) {
     std::thread([paths] {
         const std::string cache = valkyrie::ps1::default_cache_path();
         const valkyrie::ps1::ImportStats st = valkyrie::ps1::import_sounds(
-            paths, std::string(VALKYRIE_ASSET_ROOT) + "/soundData.cpk", cache,
+            paths, valkyrie_asset_root() + "/soundData.cpk", cache,
             [](const std::string& line) { std::fprintf(stderr, "[ps1] %s\n", line.c_str()); });
         if (!st.error.empty()) {
             std::fprintf(stderr, "[ps1] import failed: %s\n", st.error.c_str());
@@ -1795,28 +1985,81 @@ void update_ps1_title(bool windowed) {
 // --import-ps1 <disc image>...: reads the sound effects from the player's own PS1 discs (.cue / .bin / .iso, one or
 // both discs) into the save folder's cache, which the mixer then plays in place of the Android release's HCA files
 // (ps1/ps1_sounds.h). Prints a summary; returns the process exit code.
-int run_ps1_import(const std::vector<std::string>& images) {
-    if (images.empty()) {
-        std::fprintf(stderr, "usage: valkyrie_game --import-ps1 <disc 1 image> [<disc 2 image>]\n"
-                             "  images: .cue (with its .bin), .bin or .iso of Valkyrie Profile (PS1)\n");
+// --import-ps1 [--sfx] [--music] [--voices] [--overwrite] [--jobs N] <disc image>...: renders audio from the player's
+// own PS1 discs into the custom audio folders (ps1/ps1_import.h), then exits. Each image's release (US / Japan) and
+// disc number are read from the disc. With no part named, only the sound effects are imported. Progress goes to
+// stdout as "progress <0..1> <text>" lines for the launcher, and the result as "result <text>" lines.
+int run_ps1_import(const std::vector<std::string>& args) {
+    valkyrie::ps1::ImportOptions o;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--sfx") o.sound_effects = true;
+        else if (a == "--music") o.music = true;
+        else if (a == "--voices") o.japanese_voices = true;
+        else if (a == "--overwrite") o.overwrite = true;
+        else if (a == "--jobs" && i + 1 < args.size()) o.jobs = std::atoi(args[++i].c_str());
+        else {
+            valkyrie::ps1::VpDisc disc;
+            if (!disc.open(a)) {
+                std::fprintf(stdout, "result %s: %s\n", a.c_str(), disc.error().c_str());
+                continue;
+            }
+            (disc.region() == valkyrie::ps1::Region::kJapan ? o.jp_discs : o.us_discs).push_back(a);
+            std::fprintf(stdout, "progress 0 %s: %s disc %d\n", a.c_str(),
+                         disc.region() == valkyrie::ps1::Region::kJapan ? "Japanese" : "US", disc.disc_number());
+        }
+    }
+    if (!o.sound_effects && !o.music && !o.japanese_voices) o.sound_effects = true;
+    if (o.us_discs.empty() && o.jp_discs.empty()) {
+        std::fprintf(stderr, "usage: valkyrie_game --import-ps1 [--sfx] [--music] [--voices] [--overwrite] <disc image>...\n"
+                             "  images: .cue (with its .bin), .bin, .iso or .chd of Valkyrie Profile (PS1, US or Japan)\n");
+        std::fprintf(stdout, "result no Valkyrie Profile disc image given\n");
         return 2;
     }
-    const std::string cache = valkyrie::ps1::default_cache_path();
-    const valkyrie::ps1::ImportStats st = valkyrie::ps1::import_sounds(
-        images, std::string(VALKYRIE_ASSET_ROOT) + "/soundData.cpk", cache,
-        [](const std::string& line) { std::fprintf(stderr, "[ps1] %s\n", line.c_str()); });
-    if (!st.error.empty()) {
-        std::fprintf(stderr, "[ps1] import failed: %s\n", st.error.c_str());
-        return 1;
-    }
-    std::fprintf(stderr,
-                 "[ps1] %d sounds come from PS1 files; %d found on these discs; %d imported, %d left as they are "
-                 "(they differ from the PS1 original)\n[ps1] saved to %s\n",
-                 st.pairs, st.found, st.replaced, st.rejected, cache.c_str());
-    return 0;
+    auto folder = [](const char* env, const char* name) {
+        const char* e = std::getenv(env);
+        if (e != nullptr && *e != '\0') return std::string(e);
+        const char* save = std::getenv("VALKYRIE_SAVE_DIR");
+        return std::string(save != nullptr && *save != '\0' ? save : ".") + "/" + name;
+    };
+    o.sfx_folder = folder("VALKYRIE_CUSTOM_SFX", "custom-sfx");
+    o.bgm_folder = folder("VALKYRIE_CUSTOM_BGM", "custom-bgm");
+    o.undub_folder = folder("VALKYRIE_CUSTOM_UNDUB", "custom-undub");
+    o.sound_cpk = valkyrie_asset_root() + "/soundData.cpk";
+    o.sound_cache = valkyrie::ps1::default_cache_path();
+    std::vector<std::string> summary;
+    const bool ok = valkyrie::ps1::run_import(o, [](double f, const std::string& line) {
+        std::fprintf(stdout, "progress %.4f %s\n", f, line.c_str());
+        std::fflush(stdout);
+    }, &summary);
+    for (const std::string& line : summary) std::fprintf(stdout, "result %s\n", line.c_str());
+    std::fflush(stdout);
+    return ok ? 0 : 1;
 }
 
 int main(int argc, char** argv) {
+    valkyrie_apply_paths();  // portable install, or the player's data folder (src/user_paths.h)
+#ifdef _WIN32
+    set_default_save_dir();
+    std::setvbuf(stderr, nullptr, _IONBF, 0);
+#elif defined(__linux__)
+    // Linux: saves in $XDG_DATA_HOME/ValkyrieProfileRecomp (~/.local/share/ValkyrieProfileRecomp), the save code's
+    // VALKYRIE_SAVE_DIR set here when the player has not (it falls back to the macOS folder otherwise).
+    if (const char* d = std::getenv("VALKYRIE_SAVE_DIR"); d == nullptr || *d == '\0') {
+        std::string base;
+        if (const char* x = std::getenv("XDG_DATA_HOME"); x != nullptr && *x != '\0') {
+            base = x;
+        } else if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0') {
+            base = std::string(home) + "/.local/share";
+        }
+        if (!base.empty()) {
+            ::mkdir(base.c_str(), 0755);
+            const std::string dir = base + "/ValkyrieProfileRecomp";
+            ::mkdir(dir.c_str(), 0755);
+            ::setenv("VALKYRIE_SAVE_DIR", dir.c_str(), 0);
+        }
+    }
+#endif
     // VALKYRIE_DUMP_FNTABLE=<file>: write every registered code address (one hex vaddr per line) and exit.
     // Used to check that translated code never calls an address with no host function.
     if (const char* path = std::getenv("VALKYRIE_DUMP_FNTABLE"); path != nullptr && *path != '\0') {
@@ -1835,23 +2078,16 @@ int main(int argc, char** argv) {
             dir = std::string(home) + "/Library/Application Support/ValkyrieProfileRecomp";
 #endif
         }
-        if (!dir.empty()) std::snprintf(g_crash_log_path, sizeof g_crash_log_path, "%s/crash.log", dir.c_str());
+        // crash.log and memory.log go in <save folder>/logs, beside game.log (the output the launcher keeps).
+        if (!dir.empty()) {
+            dir += "/logs";
+            std::error_code ec;
+            std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
+            std::snprintf(g_crash_log_path, sizeof g_crash_log_path, "%s/crash.log", dir.c_str());
+        }
         memory_monitor_start();
     }
-    // Run the crash handler on its own stack so a stack overflow (runaway recursion in lifted code) still reports.
-    static unsigned char crash_stack[1 << 18];
-    stack_t alt{};
-    alt.ss_sp = crash_stack;
-    alt.ss_size = sizeof(crash_stack);
-    sigaltstack(&alt, nullptr);
-    struct sigaction sa{};
-    sa.sa_sigaction = crash_signal_handler;
-    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
-    sigaction(SIGSEGV, &sa, nullptr);
-    sigaction(SIGBUS, &sa, nullptr);
-    sigaction(SIGILL, &sa, nullptr);
-    sigaction(SIGTRAP, &sa, nullptr);
-    sigaction(SIGABRT, &sa, nullptr);
+    install_crash_handler();
 
     // host_symbols.cpp (auto-generated by lift_boot.py's PLT-import scan) mis-binds vaddr 0x3214d4
     // to the host libc exit() function: the generator matched by the short demangled name "exit",
@@ -1865,10 +2101,13 @@ int main(int argc, char** argv) {
     // this the scene switch from the logo scene to the title scene called exit() with a garbage status (rc=48).
     lift_fn_table()[0x31933cUL] = reinterpret_cast<void*>(+[](void*) {});
 
+    std::fprintf(stderr, "Lenneth Recomp %s\n", VALKYRIE_VERSION_STRING);
     const bool windowed = windowed_from_args(argc, argv);
-    const char* image_path = LIFT_DATA_IMAGE_PATH;
-    std::vector<std::string> ps1_images;  // --import-ps1 <disc image>...: import the PS1 sound effects, then exit
+    std::string image_arg;  // a data image given on the command line (developer use)
+    std::vector<std::string> apk_args;  // APK files or folders to import the game data from (also files dropped on it)
+    std::vector<std::string> ps1_images;  // --import-ps1 [options] <disc image>...: import PS1 audio, then exit
     bool import_ps1 = false;
+    bool import_only = false;  // --import-only: import the game data from the APKs given, then exit (the launcher)
     std::string aspect;      // --aspect <auto|W:H>: this run only; empty = the saved choice
     std::string resolution;  // --resolution <height>: likewise
     for (int i = 1; i < argc; ++i) {
@@ -1877,6 +2116,8 @@ int main(int argc, char** argv) {
             ps1_images.push_back(arg);
         } else if (arg == "--import-ps1") {
             import_ps1 = true;
+        } else if (arg == "--import-only") {
+            import_only = true;
         } else if (arg == "--aspect" && i + 1 < argc) {
             aspect = argv[++i];
         } else if (arg.rfind("--aspect=", 0) == 0) {
@@ -1885,8 +2126,10 @@ int main(int argc, char** argv) {
             resolution = argv[++i];
         } else if (arg.rfind("--resolution=", 0) == 0) {
             resolution = arg.substr(13);
-        } else if (arg != "--window") {
-            image_path = argv[i];
+        } else if (valkyrie_is_apk_arg(arg)) {
+            apk_args.push_back(arg);
+        } else if (arg != "--window" && arg != "--headless") {
+            image_arg = arg;
         }
     }
     HostViewSize view;
@@ -1896,6 +2139,16 @@ int main(int argc, char** argv) {
     g_view_width = view.surface_w;
     g_view_height = view.surface_h;
     g_view_scale = static_cast<float>(view.surface_h) / view.layout_h;
+    if (image_arg.empty() && !valkyrie_prepare_game_data(apk_args)) {
+        if (import_only) std::fprintf(stdout, "result the game data was not imported (see the log)\n");
+        return 1;
+    }
+    if (import_only) {
+        std::fprintf(stdout, "result game data ready in %s\n", valkyrie_asset_root().c_str());
+        return 0;
+    }
+    const std::string image = image_arg.empty() ? valkyrie_data_image_path() : image_arg;
+    const char* image_path = image.c_str();
     if (lift_data_load(image_path) != 0) {
         std::fprintf(stderr, "failed to load data image: %s\n", image_path);
         return 1;

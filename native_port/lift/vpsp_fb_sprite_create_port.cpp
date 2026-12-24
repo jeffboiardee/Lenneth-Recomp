@@ -34,7 +34,9 @@ Filter filter_setting() {
   if (v == "nearest") return Filter::kNearest;
   // 2xsai / eagle2x / hq2x shape the PS1 textures (lift/ps1_texture_filter_port.cpp); the stretch stays bilinear.
   if (v == "2xsai" || v == "eagle2x" || v == "hq2x") return Filter::kBilinear;
-  std::fprintf(stderr, "vp-settings: display.filter \"%s\" unknown, using bilinear\n", v.c_str());
+  static std::string warned;
+  if (warned != v) std::fprintf(stderr, "vp-settings: display.filter \"%s\" unknown, using bilinear\n", v.c_str());
+  warned = v;
   return Filter::kBilinear;
 }
 
@@ -85,6 +87,47 @@ void use_sharp_shader(Sprite *sprite, int tex_w, int tex_h, float scale_x, float
   }
   // cocos2d::Node::setGLProgram(GLProgram*): wraps it in a GLProgramState the sprite keeps.
   reinterpret_cast<void (*)(void *, void *)>(lift_resolve(0x6ff680UL))(sprite, program);
+}
+
+// The PS1 picture sprite, kept (retained) so a Filtering & Scaling change from the menu applies at once: its texture's
+// GL filter and, for "sharp", its shader. The sprite's own GLProgramState is kept to go back from "sharp".
+struct FbSprite {
+  Sprite *sprite = nullptr;
+  Texture2D *tex = nullptr;
+  void *default_state = nullptr;  // cocos2d::GLProgramState (retained)
+  int fb_w = 0, fb_h = 0;
+  unsigned disp_w = 0, disp_h = 0;
+  unsigned char linear_params[16] = {};  // the original's texture parameters (GL_LINEAR)
+  Filter applied = Filter::kBilinear;
+} g_fb;
+
+void ref_retain(void *r) { reinterpret_cast<void (*)(void *)>(lift_resolve(0x74f464UL))(r); }
+void ref_release(void *r) { reinterpret_cast<void (*)(void *)>(lift_resolve(0x74f474UL))(r); }
+unsigned ref_count(void *r) { return reinterpret_cast<unsigned (*)(void *)>(lift_resolve(0x74f4c8UL))(r); }
+
+void fb_forget() {
+  if (g_fb.default_state != nullptr) ref_release(g_fb.default_state);
+  if (g_fb.sprite != nullptr) ref_release(g_fb.sprite);
+  g_fb = FbSprite{};
+}
+
+void fb_apply(Filter filter) {
+  unsigned char params[16];
+  std::memcpy(params, g_fb.linear_params, sizeof params);
+  if (filter == Filter::kNearest) {
+    const unsigned nearest[2] = {0x2600, 0x2600};  // GL_NEAREST min / mag (the original: GL_LINEAR)
+    std::memcpy(params, nearest, sizeof nearest);
+  }
+  cocos2d_Texture2D_setTexParameters(g_fb.tex, reinterpret_cast<_TexParams *>(params));
+  if (filter == Filter::kSharp) {
+    const float view = valkyrie_view_scale();
+    use_sharp_shader(g_fb.sprite, g_fb.fb_w, g_fb.fb_h, view * 1280.0f / static_cast<float>(g_fb.disp_w),
+                     view * 720.0f / static_cast<float>(g_fb.disp_h));
+  } else if (g_fb.applied == Filter::kSharp && g_fb.default_state != nullptr) {
+    // cocos2d::Node::setGLProgramState(GLProgramState*): back to the sprite's own shader.
+    reinterpret_cast<void (*)(void *, void *)>(lift_resolve(0x6ff624UL))(g_fb.sprite, g_fb.default_state);
+  }
+  g_fb.applied = filter;
 }
 
 void *vtable_slot(void *obj, unsigned long offset) {
@@ -147,11 +190,8 @@ Sprite *vpsp_cocos_disp_frame_buffer_sprite_create_impl(bool use_rgb) {
   std::memcpy(tex_params, reinterpret_cast<void *>(&_DAT_009ca830), 8);
   std::memcpy(tex_params + 8, reinterpret_cast<void *>(&_UNK_009ca838), 8);
   const Filter filter = filter_setting();
-  if (filter == Filter::kNearest) {
-    const unsigned nearest[2] = {0x2600, 0x2600};  // GL_NEAREST min / mag (the original: GL_LINEAR)
-    std::memcpy(tex_params, nearest, sizeof nearest);
-  }
-  cocos2d_Texture2D_setTexParameters(tex, reinterpret_cast<_TexParams *>(tex_params));
+  fb_forget();
+  std::memcpy(g_fb.linear_params, tex_params, sizeof tex_params);
 
   auto *sprite = reinterpret_cast<Sprite *>(lift_new(0x4e0));
   cocos2d_Sprite_Sprite(sprite);
@@ -171,11 +211,17 @@ Sprite *vpsp_cocos_disp_frame_buffer_sprite_create_impl(bool use_rgb) {
   lift_icall(vtable_slot(sprite, 0x90), sprite, 1280.0f / static_cast<float>(fb_disp_w),
              720.0f / static_cast<float>(fb_disp_h));
   lift_icall(vtable_slot(sprite, 0x138), sprite, lift_load(&PTR_ANCHOR_TOP_LEFT_00bc52e0, 0, 8));
-  if (filter == Filter::kSharp) {
-    const float view = valkyrie_view_scale();
-    use_sharp_shader(sprite, fb_w, fb_h, view * 1280.0f / static_cast<float>(fb_disp_w),
-                     view * 720.0f / static_cast<float>(fb_disp_h));
-  }
+  g_fb.sprite = sprite;
+  g_fb.tex = tex;
+  g_fb.fb_w = fb_w;
+  g_fb.fb_h = fb_h;
+  g_fb.disp_w = fb_disp_w;
+  g_fb.disp_h = fb_disp_h;
+  ref_retain(sprite);
+  // cocos2d::Node::getGLProgramState() const.
+  g_fb.default_state = reinterpret_cast<void *(*)(void *)>(lift_resolve(0x6ff61cUL))(sprite);
+  if (g_fb.default_state != nullptr) ref_retain(g_fb.default_state);
+  fb_apply(filter);
   static bool logged = false;
   if (!logged) {
     logged = true;
@@ -186,6 +232,22 @@ Sprite *vpsp_cocos_disp_frame_buffer_sprite_create_impl(bool use_rgb) {
 }
 
 }  // namespace
+
+// Every frame, from valkyrie_settings_frame (lift/vp_settings_game_port.cpp): a Filtering & Scaling change applies at
+// once. The sprite is let go when only this file still holds it (its scene dropped it).
+void valkyrie_fb_filter_frame() {
+  if (g_fb.sprite == nullptr) return;
+  if (ref_count(g_fb.sprite) <= 1) {
+    fb_forget();
+    return;
+  }
+  const Filter filter = filter_setting();
+  if (filter != g_fb.applied) {
+    fb_apply(filter);
+    std::fprintf(stderr, "display: filter now %s\n",
+                 filter == Filter::kNearest ? "nearest" : filter == Filter::kSharp ? "sharp" : "bilinear");
+  }
+}
 
 // Callers in other generated files (bootpspScene::update) invoke this directly by its decompiled
 // C++ symbol name (via a typed prototype, since a body now exists), not through the generic

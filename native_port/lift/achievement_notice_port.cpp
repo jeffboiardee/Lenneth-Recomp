@@ -1,0 +1,179 @@
+// Achievement notices: "Achievement unlocked: ..." in the bottom-centre "Auto saving" bar (hidden in this port as the
+// game's autosave mark).
+//
+// A notice is our own copy of the field's autosave mark (FieldScene::init, ELF 0x31c078, FieldScene +0x20): SSAE
+// "vpad_autosave" from SSBP 6 (vpad.ssbp; parts vpad_autosave_bg / _icon / _txt), its animation added and selected
+// (ChangeAnime(0, false)), at (640, 360), here on the game layer's node so it lives across scenes. Its text art and
+// save icon are hidden and our text drawn on the bar (StInfoSSAE::AddFont / SetString, through
+// valkyrie_label_button_ex). Shown as the field shows the mark (SetDisp(true), Play(true)) for kShowFrames, then
+// hidden; notices that come together are shown one after another.
+//
+// options.achievement_notice in vp-settings.ini (Options > Display & Voices > Achievement Notices) switches them off.
+// VALKYRIE_TEST_NOTICE=<frame>:<text> (tests) shows one at that frame of the settings hook.
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <string>
+
+#include "native_port/lift/data_image.h"
+#include "native_port/lift/engine_stubs.h"
+#include "native_port/lift/fn_table.h"
+#include "native_port/lift/ghidra_shim.h"
+#include "native_port/src/vp_settings.h"
+
+int valkyrie_label_button_ex(void *btn, const char *anchor, const char *hide, const char *text, int size, unsigned colour,
+                             bool edge, unsigned shadow, int align, int dx, int dy, bool drop_shadow);
+void valkyrie_hide_part(void *btn, const char *part);
+extern "C" void CSprSSBP_StInfoSSAE_SetString(long, const char *, ...);
+
+namespace {
+
+constexpr unsigned long kSetDisp = 0x2e7670UL;      // StInfoSSAE::SetDisp(bool)
+constexpr unsigned long kSetScale = 0x2e7658UL;     // StInfoSSAE::SetScale(float, float)
+constexpr unsigned long kChangeAnime = 0x2e5dacUL;  // StInfoSSAE::ChangeAnime(int, bool)
+constexpr unsigned long kCssbpManagerCtor = 0x2e3b88UL;
+constexpr unsigned long kGetSsbp = 0x2e3ee0UL;
+constexpr unsigned long kCreateSsae = 0x2e5280UL;
+constexpr unsigned long kAddAnime = 0x2e5940UL;
+constexpr unsigned long kSetPrio = 0x2e7644UL;
+constexpr unsigned long kSetPos = 0x2e5d8cUL;
+constexpr unsigned long kSetFrame = 0x2e7630UL;     // StInfoSSAE::SetFrame(int)
+constexpr unsigned long kAdjustFrame = 0x2e4864UL;  // StInfoSSAE::adjustFrame()
+constexpr unsigned long kPlay = 0x2e74d0UL;         // StInfoSSAE::Play(bool)
+
+// The bar's own text art and save icon (hidden: our text takes their place) and the part our text is anchored to.
+const char *const kTextArt = "vpad_autosave_txt";
+const char *const kIcon = "vpad_autosave_icon";
+const char *const kBackground = "vpad_autosave_bg";
+const char *const kAnchor = "part_1";
+constexpr int kFontSize = 24;
+constexpr unsigned kColour = 0xffffffffu;
+constexpr int kShowFrames = 180;  // how long a notice shows (game frames)
+// The bar is sized for "Auto saving": it is stretched across to fit the text (about kCharWidth design pixels a
+// character at kFontSize) with the text squeezed back by the same factor, so only the bar widens.
+constexpr float kCharWidth = 11.5f, kBarWidth = 300.0f;
+
+template <typename T>
+T *got(unsigned long vaddr) {
+    return *reinterpret_cast<T **>(&LIFT_DATA_AT(vaddr));
+}
+
+const bool g_trace = std::getenv("VALKYRIE_TRACE_NOTICE") != nullptr;
+std::deque<std::string> g_queue;
+void *g_bar = nullptr;    // the bar: its background only, stretched to fit the text
+void *g_label = nullptr;  // a second copy, unstretched, every part hidden: carries our text
+int g_text = -1;          // our text slot on g_label
+int g_wait = 0;           // frames until the notice shown is hidden and the next may play
+
+void dump_parts(const void *ssae) {
+    const auto *b = static_cast<const unsigned char *>(ssae);
+    int n = 0;
+    std::memcpy(&n, b + 0x4c8, 4);
+    std::fprintf(stderr, "notice: bar parts:");
+    for (int k = 0; k < n && k < 64; ++k) {
+        const char *name = nullptr;
+        std::memcpy(&name, b + 0x4d0 + 8 * k, sizeof name);
+        std::fprintf(stderr, " %s", name != nullptr ? name : "-");
+    }
+    std::fprintf(stderr, "\n");
+}
+
+// A copy of the autosave mark on the game layer's node (the game layer exists from the first scene on), hidden.
+void *make_mark(int prio) {
+    unsigned char *game_layer = got<unsigned char>(0xac4868);  // s_game_layer
+    if (game_layer == nullptr) return nullptr;
+    void *parent = *reinterpret_cast<void **>(game_layer + 0x18);
+    if (parent == nullptr) return nullptr;
+    void **manager_slot = got<void *>(0xac35b8);  // CSSBPManager::s_pInstance
+    if (*manager_slot == nullptr) {
+        void *m = lift_new(0x2e0);
+        lift_fcall(kCssbpManagerCtor, m);
+        *manager_slot = m;
+    }
+    void *ssbp = reinterpret_cast<void *>(lift_fcall(kGetSsbp, *manager_slot, 6));
+    void *anim = reinterpret_cast<void *>(
+        lift_fcall(kCreateSsae, ssbp, reinterpret_cast<const char *>(&LIFT_DATA_AT(0x8ca9eb)), 0, parent));
+    if (anim == nullptr) return nullptr;
+    lift_fcall(kAddAnime, anim, reinterpret_cast<const char *>(&LIFT_DATA_AT(0x8ca90d)), 0);
+    lift_fcall(kChangeAnime, anim, 0, 0);
+    lift_fcall(kSetPrio, anim, prio);
+    using SetPos = void (*)(void *, float, float);
+    reinterpret_cast<SetPos>(lift_resolve(kSetPos))(anim, 640.0f, 360.0f);
+    lift_fcall(kSetDisp, anim, 0);
+    if (g_trace) dump_parts(anim);
+    return anim;
+}
+
+bool marks() {
+    if (g_bar == nullptr) g_bar = make_mark(0x278a);
+    if (g_label == nullptr && g_bar != nullptr) g_label = make_mark(0x278b);
+    return g_bar != nullptr && g_label != nullptr;
+}
+
+void start(void *m) {
+    lift_fcall(kSetDisp, m, 1);
+    lift_fcall(kSetFrame, m, 0);
+    lift_fcall(kAdjustFrame, m);
+    lift_fcall(kPlay, m, 1);
+}
+
+void play(const std::string &text) {
+    if (!marks()) return;
+    if (g_text < 0) {
+        g_text = valkyrie_label_button_ex(g_label, kAnchor, nullptr, text.c_str(), kFontSize, kColour, false, 0xff000000u,
+                                          1, 0, 0, false);
+    } else {
+        CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(g_label),
+                                      reinterpret_cast<const char *>(static_cast<long>(g_text)), "%s", text.c_str());
+    }
+    for (const char *part : {kTextArt, kIcon}) valkyrie_hide_part(g_bar, part);
+    for (const char *part : {kTextArt, kIcon, kBackground}) valkyrie_hide_part(g_label, part);
+    float sx = static_cast<float>(text.size()) * kCharWidth / kBarWidth + 0.3f;
+    if (sx < 1.0f) sx = 1.0f;
+    using SetScale = void (*)(void *, float, float);
+    reinterpret_cast<SetScale>(lift_resolve(kSetScale))(g_bar, sx, 1.0f);
+    start(g_bar);
+    start(g_label);
+    std::fprintf(stderr, "notice: %s\n", text.c_str());
+}
+
+void hide() {
+    if (g_bar != nullptr) lift_fcall(kSetDisp, g_bar, 0);
+    if (g_label != nullptr) lift_fcall(kSetDisp, g_label, 0);
+}
+
+bool enabled() {
+    bool on = true;
+    vp_settings_bool("options.achievement_notice", &on);
+    return on;
+}
+
+void test_notice() {
+    static const char *spec = std::getenv("VALKYRIE_TEST_NOTICE");
+    if (spec == nullptr) return;
+    static long frame = 0;
+    ++frame;
+    const char *colon = std::strchr(spec, ':');
+    if (colon != nullptr && std::atol(spec) == frame) g_queue.emplace_back(colon + 1);
+}
+
+}  // namespace
+
+// From lib_game_center_port.cpp on a new unlock.
+void valkyrie_achievement_notice(const std::string &text) {
+    if (!enabled()) return;
+    g_queue.push_back(text);
+}
+
+// Once per game frame (lift/vp_settings_game_port.cpp).
+void valkyrie_achievement_notice_frame() {
+    test_notice();
+    if (g_wait > 0 && --g_wait == 0) hide();
+    if (g_wait > 0 || g_queue.empty()) return;
+    const std::string text = g_queue.front();
+    g_queue.pop_front();
+    play(text);
+    g_wait = kShowFrames;
+}

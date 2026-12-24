@@ -44,8 +44,8 @@ The Windows x64 path is still blocked by host/toolchain constraints rather than 
 Treat the project as release-ready for supported non-Windows host validation and as a strong native runtime prototype, but not as a completed Windows distribution. The next concrete action is to perform the Windows/WSL2 validation pass on a real Windows-capable machine or WSL2 environment with the required Native Tools.
 
 ## Canonical references
-- Project roadmap: `/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5/PLAYABLE_PORT_INSTRUCTIONS.md`
-- Runtime model: `/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5/native_port/src/main.cpp`
-- Build presets: `/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5/native_port/CMakePresets.json`
-- Validation checklist: `/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5/native_port/WINDOWS_WSL2_VALIDATION.md`
-- Release summary: `/Users/jeff/project-valkyrie-profile/android-recomp-multiplatform-v5/native_port/RELEASE_READINESS_SUMMARY.md`
+- Project roadmap: `PLAYABLE_PORT_INSTRUCTIONS.md`
+- Runtime model: `native_port/src/main.cpp`
+- Build presets: `native_port/CMakePresets.json`
+- Validation checklist: `native_port/WINDOWS_WSL2_VALIDATION.md`
+- Release summary: `native_port/RELEASE_READINESS_SUMMARY.md`

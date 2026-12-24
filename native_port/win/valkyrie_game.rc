@@ -1,0 +1,3 @@
+1 24 "valkyrie_game.manifest"
+// The app icon (native_port/resources/lenneth.ico, made from logo.png).
+1 ICON "../resources/lenneth.ico"

@@ -27,3 +27,21 @@ docs/unvoiced/
 # Your own settings (vp-settings-example.ini is the template)
 /vp-settings.ini
 /vp-settings.json
+
+# Release builds (scripts/ci): FFmpeg and other dependencies, packaged archives
+/deps/
+/dist/
+
+# Game files a player supplies, and the data imported from them (never commit these)
+*.apk
+*.apks
+*.xapk
+*.obb
+game-data/
+game-data.importing/
+
+# Local shortcuts
+*.lnk
+
+# macOS metadata (AppleDouble files from copies onto non-Mac disks)
+._*

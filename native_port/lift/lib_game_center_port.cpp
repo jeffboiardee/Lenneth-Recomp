@@ -30,6 +30,9 @@ static lift_fn_register lift_reg_game_center_check_not_send(
 //   ShowAchievementList  shows the count in the window title; the file lists all 44, ticked or not.
 // The names and descriptions live on Google's servers (not in the game), so the labels below are descriptive,
 // taken from the code that grants each ID (Field::SceSetParty for the recruits, CVPDataBase::AddEnemyKill, ...).
+// Thresholds from that code: CheckAchievementValkyrieLevel (levels 20 / 40 / 60 / 80 / 90), AddEnemyKill (100 / 500 /
+// 1000), addMatPower (total >> 4 >= 625, >> 5 >= 3125, >= 1000000), checkVoiceCol (1179 lines: the whole collection);
+// the milestones are taken to go up in id order.
 // Divergence: the original's pending-send list and its vp_achive_file.bytes are not kept (nothing to send to).
 // VALKYRIE_TRACE_ACHIEVEMENTS=1 also logs every call.
 namespace {
@@ -51,11 +54,11 @@ const Achievement kAchievements[] = {
     {"Lg", 0, "Watch the staff roll (ending)"},
     {"Lw", 0, "Watch the staff roll (other ending)"},
     {"MA", 0, "Game over"},
-    {"MQ", 0, "Lenneth reaches level milestone 1"},
-    {"Mg", 0, "Lenneth reaches level milestone 2"},
-    {"Mw", 0, "Lenneth reaches level milestone 3"},
-    {"NA", 0, "Lenneth reaches level milestone 4"},
-    {"NQ", 0, "Lenneth reaches level milestone 5"},
+    {"MQ", 0, "Lenneth reaches level 20"},
+    {"Mg", 0, "Lenneth reaches level 40"},
+    {"Mw", 0, "Lenneth reaches level 60"},
+    {"NA", 0, "Lenneth reaches level 80"},
+    {"NQ", 0, "Lenneth reaches level 90"},
     {"Ng", 0, "Send an einherjar to Valhalla"},
     {"Nw", 3, nullptr},
     {"OA", 4, nullptr},
@@ -82,14 +85,14 @@ const Achievement kAchievements[] = {
     {"TQ", 25, nullptr},
     {"Tg", 24, nullptr},
     {"Tw", 0, "Watch a movie"},
-    {"UA", 0, "Voice collection milestone"},
+    {"UA", 0, "Complete the Voice Collection"},
     {"UQ", 0, "Open a treasure chest"},
-    {"Ug", 0, "Materialize Points milestone 1"},
-    {"Uw", 0, "Materialize Points milestone 2"},
-    {"VA", 0, "Materialize Points milestone 3"},
-    {"VQ", 0, "Defeated enemies milestone 1"},
-    {"Vg", 0, "Defeated enemies milestone 2"},
-    {"Vw", 0, "Defeated enemies milestone 3"},
+    {"Ug", 0, "Gain 10,000 Materialize Points"},
+    {"Uw", 0, "Gain 100,000 Materialize Points"},
+    {"VA", 0, "Gain 1,000,000 Materialize Points"},
+    {"VQ", 0, "Defeat 100 enemies"},
+    {"Vg", 0, "Defeat 500 enemies"},
+    {"Vw", 0, "Defeat 1,000 enemies"},
 };
 constexpr int kCount = sizeof kAchievements / sizeof kAchievements[0];
 
@@ -168,6 +171,7 @@ void save(const State &s) {
 
 std::string valkyrie_writable_dir();
 void valkyrie_title_notice(const std::string &text);
+void valkyrie_achievement_notice(const std::string &text);  // lift/achievement_notice_port.cpp
 
 namespace {
 
@@ -191,6 +195,7 @@ void game_center_set_achievement_id(void *self, const char *id) {
     std::fprintf(stderr, "achievement unlocked: %s (%zu/%d)\n", label.c_str(), s.unlocked.size(), kCount);
     valkyrie_title_notice("Achievement unlocked: " + label + " (" + std::to_string(s.unlocked.size()) + "/" +
                           std::to_string(kCount) + ")");
+    valkyrie_achievement_notice("Achievement unlocked: " + label);
     if (s.unlocked.size() >= static_cast<size_t>(kCount - 1) && s.unlocked.count(kAllId) == 0) {
         game_center_set_achievement_id(self, kAllId);
     }
@@ -212,3 +217,21 @@ static lift_fn_register lift_reg_game_center_set_achievement_id(
     0x30152cUL, reinterpret_cast<void *>(&game_center_set_achievement_id));
 static lift_fn_register lift_reg_game_center_show_achievement_list(
     0x301bc4UL, reinterpret_cast<void *>(&game_center_show_achievement_list));
+
+// The list for the in-game Achievements screen (lift/camp_settings_menu_port.cpp).
+int valkyrie_achievement_count() { return kCount; }
+int valkyrie_achievements_unlocked() {
+    auto &s = state();
+    load(s);
+    return static_cast<int>(s.unlocked.size());
+}
+std::string valkyrie_achievement_label(int i) { return i >= 0 && i < kCount ? label_of(kAchievements[i]) : std::string(); }
+// Whether achievement i is unlocked, and when ("YYYY-MM-DD HH:MM").
+bool valkyrie_achievement_unlocked(int i, std::string *date) {
+    if (i < 0 || i >= kCount) return false;
+    auto &s = state();
+    load(s);
+    const bool got = s.unlocked.count(full_id(kAchievements[i])) != 0;
+    if (date != nullptr) *date = got ? s.dates[i] : std::string();
+    return got;
+}

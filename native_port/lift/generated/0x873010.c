@@ -15,9 +15,12 @@ void __thiscall cocos2d_GLProgramState_GLProgramState(GLProgramState *self)
   long lVar4;
   code *pcVar5;
     alignas(8) unsigned char frame_a8[0x18];
-  undefined **local_90;
-  GLProgramState *pGStack_88;
-  undefined ***local_70;
+  // One std::function object. local_70 is its __f_ pointer at +0x20, so the three share a buffer: as separate
+  // locals their distance is up to the compiler.
+  alignas(16) unsigned long functor[6] = {};
+  undefined **&local_90 = *reinterpret_cast<undefined ***>(&functor[0]);
+  GLProgramState *&pGStack_88 = *reinterpret_cast<GLProgramState **>(&functor[1]);
+  undefined ***&local_70 = *reinterpret_cast<undefined ****>(&functor[4]);
   long local_58;
   
   lVar2 = tpidr_el0;

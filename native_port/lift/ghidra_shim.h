@@ -22,7 +22,7 @@ typedef uint8_t uchar;
 // Ghidra's untyped code pointer. Calls return a word, so results can be used as values.
 typedef long (*code)(...);
 typedef unsigned long long ulonglong;
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(_WIN32)
 #include <pthread.h>
 #elif !defined(__ANDROID__)
 typedef unsigned int pthread_key_t;
@@ -238,8 +238,12 @@ struct lift_slot_value {
 };
 static inline lift_slot_value lift_load_arg(const void *base) { return lift_slot_value{lift_load(base, 0, 8)}; }
 
-// Android libm's sincosf; macOS has __sincosf.
+// Android libm's sincosf; macOS has __sincosf, and MinGW-w64 declares sincosf itself.
+#ifndef _WIN32
+#if !defined(__GLIBC__)  // glibc declares its own
 static inline void sincosf(float x, float *s, float *c) { *s = __builtin_sinf(x); *c = __builtin_cosf(x); }
+#endif
+#endif
 
 // A float immediate the decompiler printed as its 32-bit pattern (0x44200000 -> 640.0f).
 static inline float lift_f32(uint32_t bits) {
@@ -287,9 +291,17 @@ using std::piecewise_construct_t;
 #define LIFT_ASM_STR(x) LIFT_ASM_STR2(x)
 #define LIFT_C_LABEL(name) __asm__(LIFT_ASM_STR(__USER_LABEL_PREFIX__) name)
 // Makes symbol `alias` an exact alias of `target`, for code addresses that Ghidra labels separately.
+#if defined(_WIN32)
+// COFF cannot .set a name to a symbol of another object file; a weak external can.
+#define LIFT_ALIAS_LABEL(alias, target) __asm__(".weak " alias "\n" alias " = " target "\n")
+#elif defined(__linux__)
+// Neither can ELF: CMakeLists.txt turns generated/label_aliases.c into a linker script of "alias = target;" lines.
+#define LIFT_ALIAS_LABEL(alias, target)
+#else
 #define LIFT_ALIAS_LABEL(alias, target) \
     __asm__(".globl " LIFT_ASM_STR(__USER_LABEL_PREFIX__) alias "\n" \
             ".set " LIFT_ASM_STR(__USER_LABEL_PREFIX__) alias ", " LIFT_ASM_STR(__USER_LABEL_PREFIX__) target "\n")
+#endif
 // Fixed-arity C bindings to the lifted zlib symbols. Variadic declarations would use the variadic
 // convention, which differs from the lifted definitions on Darwin arm64. The inline templates below
 // cast each argument to long, so generated call sites compile whatever pointer type Ghidra emitted.

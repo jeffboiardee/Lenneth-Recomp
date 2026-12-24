@@ -1,0 +1,209 @@
+# Builds Lenneth Recomp for the five release platforms, and publishes a draft GitHub release for a version tag.
+#
+#   push to main, pull request, manual run:  build and package; the zips are kept as workflow artifacts (14 days)
+#   push of a tag v<version> (v1.0.0, v1.1.0-beta.1):  the same, then a draft release with the five zips,
+#                                               SHA256SUMS.txt and the FFmpeg source (LGPL)
+#
+# Archives: lenneth-recomp-<platform>-<version>.zip, <version> from the tag without its "v" (dev-<commit> otherwise).
+# No game data is involved anywhere: the program imports it from the player's APK files (native_port/src/game_data.cpp).
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  FFMPEG_VERSION: 7.1.1
+  ELECTRON_VERSION: 38.8.6
+  ELECTRON_SHA256: 8a9238f83e440394f4165a3a48e67625d4d00b9d45b5264e9552c144960b7523
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: windows-x64,   runner: windows-2022,     msystem: CLANG64,    arch: x86_64 }
+          - { platform: windows-arm64, runner: windows-11-arm,   msystem: CLANGARM64, arch: aarch64 }
+          - { platform: macos-arm64,   runner: macos-14 }
+          - { platform: linux-x64,     runner: ubuntu-22.04 }
+          - { platform: linux-arm64,   runner: ubuntu-22.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="dev-${GITHUB_SHA::7}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "Version: $v"
+
+      # ---------------------------------------------------------------- Windows (MSYS2 CLANG64 / CLANGARM64)
+      - name: MSYS2
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: make diffutils
+          pacboy: >-
+            clang:p lld:p llvm-tools:p cmake:p ninja:p pkgconf:p python:p SDL2:p libpng:p zlib:p
+
+      - name: FFmpeg cache (Windows)
+        if: runner.os == 'Windows'
+        id: ffmpeg-cache-win
+        uses: actions/cache@v4
+        with:
+          path: deps/ffmpeg
+          key: ffmpeg-${{ env.FFMPEG_VERSION }}-${{ matrix.platform }}-${{ hashFiles('scripts/ci/build_ffmpeg.sh') }}
+
+      - name: FFmpeg (Windows)
+        if: runner.os == 'Windows' && steps.ffmpeg-cache-win.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          export MSYS2_ROOT="$(cygpath -m /)"
+          export PKG_CONFIG_PATH="$(cygpath -m "$PWD/deps/ffmpeg/lib/pkgconfig")"
+          cd native_port
+          python win/fetch_angle.py build/win-deps ${{ matrix.arch }}
+          cmake --preset ${{ matrix.platform }} -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }}
+          cmake --build --preset ${{ matrix.platform }} --target valkyrie_game lenneth_launcher
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          root="$(cygpath -m /)"
+          case "${{ matrix.arch }}" in x86_64) repo=clang64 ;; *) repo=clangarm64 ;; esac
+          python scripts/ci/package_release.py --platform ${{ matrix.platform }} --version "$VERSION" \
+            --exe native_port/build/${{ matrix.platform }}/valkyrie_game.exe \
+            --launcher native_port/build/${{ matrix.platform }}/LennethRecomp.exe --out dist \
+            --lib-dir deps/ffmpeg/bin --lib-dir "native_port/build/win-deps/$repo-root/$repo/bin" \
+            --lib-dir "$root/$repo/bin" --objdump "$root/$repo/bin/llvm-objdump.exe" \
+            --licenses deps/ffmpeg/share/licenses
+
+      # ---------------------------------------------------------------- macOS (Homebrew LLVM, ANGLE from Electron)
+      - name: Dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm ninja sdl2 libpng pkg-config
+          # ANGLE (libEGL / libGLESv2 on Metal): the copies Electron ships, checked against the pinned checksum.
+          curl -fL --retry 3 -o electron.zip \
+            "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/electron-v$ELECTRON_VERSION-darwin-arm64.zip"
+          echo "$ELECTRON_SHA256  electron.zip" | shasum -a 256 -c -
+          mkdir -p deps/angle/lib deps/angle/include
+          unzip -j -o electron.zip '*/Libraries/libEGL.dylib' '*/Libraries/libGLESv2.dylib' -d deps/angle/lib
+          rm electron.zip
+          # Khronos EGL / GLES headers, from the MSYS2 packages fetch_angle.py pins (same headers on every system).
+          python3 scripts/ci/fetch_khronos_headers.py deps/angle/include
+
+      - name: FFmpeg cache (macOS / Linux)
+        if: runner.os != 'Windows'
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: deps/ffmpeg
+          key: ffmpeg-${{ env.FFMPEG_VERSION }}-${{ matrix.platform }}-${{ hashFiles('scripts/ci/build_ffmpeg.sh') }}
+
+      # ---------------------------------------------------------------- Linux (Ubuntu 22.04: glibc 2.35 and newer)
+      - name: Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-15 lld-15 libc++-15-dev libc++abi-15-dev ninja-build pkg-config patchelf \
+            libsdl2-dev libpng-dev zlib1g-dev libegl-dev libgles-dev
+
+      - name: FFmpeg (macOS / Linux)
+        if: runner.os != 'Windows' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then export CC=clang-15 CXX=clang++-15 PATH="/usr/lib/llvm-15/bin:$PATH"; fi
+          MACOSX_DEPLOYMENT_TARGET=14.0 bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          export PKG_CONFIG_PATH="$PWD/deps/ffmpeg/lib/pkgconfig"
+          cmake -S native_port -B native_port/build/release -G Ninja --preset macos-arm64 \
+            -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }} \
+            -DANGLE_LIB_DIR="$PWD/deps/angle/lib" -DANGLE_INCLUDE_DIR="$PWD/deps/angle/include" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
+          cmake --build native_port/build/release --target valkyrie_game lenneth_launcher
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          export PKG_CONFIG_PATH="$PWD/deps/ffmpeg/lib/pkgconfig"
+          cmake -S native_port -B native_port/build/release -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_FLAGS_RELWITHDEBINFO= -DCMAKE_C_COMPILER=clang-15 -DCMAKE_CXX_COMPILER=clang++-15 \
+            -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld-15 -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }}
+          cmake --build native_port/build/release --target valkyrie_game lenneth_launcher
+
+      - name: Package (macOS / Linux)
+        if: runner.os != 'Windows'
+        run: |
+          libs=(--lib-dir deps/ffmpeg/lib)
+          if [ "$RUNNER_OS" = macOS ]; then
+            libs+=(--lib-dir deps/angle/lib --lib-dir "$(brew --prefix)/lib")
+          else
+            libs+=(--lib-dir /usr/lib/llvm-15/lib)
+          fi
+          python3 scripts/ci/package_release.py --platform ${{ matrix.platform }} --version "$VERSION" \
+            --exe native_port/build/release/valkyrie_game --launcher native_port/build/release/LennethRecomp \
+            --out dist "${libs[@]}" \
+            --licenses deps/ffmpeg/share/licenses
+
+      # ---------------------------------------------------------------- all
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: lenneth-recomp-${{ matrix.platform }}-${{ env.VERSION }}
+          path: dist/lenneth-recomp-${{ matrix.platform }}-${{ env.VERSION }}.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Draft release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: lenneth-recomp-*
+          merge-multiple: true
+
+      - name: Checksums and FFmpeg source
+        run: |
+          cd dist
+          curl -fL --retry 3 -O "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: dist/*

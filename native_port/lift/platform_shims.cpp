@@ -4,7 +4,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#if defined(__APPLE__)
 #include <malloc/malloc.h>
+#elif defined(_WIN32)
+#include <malloc.h>
+#define malloc_size _msize
+#else
+#include <malloc.h>
+#define malloc_size malloc_usable_size
+#endif
 
 extern "C" void* lift_new(unsigned long size) {
   return std::calloc(1, size ? size : 1);

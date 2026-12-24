@@ -1,4 +1,5 @@
 #include <cstdio>
+#include "native_port/src/game_data.h"
 #include <string>
 #include <vector>
 
@@ -36,7 +37,7 @@ void lib_cpk_manager_bind_cpk_files(Lib_CPKManager *self, int index, const void 
     }
 
     const std::string name = lift_string_to_std(name_blob);
-    const std::string path = std::string(VALKYRIE_ASSET_ROOT) + "/" + name;
+    const std::string path = valkyrie_asset_root() + "/" + name;
 
     auto *archive = new valkyrie::cpk::Archive();
     if (!archive->open(path)) {
