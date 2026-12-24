@@ -1,8 +1,10 @@
 # Builds Lenneth Recomp for the five release platforms, and publishes a draft GitHub release for a version tag.
 #
 #   push to main, pull request, manual run:  build and package; the zips are kept as workflow artifacts (14 days)
-#   push of a tag v<version> (v1.0.0, v1.1.0-beta.1):  the same, then a draft release with the five zips,
-#                                               SHA256SUMS.txt and the FFmpeg source (LGPL)
+#   push of a tag v<version> (v1.0.0, v1.1.0-beta.1):  the same, then a draft release with the Windows and Linux
+#                                               zips, SHA256SUMS.txt and the FFmpeg source (LGPL). The macOS zip is
+#                                               added when its job succeeds (hosted macOS runners can be slow to get):
+#                                               check that it is there before publishing the draft.
 #
 # Archives: lenneth-recomp-<platform>-<version>.zip, <version> from the tag without its "v" (dev-<commit> otherwise).
 # No game data is involved anywhere: the program imports it from the player's APK files (native_port/src/game_data.cpp).
@@ -38,10 +40,9 @@ jobs:
         include:
           - { platform: windows-x64,   runner: windows-2022,     msystem: CLANG64,    arch: x86_64 }
           - { platform: windows-arm64, runner: windows-11-arm,   msystem: CLANGARM64, arch: aarch64 }
-          - { platform: macos-arm64,   runner: macos-26 }
           - { platform: linux-x64,     runner: ubuntu-22.04 }
           - { platform: linux-arm64,   runner: ubuntu-22.04-arm }
-    steps:
+    steps: &build_steps
       - uses: actions/checkout@v4
 
       - name: Version
@@ -198,6 +199,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # A job of its own, with the same steps, so that the draft release does not wait for a macOS runner.
+  macos:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    strategy:
+      matrix:
+        include:
+          - { platform: macos-arm64,   runner: macos-26 }
+    steps: *build_steps
+
   release:
     name: Draft release
     needs: build
@@ -209,11 +221,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
-          pattern: lenneth-recomp-*
+          pattern: lenneth-recomp-{windows,linux}-*
           merge-multiple: true
 
       - name: Archives
-        run: ls -l dist && test "$(ls dist/lenneth-recomp-*.zip | wc -l)" -eq 5
+        run: ls -l dist && test "$(ls dist/lenneth-recomp-*.zip | wc -l)" -eq 4
 
       - name: Checksums and FFmpeg source
         run: |
@@ -229,3 +241,29 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           files: dist/*
+
+  release-macos:
+    name: Add macOS to the release
+    needs: [macos, release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: lenneth-recomp-macos-*
+          merge-multiple: true
+
+      - name: Upload with updated checksums
+        run: |
+          cd dist
+          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS.txt
+          sed -i '/lenneth-recomp-macos-/d' SHA256SUMS.txt
+          sha256sum lenneth-recomp-macos-*.zip >> SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" lenneth-recomp-macos-*.zip SHA256SUMS.txt --clobber
