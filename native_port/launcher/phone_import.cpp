@@ -460,6 +460,8 @@ void PhoneLink::pull(const std::string &serial, const std::string &dir) {
         std::uint64_t done = 0;
         for (std::size_t i = 0; i < remote.size(); ++i) {
             std::string name = remote[i].substr(remote[i].find_last_of('/') + 1);
+            // The name comes from the phone: keep it to a plain file name inside the folder.
+            if (name == "." || name == ".." || name.find_first_of("\\:") != std::string::npos) name = "split.apk";
             if (name.empty() || !names.insert(name).second) name = std::to_string(i) + "-" + name;
             names.insert(name);
             const std::string local = (u8p(dir) / u8p(name)).u8string();
