@@ -757,7 +757,7 @@ REG(0x2f7a60, c_change_bgm_volume);
 void valkyrie_sound_next_follows_bgm(int size) { g_follow_bgm_size = size; }
 
 // Starts a Sound Mode track (1-based) on BGM slot 0 at the BGM volume setting, as playBGM does (custom soundtrack
-// included): for the Auto-Victory safety net, which ends a stalled battle without the victory task that would start
+// included): for the Instant Victory safety net, which ends a stalled battle without the victory task that would start
 // the victory song (track 33). False when the track cannot be read.
 bool valkyrie_play_bgm_track(int track) {
     if (track <= 0 || track > 75) return false;

@@ -806,7 +806,7 @@ endif()
 # Embedded files as byte arrays (<build>/launcher/*.inc): the launcher's fonts (launcher/fonts: Marcellus, and Cinzel
 # for its lining digits), the logo, and the app icon the game's window shows too (src/app_icon.cpp).
 foreach(_font launcher/fonts/Marcellus-Regular.ttf:marcellus_ttf launcher/fonts/Cinzel-Variable.ttf:cinzel_ttf
-              resources/logo.png:logo_png resources/icon-512.png:icon_png)
+              resources/logo.png:logo_png resources/icon-512.png:icon_png resources/github-mark.png:github_png)
     string(REPLACE ":" ";" _font "${_font}")
     list(GET _font 0 _ttf)
     list(GET _font 1 _inc)

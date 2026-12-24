@@ -10,6 +10,9 @@
 //
 // options.achievement_notice in vp-settings.ini (Options > Display & Voices > Achievement Notices) switches them off.
 // VALKYRIE_TEST_NOTICE=<frame>:<text> (tests) shows one at that frame of the settings hook.
+//
+// Banners (valkyrie_banner, e.g. "Instant Victory!" for the Instant Victory button): a second pair of the same marks,
+// raised to the top of the screen by kBannerLift, shown at once for kBannerFrames (a new banner replaces the one shown).
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -26,6 +29,7 @@
 int valkyrie_label_button_ex(void *btn, const char *anchor, const char *hide, const char *text, int size, unsigned colour,
                              bool edge, unsigned shadow, int align, int dx, int dy, bool drop_shadow);
 void valkyrie_hide_part(void *btn, const char *part);
+float valkyrie_layout_width();  // src/game_main.cpp: 1280, or wider for a wider aspect ratio
 extern "C" void CSprSSBP_StInfoSSAE_SetString(long, const char *, ...);
 
 namespace {
@@ -54,6 +58,9 @@ constexpr int kShowFrames = 180;  // how long a notice shows (game frames)
 // The bar is sized for "Auto saving": it is stretched across to fit the text (about kCharWidth design pixels a
 // character at kFontSize) with the text squeezed back by the same factor, so only the bar widens.
 constexpr float kCharWidth = 11.5f, kBarWidth = 300.0f;
+constexpr float kBannerLift = 560.0f;  // design pixels up from the notice's place (the bottom centre) to the top
+constexpr int kBannerFrames = 120;
+constexpr int kBannerFontSize = 30;
 
 template <typename T>
 T *got(unsigned long vaddr) {
@@ -62,10 +69,19 @@ T *got(unsigned long vaddr) {
 
 const bool g_trace = std::getenv("VALKYRIE_TRACE_NOTICE") != nullptr;
 std::deque<std::string> g_queue;
-void *g_bar = nullptr;    // the bar: its background only, stretched to fit the text
-void *g_label = nullptr;  // a second copy, unstretched, every part hidden: carries our text
-int g_text = -1;          // our text slot on g_label
-int g_wait = 0;           // frames until the notice shown is hidden and the next may play
+
+// One place a text is shown: the bar and the label over it.
+struct Mark {
+    float lift;     // design pixels above the notice's place
+    int font_size;
+    int prio;
+    void *bar = nullptr;    // the bar: its background only, stretched to fit the text
+    void *label = nullptr;  // a second copy, unstretched, every part hidden: carries our text
+    int text = -1;          // our text slot on label
+    int wait = 0;           // frames until the text shown is hidden (and, for notices, the next may play)
+};
+Mark g_notice{0.0f, kFontSize, 0x278a};
+Mark g_banner{kBannerLift, kBannerFontSize, 0x278c};
 
 void dump_parts(const void *ssae) {
     const auto *b = static_cast<const unsigned char *>(ssae);
@@ -81,7 +97,7 @@ void dump_parts(const void *ssae) {
 }
 
 // A copy of the autosave mark on the game layer's node (the game layer exists from the first scene on), hidden.
-void *make_mark(int prio) {
+void *make_mark(int prio, float lift) {
     unsigned char *game_layer = got<unsigned char>(0xac4868);  // s_game_layer
     if (game_layer == nullptr) return nullptr;
     void *parent = *reinterpret_cast<void **>(game_layer + 0x18);
@@ -100,16 +116,17 @@ void *make_mark(int prio) {
     lift_fcall(kChangeAnime, anim, 0, 0);
     lift_fcall(kSetPrio, anim, prio);
     using SetPos = void (*)(void *, float, float);
-    reinterpret_cast<SetPos>(lift_resolve(kSetPos))(anim, 640.0f, 360.0f);
+    // Centred on the screen at any aspect ratio (the layout is 1280 wide at 16:9, wider beyond); y down: a lift raises it.
+    reinterpret_cast<SetPos>(lift_resolve(kSetPos))(anim, valkyrie_layout_width() * 0.5f, 360.0f - lift);
     lift_fcall(kSetDisp, anim, 0);
     if (g_trace) dump_parts(anim);
     return anim;
 }
 
-bool marks() {
-    if (g_bar == nullptr) g_bar = make_mark(0x278a);
-    if (g_label == nullptr && g_bar != nullptr) g_label = make_mark(0x278b);
-    return g_bar != nullptr && g_label != nullptr;
+bool marks(Mark &m) {
+    if (m.bar == nullptr) m.bar = make_mark(m.prio, m.lift);
+    if (m.label == nullptr && m.bar != nullptr) m.label = make_mark(m.prio + 1, m.lift);
+    return m.bar != nullptr && m.label != nullptr;
 }
 
 void start(void *m) {
@@ -119,29 +136,31 @@ void start(void *m) {
     lift_fcall(kPlay, m, 1);
 }
 
-void play(const std::string &text) {
-    if (!marks()) return;
-    if (g_text < 0) {
-        g_text = valkyrie_label_button_ex(g_label, kAnchor, nullptr, text.c_str(), kFontSize, kColour, false, 0xff000000u,
-                                          1, 0, 0, false);
+bool play(Mark &m, const std::string &text) {
+    if (!marks(m)) return false;
+    if (m.text < 0) {
+        m.text = valkyrie_label_button_ex(m.label, kAnchor, nullptr, text.c_str(), m.font_size, kColour, false,
+                                          0xff000000u, 1, 0, 0, false);
     } else {
-        CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(g_label),
-                                      reinterpret_cast<const char *>(static_cast<long>(g_text)), "%s", text.c_str());
+        CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(m.label),
+                                      reinterpret_cast<const char *>(static_cast<long>(m.text)), "%s", text.c_str());
     }
-    for (const char *part : {kTextArt, kIcon}) valkyrie_hide_part(g_bar, part);
-    for (const char *part : {kTextArt, kIcon, kBackground}) valkyrie_hide_part(g_label, part);
-    float sx = static_cast<float>(text.size()) * kCharWidth / kBarWidth + 0.3f;
+    for (const char *part : {kTextArt, kIcon}) valkyrie_hide_part(m.bar, part);
+    for (const char *part : {kTextArt, kIcon, kBackground}) valkyrie_hide_part(m.label, part);
+    const float chars = static_cast<float>(text.size()) * static_cast<float>(m.font_size) / kFontSize;
+    float sx = chars * kCharWidth / kBarWidth + 0.3f;
     if (sx < 1.0f) sx = 1.0f;
     using SetScale = void (*)(void *, float, float);
-    reinterpret_cast<SetScale>(lift_resolve(kSetScale))(g_bar, sx, 1.0f);
-    start(g_bar);
-    start(g_label);
+    reinterpret_cast<SetScale>(lift_resolve(kSetScale))(m.bar, sx, 1.0f);
+    start(m.bar);
+    start(m.label);
     std::fprintf(stderr, "notice: %s\n", text.c_str());
+    return true;
 }
 
-void hide() {
-    if (g_bar != nullptr) lift_fcall(kSetDisp, g_bar, 0);
-    if (g_label != nullptr) lift_fcall(kSetDisp, g_label, 0);
+void hide(Mark &m) {
+    if (m.bar != nullptr) lift_fcall(kSetDisp, m.bar, 0);
+    if (m.label != nullptr) lift_fcall(kSetDisp, m.label, 0);
 }
 
 bool enabled() {
@@ -167,13 +186,19 @@ void valkyrie_achievement_notice(const std::string &text) {
     g_queue.push_back(text);
 }
 
+// A banner at the top of the screen, shown at once (lift/vp_settings_game_port.cpp: the Instant Victory button).
+void valkyrie_banner(const std::string &text) {
+    if (play(g_banner, text)) g_banner.wait = kBannerFrames;
+}
+
 // Once per game frame (lift/vp_settings_game_port.cpp).
 void valkyrie_achievement_notice_frame() {
     test_notice();
-    if (g_wait > 0 && --g_wait == 0) hide();
-    if (g_wait > 0 || g_queue.empty()) return;
+    if (g_banner.wait > 0 && --g_banner.wait == 0) hide(g_banner);
+    if (g_notice.wait > 0 && --g_notice.wait == 0) hide(g_notice);
+    if (g_notice.wait > 0 || g_queue.empty()) return;
     const std::string text = g_queue.front();
     g_queue.pop_front();
-    play(text);
-    g_wait = kShowFrames;
+    play(g_notice, text);
+    g_notice.wait = kShowFrames;
 }

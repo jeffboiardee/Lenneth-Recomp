@@ -1,21 +1,43 @@
+<p align="center"><img src="docs/images/logo-embossed.png" width="160" alt="Lenneth Recomp"></p>
+
 # Lenneth Recomp
 
 A native Windows, macOS and Linux version of **VALKYRIE PROFILE: LENNETH** for Android, made by statically
 recompiling the Android game's ARM64 code into portable C and C++. No emulator: the game's own code runs natively,
 drawing through OpenGL ES (ANGLE on Windows and macOS).
 
-**This repository contains no game data.** To play, you need your own copy of the Android game from Google Play;
+**This repository contains no game data.** To play, you'll need to dump your own copy of the Android game from Google Play;
 Lenneth Recomp imports the game data from its APK files on the first start. This project is not affiliated with or
 endorsed by Square Enix.
 
+<p align="center"><img src="docs/images/banner.jpg" alt="Lenneth Recomp: controller support, HD fonts and portraits, original PlayStation audio, custom soundtracks, battle cheats and unlocks, Japanese voices"></p>
+
 <p align="center">
-  <img src="docs/images/title.jpg" width="49%" alt="Title screen">
-  <img src="docs/images/opening.jpg" width="49%" alt="The opening in Asgard">
-  <img src="docs/images/field.jpg" width="49%" alt="A dungeon save point">
+  <!-- <img src="docs/images/title.jpg" width="49%" alt="Title screen"> -->
   <img src="docs/images/camp-menu.jpg" width="49%" alt="Camp menu">
+  <img src="docs/images/opening.jpg" width="49%" alt="The opening in Asgard">
+  <!-- <img src="docs/images/field.jpg" width="49%" alt="A dungeon save point"> -->
+  <img src="docs/images/battle.jpg" width="49%" alt="Battle mode">
+  <img src="docs/images/world-map.jpg" width="49%" alt="World map">
 </p>
 
 ## Installing
+
+### Requirements
+
+- **A 64-bit system:** Windows 10 or 11 (x64 or ARM64), macOS 14 or later on Apple silicon, or Linux (x64 or ARM64)
+  with glibc 2.35 or later.
+- **Graphics:** a GPU with Direct3D 11 on Windows or Metal on macOS (both through ANGLE, which comes with the
+  program); OpenGL ES 2.0 drivers on Linux (`libegl1 libgles2`).
+- **Your own copy of the game:** VALKYRIE PROFILE: LENNETH from Google Play (the Square Enix release), installed on
+  an Android device you can copy its APK files from.
+- **Disk space:** about 1.2 GB for the program and the imported game data (940 MB). The optional PS1 audio needs up
+  to 1.3 GB more: the music (about 1 GB), the Japanese voices (about 270 MB) and the sound effects (about 30 MB).
+- **Optional:** your own Valkyrie Profile PS1 discs as `.cue` / `.bin` or `.iso` images: the US discs (SLUS-01156 /
+  01179) for the original sound effects and music, the Japanese discs (SLPM-86379 / 86380) for the Japanese voices.
+- Keyboard and mouse, or any game controller SDL2 supports (Xbox, PlayStation, Switch Pro and others).
+
+### Download
 
 Download the archive for your system from the [Releases](../../releases) page:
 
@@ -48,11 +70,18 @@ where files are kept, controls, settings and troubleshooting.
 
 ### The launcher
 
-The launcher sets up the game files, imports the PS1 audio, changes the settings in `vp-settings.ini` (display,
-audio, gameplay, cheats), switches between portable and user-folder storage, links to the save, log and audio folders, and updates
-itself from the latest GitHub release.
+`LennethRecomp` is the program you launch. It opens on **Game Files** until the game data is imported, and from then
+on on **Play**:
 
-<p align="center"><img src="docs/images/launcher.png" width="80%" alt="The launcher"></p>
+- **Game Files:** choose the APK files and import the game data; choose your PS1 discs and import their sound
+  effects, music and Japanese voices (each part is switched on once imported, and parts you already have are kept
+  unless you ask to replace them); choose where files are kept (portable, in the game's folder, or your user folder)
+  and open the save, log and audio folders.
+- **Display, Audio, Gameplay, Cheats:** every setting in `vp-settings.ini`, with a play button after each volume
+  slider to hear a music track, sound effect or voice line at that volume.
+- **Updates:** checks the latest GitHub release at start and installs it, keeping your saves and settings.
+
+<p align="center"><img src="docs/images/launcher.jpg" width="80%" alt="The launcher's Game Files page"></p>
 
 Only the Square Enix Google Play release (`com.square_enix.android_googleplay.ValkyrieProfilew`) works: the
 recompiled code matches one build of the game's `libMyGame.so`, which the program checks before importing.
@@ -69,6 +98,7 @@ and the original PS1 sound effects, music and Japanese voices imported from your
 
 <p align="center"><img src="docs/images/options.jpg" width="60%" alt="Options menu"></p>
 
+
 ### Filters and scalers
 
 **Texture Filtering** (Options > Display & Voices, or the launcher's Display page) sets how the pixel art is drawn;
@@ -76,7 +106,33 @@ and the original PS1 sound effects, music and Japanese voices imported from your
 spot (a save point at 1080p, cropped at full size); rows are the texture filter, columns the character scaling, and the
 outlined tiles on the diagonal are the same choice for both.
 
-<p align="center"><img src="docs/images/filters-mosaic.png" alt="Texture filter and character scaling combinations"></p>
+<!-- <p align="center"><img src="docs/images/filters-mosaic.png" alt="Texture filter and character scaling combinations"></p> -->
+<table>
+  <tr>
+    <td align="center"><a href="docs/images/scaling-bilinear.jpg"><img src="docs/images/scaling-bilinear-detail.jpg" alt="Bilinear"></a><br><b>Bilinear</b> (used in the mobile port)</td>
+    <td align="center"><a href="docs/images/scaling-nearest.jpg"><img src="docs/images/scaling-nearest-detail.jpg" alt="Nearest"></a><br><b>Nearest</b> (original, sharp pixels)</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/images/scaling-eagle2x.jpg"><img src="docs/images/scaling-eagle2x-detail.jpg" alt="Eagle2x"></a><br><b>Eagle2x</b></td>
+    <td align="center"><a href="docs/images/scaling-2xsai.jpg"><img src="docs/images/scaling-2xsai-detail.jpg" alt="2xSaI"></a><br><b>2xSaI</b></td>
+  </tr>
+</table>
+
+## Cheats and unlocks
+
+**Options > Cheats & Unlocks** in the game, or the launcher's **Cheats** page (`[cheats]` in `vp-settings.ini`). All
+are off by default except the Instant Victory button:
+
+- **Instant Victory button:** In battle, press F9 or the right analog stick button (R3) to declare victory of the battle!
+- **Unlimited HP, MP and Exp.:** Materialize Points and the Exp. Orb stay at 999,999 and DME stays full.
+- **Infinite HP:** Nobody in your party can die in battle.
+- **Unlock all characters, abilities or items:** Every Einherjar joins the reserve; every skill and ability a
+  character's class can learn, at its highest level; 99 of every item, weapon, armour, accessory and artifact. These
+  change the game only in memory: saves keep what you really have, so switching one off gives back exactly what you
+  had.
+- **Unlock the movie and voice galleries:** Every movie and voice line in Collection, not only those you have seen.
+
+<p align="center"><img src="docs/images/instant-victory.jpg" width="80%" alt="A battle ended with the Instant Victory button"></p>
 
 ## Building from source
 

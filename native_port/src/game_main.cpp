@@ -33,6 +33,7 @@
 #include "user_paths.h"
 #include "native_port/audio/custom_ost.h"
 #include "native_port/audio/sound_mixer.h"
+#include "native_port/lift/cpk_archive.h"
 #include "native_port/movie/movie_audio.h"
 #ifdef __APPLE__
 #include <mach/mach.h>
@@ -463,7 +464,8 @@ bool pad_scene_active() {
 
 // VirtualPad pad mode (+0x150, VirtualPad::setPadMode / GControlPad::_setMode): 4 / 5 while walking in a town,
 // dungeon or field, 9 / 11 on the world map (WldMap::SeqStartButtonWait / MainSeq), 8 on the map screen
-// (MiniMapScene), 0 in battle and cutscenes, 1 during field messages.
+// (MiniMapScene), 0 in battle and cutscenes, 1 during field messages. World map free movement was also seen in mode 3
+// (2026-12-24), so the world map is told by its scene (valkyrie_world_map_running), not by the mode.
 int pad_mode() {
     if ((LIFT_DATA_AT(0xb1d670) & 1) == 0) return -1;
     return *reinterpret_cast<int*>(&LIFT_DATA_AT(0xb1d4f8 + 0x150));
@@ -472,6 +474,7 @@ int pad_mode() {
 }  // namespace
 void valkyrie_ps1_texture_filter_install();  // lift/ps1_texture_filter_port.cpp
 extern int valkyrie_pacing_last_ticks;   // lift/lib_scene_manager_update_port.cpp
+extern bool valkyrie_world_map_running;  // lift/lib_scene_manager_update_port.cpp
 extern float valkyrie_pacing_last_dt;
 namespace {
 
@@ -1327,14 +1330,36 @@ void update_top_button_fade() {
     touched = active;
 }
 
+// On the world map (valkyrie_world_map_running; its free movement runs in pad mode 3) the buttons follow the device in use instead: hidden with a controller, shown
+// with keyboard or mouse (no fade-out while keys are pressed); the movement stick at the bottom left (VirtualPad +0xc0,
+// SSAE "vpad_controllerbg", created by VirtualPad::init, ELF 0x3d1298) is hidden and shown with them, with its knob
+// (the Lib_TouchButton at VirtualPad +0xc8, "vpad_controller": its Lib_SpriteStudio at +0x30 holds an ss::Player at
+// +0x48, whose alpha, 0-255, is +0x1760 as ss::Player::setAlpha, ELF 0x30a4b4, writes it). Both fade over a quarter of
+// a second when the device changes.
+constexpr unsigned long kVirtualPad = 0xb1d4f8;
+void set_world_stick_alpha(unsigned char alpha) {
+    unsigned char* stick = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(kVirtualPad + 0xc0));
+    if (stick != nullptr) stick[0x6f] = alpha;
+    unsigned char* knob = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(kVirtualPad + 0xc8));
+    unsigned char* studio = knob != nullptr ? *reinterpret_cast<unsigned char**>(knob + 0x30) : nullptr;
+    unsigned char* player = studio != nullptr ? *reinterpret_cast<unsigned char**>(studio + 0x48) : nullptr;
+    if (player != nullptr) *reinterpret_cast<int*>(player + 0x1760) = alpha;
+}
+
 void update_pad_button_fade() {
     if ((LIFT_DATA_AT(0xb1d670) & 1) == 0) return;
     update_top_button_fade();
     // Only the field's and world map's buttons fade (camp_toggle_mode). The same PAD_BUTTONs are the battle's
     // character buttons and the map screen's controls, which stay fully visible.
     const bool field_move = camp_toggle_mode();
-    const bool hide = field_move && (g_controller_mode || (!g_pad_touch_override &&
+    const bool world = field_move && valkyrie_world_map_running;
+    const bool hide = field_move && (g_controller_mode || (!world && !g_pad_touch_override &&
                       (g_frame_no - g_pad_input_frame) * g_host_frame_ticks < kPadFadeIdleFrames));
+    static bool stick_touched = false;  // the stick's alpha was written (set back to opaque off the world map)
+    if (!world && stick_touched) {
+        set_world_stick_alpha(0xff);
+        stick_touched = false;
+    }
     static bool was_field_move = false;
     const bool entering = field_move && !was_field_move;
     was_field_move = field_move;
@@ -1344,7 +1369,7 @@ void update_pad_button_fade() {
     }
     const float target = hide ? 0.0f : 1.0f;
     constexpr float kStep = 1.0f / 15;  // a quarter of a second
-    if (entering || (g_controller_mode && hide)) {
+    if (entering || (g_controller_mode && hide && !world)) {
         g_pad_alpha = target;  // no fade on entering the field or with a controller, so nothing flashes
     } else if (g_pad_alpha != target) {
         g_pad_alpha = target > g_pad_alpha ? std::min(target, g_pad_alpha + kStep) : std::max(target, g_pad_alpha - kStep);
@@ -1355,6 +1380,10 @@ void update_pad_button_fade() {
     for (; b != nullptr && b < e; ++b) {
         unsigned char* ssae = *b != nullptr ? *reinterpret_cast<unsigned char**>(*b) : nullptr;
         if (ssae != nullptr && *reinterpret_cast<float*>(ssae + 0x40) > 300.0f) ssae[0x6f] = alpha;
+    }
+    if (world) {
+        set_world_stick_alpha(alpha);
+        stick_touched = true;
     }
 }
 
@@ -1412,6 +1441,14 @@ void trace_pad_alpha(int frame) {
                       *reinterpret_cast<float*>(ssae + 0x40), ssae[0x6f]);
         cur += buf;
     }
+    const unsigned char* stick = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xb1d4f8 + 0xc0));
+    char extra[48];
+    const unsigned char* knob = *reinterpret_cast<unsigned char**>(&LIFT_DATA_AT(0xb1d4f8 + 0xc8));
+    const unsigned char* studio = knob != nullptr ? *reinterpret_cast<unsigned char* const*>(knob + 0x30) : nullptr;
+    const unsigned char* player = studio != nullptr ? *reinterpret_cast<unsigned char* const*>(studio + 0x48) : nullptr;
+    std::snprintf(extra, sizeof extra, " world=%d stick=%d knob=%d", valkyrie_world_map_running ? 1 : 0,
+                  stick != nullptr ? stick[0x6f] : -1, player != nullptr ? *reinterpret_cast<const int*>(player + 0x1760) : -1);
+    cur += extra;
     if (cur != last) std::fprintf(stderr, "padalpha %d mode=%d:%s\n", frame, pad_mode(), cur.c_str());
     last = cur;
 }
@@ -1647,7 +1684,7 @@ float valkyrie_view_scale() { return g_view_scale; }
 // For lift/char_data_shadow_edge_port.cpp (battle label edge color).
 bool valkyrie_battle_active() { return battle_main() != nullptr; }
 // The battle menu (End Turn / Use Item / ...) or a tutorial page is open: lift/vp_settings_game_port.cpp holds the
-// Auto-Victory's forced victory back meanwhile (started under the menu, the battle never went on).
+// Instant Victory's forced victory back meanwhile (started under the menu, the battle never went on).
 bool valkyrie_battle_menu_or_tutorial_open() { return battle_menu_open() || battle_tutorial_open(); }
 bool valkyrie_title_active() { return title_menu_active(); }
 
@@ -2037,6 +2074,79 @@ int run_ps1_import(const std::vector<std::string>& args) {
     return ok ? 0 : 1;
 }
 
+// The game's layout width in design units: 1280, or wider for a wider aspect ratio (21:9: about 1680).
+float valkyrie_layout_width() { return g_view_scale > 0 ? static_cast<float>(g_view_width) / g_view_scale : 1280.0f; }
+
+// --volume-test <file> <music|sfx|voice> (the launcher's volume test on its Audio page): plays one sample of that kind
+// once, through the game's mixer and its custom-audio rules (PS1 music and sound effects, Japanese voices, as the
+// settings have them): a music track (to its end, no loop), a menu sound, or a voice line from soundData.cpk.
+// <file> holds "<music> <sfx> <voice>" (0-100), read every 0.05 s so a slider moved while it plays applies at once;
+// "stop", or the file gone, ends it early.
+// The gains follow the game's at those settings: music v/100 (changeBGMVolume), menu sounds about 1.41 x v/100
+// capped at 1 (playSE's level x (sin + cos) of its pan), voice lines v/100.
+int run_volume_test(const std::string& control, const std::string& kind) {
+    valkyrie::cpk::Archive cpk;
+    if (!cpk.open(valkyrie_asset_root() + "/soundData.cpk")) {
+        std::fprintf(stderr, "volume test: cannot open soundData.cpk in %s\n", valkyrie_asset_root().c_str());
+        return 1;
+    }
+    auto load = [&](int id) {
+        const valkyrie::cpk::Entry* e = cpk.find_by_id(static_cast<std::uint32_t>(id));
+        return e != nullptr ? cpk.read(*e) : std::vector<unsigned char>();
+    };
+    constexpr int kMusicTrack = 2;     // Sound Mode track 2
+    constexpr int kSound = 183;        // a menu sound (soundData.cpk ID)
+    constexpr int kLine = 379;         // a voice line (soundData.cpk ID)
+    const int which = kind == "music" ? 0 : kind == "sfx" ? 1 : 2;
+    const int voice = which == 0 ? 0 : which == 1 ? 4 : 20;  // a BGM, an SE and a game SE player
+    std::int32_t music_id = 0, music_seconds = 0;
+    std::memcpy(&music_id, &LIFT_DATA_AT(0xaccd68UL + (kMusicTrack - 1) * 12UL), sizeof music_id);  // soundTable
+    std::memcpy(&music_seconds, &LIFT_DATA_AT(0xaccd68UL + (kMusicTrack - 1) * 12UL + 4), sizeof music_seconds);
+    const std::vector<unsigned char> data = load(which == 0 ? music_id : which == 1 ? kSound : kLine);
+    std::fprintf(stderr, "volume test: %s, %zu bytes\n", kind.c_str(), data.size());
+    if (data.empty()) return 1;
+    int vol[3] = {50, 50, 50};
+    auto read_control = [&]() {
+        FILE* f = std::fopen(control.c_str(), "rb");
+        if (f == nullptr) return false;
+        char buf[64] = {};
+        const std::size_t n = std::fread(buf, 1, sizeof buf - 1, f);
+        std::fclose(f);
+        buf[n] = '\0';
+        if (std::strncmp(buf, "stop", 4) == 0) return false;
+        int m = 0, e = 0, v = 0;
+        if (std::sscanf(buf, "%d %d %d", &m, &e, &v) == 3) {
+            vol[0] = std::clamp(m, 0, 100);
+            vol[1] = std::clamp(e, 0, 100);
+            vol[2] = std::clamp(v, 0, 100);
+        }
+        return true;
+    };
+    auto gain = [&]() {
+        const float x = static_cast<float>(vol[which]) / 100.0f;
+        return which == 1 ? std::min(1.0f, x * 1.41421356f) : x;
+    };
+    if (!read_control()) return 0;
+    namespace au = valkyrie::audio;
+    au::set_loop_limit(voice, -2);  // once: the loop points are ignored
+    if (!au::play(voice, data.data(), data.size(), gain(), 0.0f, which == 0 ? kMusicTrack : 0, which == 1 ? kSound : 0,
+                  which == 2 ? kLine : 0))
+        return 1;
+    au::set_loop_limit(voice, -2);
+    // The music's end: its Sound Mode length (a PS1 file plays as a whole-file loop, so the time decides).
+    const std::int64_t music_end_ms = music_seconds > 0 ? static_cast<std::int64_t>(music_seconds) * 1000 : 0;
+    for (int tick = 0; tick < 12000; ++tick) {  // 0.05 s each, at most 10 minutes
+        if (!read_control()) break;
+        au::set_volume(voice, gain());
+        if (tick > 4 && au::status(voice) != au::kPlaying) break;
+        if (which == 0 && music_end_ms > 0 && au::time_ms(voice) >= music_end_ms) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    au::stop(voice);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     valkyrie_apply_paths();  // portable install, or the player's data folder (src/user_paths.h)
 #ifdef _WIN32
@@ -2108,6 +2218,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> ps1_images;  // --import-ps1 [options] <disc image>...: import PS1 audio, then exit
     bool import_ps1 = false;
     bool import_only = false;  // --import-only: import the game data from the APKs given, then exit (the launcher)
+    std::string volume_test, volume_kind = "music";  // --volume-test <file> <kind>: the launcher's volume test
     std::string aspect;      // --aspect <auto|W:H>: this run only; empty = the saved choice
     std::string resolution;  // --resolution <height>: likewise
     for (int i = 1; i < argc; ++i) {
@@ -2118,6 +2229,9 @@ int main(int argc, char** argv) {
             import_ps1 = true;
         } else if (arg == "--import-only") {
             import_only = true;
+        } else if (arg == "--volume-test" && i + 1 < argc) {
+            volume_test = argv[++i];
+            if (i + 1 < argc && argv[i + 1][0] != '-') volume_kind = argv[++i];
         } else if (arg == "--aspect" && i + 1 < argc) {
             aspect = argv[++i];
         } else if (arg.rfind("--aspect=", 0) == 0) {
@@ -2157,6 +2271,7 @@ int main(int argc, char** argv) {
     if (import_ps1) {
         return run_ps1_import(ps1_images);
     }
+    if (!volume_test.empty()) return run_volume_test(volume_test, volume_kind);
 
     void* native_window = nullptr;
     if (windowed && !host_window_open("Valkyrie Profile: Lenneth", view, &native_window)) {

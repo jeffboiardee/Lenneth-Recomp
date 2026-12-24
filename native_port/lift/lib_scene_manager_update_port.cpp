@@ -89,7 +89,17 @@ void lazy_free_flush(unsigned char *lfm) {
     put<void **>(pair, 8, begin);
 }
 
+}  // namespace
+
+// True while the world map (a WldMapScene, vtable _ZTV11WldMapScene at ELF 0xa7ce70, address point +0x10) is one of
+// the running scenes: set each frame by run_children_update, read by game_main's on-screen pad fade.
+bool valkyrie_world_map_running = false;
+
+namespace {
+
 void run_children_update(void *self) {
+    const void *world_vtable = &LIFT_DATA_AT(0xa7ce70 + 0x10);
+    bool world = false;
     for (std::size_t i = 0;; ++i) {
         void **begin = get<void **>(self, 0x2f0);
         void **end = get<void **>(self, 0x2f8);
@@ -97,8 +107,10 @@ void run_children_update(void *self) {
             break;
         }
         void *child = begin[i];
+        world = world || get<const void *>(child, 0) == world_vtable;
         lift_icall(vtable_slot(child, 0x18), child);
     }
+    valkyrie_world_map_running = world;
 }
 
 }  // namespace

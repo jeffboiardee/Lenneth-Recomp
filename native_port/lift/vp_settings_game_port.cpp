@@ -455,7 +455,7 @@ void fade_tick() {
     g_win_countdown = 60;
 }
 
-// True once the Auto-Victory button was pressed in the running battle (lift/battle_win_auto_port.cpp keeps the battle
+// True once the Instant Victory button was pressed in the running battle (lift/battle_win_auto_port.cpp keeps the battle
 // menu shut from then on).
 extern bool g_battle_won;
 bool valkyrie_battle_auto_won() { return g_battle_won && valkyrie_battle_active(); }
@@ -543,17 +543,17 @@ void valkyrie_cheats_frame() {
     if (cheats().unlimited && !valkyrie_title_active()) apply_unlimited();
 }
 
-// cheats.win_battle ("Auto-Victory Button" in the settings pages), read live; on when left out.
+// cheats.win_battle ("Instant Victory Button" in the settings pages), read live; on when left out.
 bool valkyrie_cheat_win_enabled() {
     bool on = true;
     vp_settings_bool("cheats.win_battle", &on);
     return on;
 }
 
-// The Auto-Victory button's sound: se-182 from the custom-sfx folder (audio/custom_sfx.h), on the host's cue voice at
+// The Instant Victory button's sound: se-183 from the custom-sfx folder (audio/custom_sfx.h), on the host's cue voice at
 // the Settings screen's SE volume (CVPDataBase +0x08, 0-100). Nothing plays without the file.
 void play_win_cue() {
-    auto pcm = valkyrie::audio::custom_sfx_open(182);
+    auto pcm = valkyrie::audio::custom_sfx_open(183);
     if (!pcm) return;
     float se = 0.5f;
     if (const unsigned char *db = database()) se = static_cast<float>(std::clamp(read_int(db, 0x08), 0, 100)) / 100.0f;
@@ -566,6 +566,8 @@ void play_win_cue() {
 
 // The win button: from 4 seconds into a battle (the battle field is still being assembled before that, and a press
 // does nothing), and once per battle (a press after it was won does nothing either, so its sound plays once).
+void valkyrie_banner(const std::string &text);  // lift/achievement_notice_port.cpp
+
 bool valkyrie_cheat_win_battle() {
     if (!valkyrie_cheat_win_enabled() || !valkyrie_battle_active()) return false;
     const bool early = g_battle_since < 0 || valkyrie_movie_frames() - g_battle_since < 4 * 60;
@@ -576,6 +578,7 @@ bool valkyrie_cheat_win_battle() {
     g_battle_won = true;
     g_won_at = valkyrie_movie_frames();
     play_win_cue();
+    valkyrie_banner("Instant Victory!");
     // With the battle menu or a tutorial page open, the enemies fall once it has closed: felled under the menu, the
     // menu never finished closing and the battle stopped.
     if (valkyrie_battle_menu_or_tutorial_open()) {

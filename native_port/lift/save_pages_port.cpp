@@ -238,7 +238,7 @@ void label_tabs(Screen &s) {
         char text[16];
         std::snprintf(text, sizeof text, "File %d", g_page * 3 + i + 1);
         if (s.labels[i] < 0) {
-            s.labels[i] = valkyrie_label_button(tab, "root", nullptr, text, 30, 0xff3a3a44u, 0xffffffffu);
+            s.labels[i] = valkyrie_label_button(tab, "root", nullptr, text, 24, 0xff3a3a44u, 0xffffffffu);
         } else {
             CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(tab),
                                           reinterpret_cast<const char *>(static_cast<long>(s.labels[i])), "%s", text);
@@ -423,11 +423,35 @@ lift_x01 hook_save_ctor(LIFT_ARGS) {
     return r;
 }
 
+// Continue on the title opens on Autosave when there is one. The game's constructor (CMenuContinue, ELF 0x344740)
+// selects the file last used (CVPSystemData +0x24, at least File 1) and Autosave only when that file is empty; here the
+// tabs then get the looks it gives them (selected: SetKeyLock(true, true); others: SetKeyLock(false, false) and
+// ChangeAnime(0); both SetFrame(10)), the cards show Autosave (updateSlotCards(0)), and pad navigation focuses it.
+void select_autosave(void *self) {
+    const unsigned char *flags = static_cast<const unsigned char *>(self) + kSlotFlags;
+    if (flags[0] == 0 || get<int>(self, kActiveSlot) == 0) return;
+    for (int slot = 0; slot < 4; ++slot) {
+        void *tab = get<void *>(self, kButtons + 8 * (2 + slot));
+        if (tab == nullptr || flags[slot] == 0) continue;
+        if (slot == 0) {
+            lift_fcall(kSetKeyLock, tab, 1, 1);
+        } else {
+            lift_fcall(kSetKeyLock, tab, 0, 0);
+            lift_fcall(kChangeAnime, tab, 0, 0);
+        }
+        lift_fcall(kSetFrame, tab, 10);
+    }
+    put<int>(self, kActiveSlot, 0);
+    lift_fcall(kUpdateSlotCards, self, 0);
+    g_focus_next = get<void *>(self, kButtons + 8 * 2);
+}
+
 lift_x01 hook_continue_ctor(LIFT_ARGS) {
     load_page();
     g_page = g_home_page;
     const lift_x01 r = call_orig(g_orig_continue_ctor, a0, a1, a2, a3, a4, a5, a6, a7);
     bind_arrows(reinterpret_cast<void *>(a0));
+    select_autosave(reinterpret_cast<void *>(a0));
     return r;
 }
 

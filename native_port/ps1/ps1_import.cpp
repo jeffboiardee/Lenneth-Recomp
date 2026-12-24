@@ -293,8 +293,24 @@ bool run_import(const ImportOptions &o, const ImportProgress &progress, std::vec
     };
     bool all_ok = true;
 
+    // A part whose files are all there already (and no --overwrite) is skipped: its files are kept as they are, and
+    // the slow steps (the sound comparison, booting the sound driver) do not run again.
+    auto all_exist = [](const std::string &folder, const char *prefix, const int *ids, int count, const char *ext) {
+        for (int i = 0; i < count; ++i)
+            if (!exists(folder + "/" + prefix + std::to_string(ids[i]) + ext)) return false;
+        return true;
+    };
+    const int n_system = static_cast<int>(sizeof kSystemEffectIds / sizeof kSystemEffectIds[0]);
+    const bool sfx_done = !o.overwrite && exists(o.sound_cache) &&
+                          all_exist(o.sfx_folder, "se-", kSystemEffectIds, n_system, ".wav");
+
     // ---- sound effects (US disc) ----
-    if (o.sound_effects) {
+    if (o.sound_effects && sfx_done) {
+        const std::string line = fmt("sound effects: already imported, %d system sounds kept", n_system);
+        base += w.sfx;
+        report(0, 0, line);
+        summary->push_back(line);
+    } else if (o.sound_effects) {
         std::string line;
         auto disc = open_disc(o.us_discs, Region::kUS, 1);
         if (!disc) disc = open_disc(o.us_discs, Region::kUS);
@@ -433,7 +449,18 @@ bool run_import(const ImportOptions &o, const ImportProgress &progress, std::vec
     }
 
     // ---- Japanese voices (JP discs) ----
-    if (o.japanese_voices) {
+    bool voices_done = !o.overwrite && all_exist(o.undub_folder, "se-", kVoiceEffectIds, 4, ".wav");
+    for (const VoicePair &v : kJpVoices) {
+        if (!voices_done) break;
+        voices_done = exists(o.undub_folder + "/vo-" + std::to_string(v.cpk_id) + ".flac");
+    }
+    if (o.japanese_voices && voices_done) {
+        const std::string line = fmt("Japanese voices: already imported, %d lines kept",
+                                     static_cast<int>(sizeof kJpVoices / sizeof kJpVoices[0]));
+        base += w.voices;
+        report(0, 0, line);
+        summary->push_back(line);
+    } else if (o.japanese_voices) {
         std::string line;
         std::vector<std::unique_ptr<VpDisc>> discs;
         for (const std::string &p : o.jp_discs) {

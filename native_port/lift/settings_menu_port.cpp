@@ -262,7 +262,7 @@ void settings_nav_tick(bool touch_free) {
 }
 
 // ---- Tap to run row ------------------------------------------------------------------------------------------------
-// A row added between Voice vol. and Auto-battle: an on/off switch for options.tap_to_run (vp-settings.ini; true by
+// A row added between Voice vol. and Auto-battle: an on/off switch for options.tap_to_run (vp-settings.ini; false by
 // default). On: the D-pad / arrow keys walk, and a direction pressed twice (or held 3 s) runs (src/game_main.cpp).
 // Off: a direction press runs at once. Auto-battle (board and switch) is bound one row lower, where the hidden Face
 // display row was (it stays at its old place, under Auto-battle); Gamepad keeps its place, so the list's length does
@@ -306,13 +306,13 @@ CSprSSBP *menu_ssbp() {
 }
 }  // namespace
 
-static bool g_tap_to_run = true;
+static bool g_tap_to_run = false;
 static bool g_tap_to_run_read = false;
 
 bool valkyrie_tap_to_run() {
     if (!g_tap_to_run_read) {
         g_tap_to_run_read = true;
-        bool v = true;
+        bool v = false;
         if (vp_settings_bool(kTapRunKey, &v)) g_tap_to_run = v;
     }
     return g_tap_to_run;
@@ -435,9 +435,9 @@ void settings_menu_extra_default(void *menu, int face) {
         wr<std::int32_t>(g_menu, 0x288, face);
     }
     if (g_tap_switch == nullptr) return;
-    if (!valkyrie_tap_to_run()) {
-        valkyrie_set_tap_to_run(true);
-        tap_switch_anime(true);
+    if (valkyrie_tap_to_run()) {  // the default is off
+        valkyrie_set_tap_to_run(false);
+        tap_switch_anime(false);
     }
 }
 

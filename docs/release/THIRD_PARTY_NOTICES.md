@@ -17,6 +17,7 @@ texts that ship with the libraries are in the `licenses` folder where the build 
 | tinyfiledialogs 3.22 | The launcher's file choosers | zlib | compiled into `LennethRecomp` | https://sourceforge.net/projects/tinyfiledialogs |
 | Marcellus | The launcher's font | SIL OFL 1.1 | compiled into `LennethRecomp` | https://fonts.google.com/specimen/Marcellus |
 | Cinzel | The launcher's digits | SIL OFL 1.1 | compiled into `LennethRecomp` | https://github.com/NDISCOVER/Cinzel |
+| Octicons (mark-github) | The launcher's GitHub link | MIT | compiled into `LennethRecomp` (`licenses/octicons-LICENSE.txt`) | https://github.com/primer/octicons |
 
 ## FFmpeg
 

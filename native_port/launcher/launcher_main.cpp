@@ -62,6 +62,9 @@ const unsigned char kLogoPng[] = {
 const unsigned char kIconPng[] = {
 #include "icon_png.inc"
 };
+const unsigned char kGithubPng[] = {  // resources/github-mark.png
+#include "github_png.inc"
+};
 
 // An embedded PNG as an RGBA surface (libpng's simplified API).
 SDL_Surface *png_surface(const unsigned char *data, std::size_t size) {
@@ -119,6 +122,7 @@ SDL_Surface *shrink(SDL_Surface *src, int w, int h) {
 }
 
 SDL_Texture *g_logo = nullptr;
+SDL_Texture *g_github = nullptr;  // the GitHub mark (resources/github-mark.png, from Octicons)
 ImVec2 g_logo_size;
 constexpr float kLogoHeight = 74;  // in the sidebar, before UI scaling
 
@@ -367,7 +371,7 @@ const std::vector<Setting> kGameplay = {
     {"options", "text_speed", "Text speed", Kind::kChoice,
      {{"slow", "Slow"}, {"normal", "Normal"}, {"fast", "Fast"}, {"instant", "Instant"}}, "normal", nullptr},
     {"options", "auto_battle", "Auto battle", Kind::kBool, kOnOff, "false", nullptr},
-    {"options", "tap_to_run", "Tap to run", Kind::kBool, kOnOff, "true",
+    {"options", "tap_to_run", "Tap to run", Kind::kBool, kOnOff, "false",
      "On: a direction walks, pressed twice quickly (or held 3 s) runs. Off: a direction runs at once."},
     {"options", "gamepad", "Button layout", Kind::kChoice,
      {{"simple", "Simple"}, {"classic", "Classic (as on the PS1)"}}, "simple",
@@ -393,8 +397,8 @@ const std::vector<Setting> kCheats = {
      "Saves keep what you really have: turning it off again gives back what you had."},
     {"cheats", "unlock_all_abilities", "Unlock all abilities", Kind::kBool, kOnOff, "false", nullptr},
     {"cheats", "unlock_all_items", "Unlock all items", Kind::kBool, kOnOff, "false", nullptr},
-    {"cheats", "win_battle", "Auto-win button", Kind::kBool, kOnOff, "true",
-     "In a battle, F9 or the right stick button wins the battle."},
+    {"cheats", "win_battle", "Instant Victory button", Kind::kBool, kOnOff, "true",
+     "In a battle, F9 or the right analog button (R3) wins the battle"},
 };
 
 // ---- state -------------------------------------------------------------------------------------------------------
@@ -414,7 +418,9 @@ struct App {
     // Game files (kept in launcher.ini).
     std::vector<std::string> apks;
     std::string us1, us2, jp1, jp2;
-    bool want_sfx = true, want_music = true, want_voices = false, overwrite = false;
+    bool want_sfx = true, want_music = true, want_voices = false;
+    bool overwrite = false;          // this import replaces the files imported before (asked in replace_popup)
+    bool overwrite_prompt = false;   // open replace_popup
 
     // Status.
     bool have_data = false;
@@ -436,6 +442,9 @@ struct App {
     bool check_updates = true, auto_update = true;  // launcher.ini [updates]
     bool update_by_hand = false;                    // the player pressed Check for updates
     ChildProcess update_child;
+    // The volume tests (the game's --volume-test), one each for music, sfx and voice, so they can play together.
+    ChildProcess volume_child[3];
+    std::string volume_written[3];  // the volumes last given to each
     ReleaseInfo release;
     ReleaseAsset asset;
     std::string update_dir, update_error;
@@ -554,6 +563,33 @@ void start_task(App &a, const char *name, const std::vector<std::string> &args) 
     a.task = name;
 }
 
+// After a PS1 audio import: the parts imported (sound effects, music, Japanese voices) are switched on and saved to vp-settings.ini at
+// once, so the next game start plays them. Only these values are written; other unsaved edits stay unsaved.
+void enable_imported_audio(App &a) {
+    bool changed = false;
+    const std::pair<bool, const char *> parts[] = {{a.want_sfx && a.n_sfx > 0, "ps1_sound_effects"},
+                                                   {a.want_music && a.n_bgm > 0, "ps1_music"},
+                                                   {a.want_voices && a.n_voices > 0, "undub"}};
+    for (const auto &[imported, key] : parts) {
+        if (!imported) continue;
+        std::string cur;
+        if (!a.ini.get("audio", key, &cur) || lower(cur) != "true") {
+            a.ini.set("audio", key, "true");
+            changed = true;
+        }
+        a.values[std::string("audio.") + key] = "true";
+    }
+    if (!changed) return;
+    std::string err;
+    if (a.ini.save(a.paths.settings_file, &err)) {
+        a.ini_exists = true;
+        a.message = "PS1 audio imported and switched on (Audio page).";
+    } else {
+        a.message += " (Settings not saved: " + err + ")";
+        a.message_colour = kBad;
+    }
+}
+
 void poll_task(App &a) {
     for (const std::string &l : a.child.take_lines()) {
         if (l.rfind("progress ", 0) == 0) {
@@ -577,8 +613,10 @@ void poll_task(App &a) {
         a.message = a.task + (ok ? ": done" : ": did not finish") +
                     (a.task_results.empty() ? (ok ? std::string() : std::string(code) + ": " + a.task_last) : " - " + a.task_results.back());
         a.message_colour = ok ? kOk : kBad;
+        const bool was_ps1 = a.task == "PS1 audio";
         a.task.clear();
         refresh_status(a);
+        if (ok && was_ps1) enable_imported_audio(a);
     }
 }
 
@@ -786,7 +824,92 @@ double download_fraction(const App &a) {
 
 bool updating(const App &a) { return a.update == App::Update::kInstalling; }
 
+// ---- volume test (Audio page) ----------------------------------------------------------------------------------------
+// The play button after each volume slider: the game (--volume-test <file> <kind>) plays one sample of that row's kind
+// once (a music track, a menu sound, a voice line) at the sliders' values, read from
+// <save>/logs/volume-test-<kind>.txt, which is rewritten when a slider moves. Each row has its own player, so music
+// can go on while a sound effect or a voice line plays over it; a row's button pressed again while it plays stops it
+// (Play, or the launcher closing, stops them all).
+const char *const kVolumeKinds[3] = {"music", "sfx", "voice"};
+
+std::string volume_file(const App &a, int k) { return logs_dir(a.paths) + "/volume-test-" + kVolumeKinds[k] + ".txt"; }
+
+std::string volume_text(App &a) {
+    return a.values["options.bgm_volume"] + " " + a.values["options.se_volume"] + " " + a.values["options.voice_volume"];
+}
+
+void write_volume_file(App &a, int k, const std::string &text) {
+    std::error_code ec;
+    fs::create_directories(u8p(logs_dir(a.paths)), ec);
+    std::ofstream out(u8p(volume_file(a, k)), std::ios::binary | std::ios::trunc);
+    out << text;
+    a.volume_written[k] = text;
+}
+
+bool volume_playing(const App &a, int k) { return a.volume_child[k].running(); }
+
+void stop_volume_test(App &a, int k) {
+    if (!a.volume_child[k].running()) return;
+    write_volume_file(a, k, "stop");
+    a.volume_child[k].kill();
+}
+
+// All of them, waiting (up to 1 s) until they have ended: Play then starts the game in silence.
+void stop_volume_tests(App &a) {
+    for (int k = 0; k < 3; ++k) stop_volume_test(a, k);
+    for (int i = 0; i < 20 && (a.volume_child[0].running() || a.volume_child[1].running() || a.volume_child[2].running()); ++i)
+        SDL_Delay(50);
+}
+
+void toggle_volume_test(App &a, int k) {
+    if (volume_playing(a, k)) {
+        stop_volume_test(a, k);
+        return;
+    }
+    write_volume_file(a, k, volume_text(a));
+    std::string err;
+    if (!a.volume_child[k].start(a.game_exe, {"--volume-test", volume_file(a, k), kVolumeKinds[k]}, child_env(a), &err)) {
+        a.message = "Volume test: " + err;
+        a.message_colour = kBad;
+    }
+}
+
+// Every frame: the sliders' values to the tests that play.
+void poll_volume_test(App &a) {
+    const std::string text = volume_text(a);
+    for (int k = 0; k < 3; ++k) {
+        a.volume_child[k].take_lines();
+        if (a.volume_child[k].running() && text != a.volume_written[k]) write_volume_file(a, k, text);
+    }
+}
+
+// The button: a triangle (play) or a square (stop) on a small card.
+void volume_button(App &a, int k) {
+    const float h = ImGui::GetFrameHeight();
+    const bool playing = volume_playing(a, k);
+    const bool off = !a.have_data;
+    const bool clicked = hex_button("##volume_test", ImVec2(px(54), h), px(16), off);
+    const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+    const ImVec2 c((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
+    const float r = px(7);
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    const ImU32 col = off ? kInkFaint : kGoldDeep;
+    if (playing) {
+        dl->AddRectFilled(ImVec2(c.x - r * 0.8f, c.y - r * 0.8f), ImVec2(c.x + r * 0.8f, c.y + r * 0.8f), col);
+    } else {
+        dl->AddTriangleFilled(ImVec2(c.x - r * 0.7f, c.y - r), ImVec2(c.x - r * 0.7f, c.y + r), ImVec2(c.x + r, c.y), col);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", off ? "Import the game data first (Game Files)."
+                                    : playing ? "Stop the sample."
+                                              : k == 0 ? "Play a music track at this volume."
+                                              : k == 1 ? "Play a sound effect at this volume."
+                                                       : "Play a voice line at this volume.");
+    if (clicked) toggle_volume_test(a, k);
+}
+
 bool play(App &a) {
+    stop_volume_tests(a);
     if (updating(a)) return false;  // the game's files are being replaced
     if (a.dirty && !save_settings(a)) return false;
     save_launcher_ini(a);
@@ -908,6 +1031,11 @@ void setting_row(App &a, const Setting &s) {
         if (ImGui::SliderInt("##v", &n, 0, 100)) {
             v = std::to_string(n);
             a.dirty = true;
+        }
+        if (std::strcmp(s.section, "options") == 0 && std::strstr(s.key, "_volume") != nullptr) {
+            ImGui::SameLine(0, px(10));
+            const std::string k = s.key;
+            volume_button(a, k == "bgm_volume" ? 0 : k == "se_volume" ? 1 : 2);
         }
     } else {
         const char *shown = v.c_str();
@@ -1196,7 +1324,7 @@ void page_files(App &a) {
     ch |= file_row("Japanese disc 2", &a.jp2, "Not chosen", "Japanese disc 2 (SLPM-86380)", 4, pats, desc, busy);
     if (ch) save_launcher_ini(a);
 
-    section_header("PS1 AUDIO");
+    section_header("PS1 ORIGINAL AUDIO");
     const bool have_us = !a.us1.empty() || !a.us2.empty(), have_jp = !a.jp1.empty() || !a.jp2.empty();
     ImGui::Checkbox("Sound effects (US disc)", &a.want_sfx);
     ImGui::SameLine(px(300));
@@ -1207,11 +1335,18 @@ void page_files(App &a) {
     ImGui::Checkbox("Japanese voices (Japanese discs)", &a.want_voices);
     ImGui::SameLine(px(300));
     dim_text("%d lines; give both discs for every line", a.n_voices);
-    ImGui::Checkbox("Replace files imported before", &a.overwrite);
     const bool can = a.have_data && !busy && ((a.want_sfx || a.want_music) ? have_us : true) &&
                      (a.want_voices ? have_jp : true) && (a.want_sfx || a.want_music || a.want_voices);
     ImGui::Dummy(ImVec2(0, px(4)));
-    if (hex_button("Import PS1 audio", ImVec2(px(240), px(40)), px(18), !can)) import_ps1(a);
+    if (hex_button("Import PS1 audio", ImVec2(px(240), px(40)), px(18), !can)) {
+        // Files of the parts chosen were imported before: ask whether to replace them.
+        if ((a.want_sfx && a.n_sfx > 0) || (a.want_music && a.n_bgm > 0) || (a.want_voices && a.n_voices > 0)) {
+            a.overwrite_prompt = true;
+        } else {
+            a.overwrite = false;
+            import_ps1(a);
+        }
+    }
     if (!a.have_data) {
         ImGui::SameLine();
         dim_text("Import the game data first.");
@@ -1243,6 +1378,40 @@ void page_files(App &a) {
     folder_link("PS1 music", custom_dir(a, "VALKYRIE_CUSTOM_BGM", "custom-bgm"), "bgm-01.flac ... bgm-75.flac: imported, or your own.");
     folder_link("Japanese voices", custom_dir(a, "VALKYRIE_CUSTOM_UNDUB", "custom-undub"), "vo-<ID>.flac, imported from the Japanese discs.");
     folder_link("Custom voices", custom_dir(a, "VALKYRIE_CUSTOM_VOICES", "custom-voices"), "Your own voice files (Audio > Custom voices).");
+}
+
+// Asked before a PS1 audio import when some of the parts chosen are already there: replace them, keep them (only the
+// missing files are imported), or cancel.
+void replace_popup(App &a) {
+    if (a.overwrite_prompt) {
+        ImGui::OpenPopup("Replace");
+        a.overwrite_prompt = false;
+    }
+    ImGui::SetNextWindowSize(ImVec2(px(560), 0));
+    if (ImGui::BeginPopupModal("Replace", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar)) {
+        section_header("AUDIO ALREADY IMPORTED");
+        ImGui::TextWrapped("These files were imported before:");
+        if (a.want_sfx && a.n_sfx > 0) coloured_text(kGoldDeep, "Sound effects: %d files", a.n_sfx);
+        if (a.want_music && a.n_bgm > 0) coloured_text(kGoldDeep, "Music: %d of 75 tracks", a.n_bgm);
+        if (a.want_voices && a.n_voices > 0) coloured_text(kGoldDeep, "Japanese voices: %d lines", a.n_voices);
+        ImGui::TextWrapped("Replace them with a new import from the discs? Keep them imports only the files that are "
+                           "missing.");
+        ImGui::Dummy(ImVec2(0, px(8)));
+        if (hex_button("Replace them", ImVec2(px(170), px(38)))) {
+            a.overwrite = true;
+            import_ps1(a);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (hex_button("Keep them", ImVec2(px(150), px(38)))) {
+            a.overwrite = false;
+            import_ps1(a);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (hex_button("Cancel", ImVec2(px(130), px(38)))) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
 }
 
 void portable_popup(App &a) {
@@ -1287,6 +1456,12 @@ void draw_background(ImVec2 size) {
     }
 }
 
+// The project's page (the logo and the GitHub mark in the sidebar): the release repository when the build names one.
+std::string project_url() {
+    const std::string repo = VALKYRIE_GITHUB_REPO;
+    return "https://github.com/" + (repo.empty() ? std::string("jeffboiardee/Lenneth-Recomp") : repo);
+}
+
 void draw_sidebar(App &a, float width, float height) {
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(ImVec2(width, height));
@@ -1309,6 +1484,13 @@ void draw_sidebar(App &a, float width, float height) {
     }
     text_at(dl, px(36), ImVec2(tx, px(26)), kInk, "LENNETH");
     text_at(dl, px(16), ImVec2(tx + px(3), px(66)), kGoldDeep, "R E C O M P");
+    // The logo and title open the project's GitHub page.
+    ImGui::SetCursorPos(ImVec2(px(12), px(10)));
+    if (ImGui::InvisibleButton("##title", ImVec2(width - px(36), px(84)))) open_url(project_url());
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        ImGui::SetTooltip("Lenneth Recomp on GitHub\n%s", project_url().c_str());
+    }
     dl->AddLine(ImVec2(x, px(100)), ImVec2(width - px(30), px(100)), kGold, px(1));
     ImGui::SetCursorPos(ImVec2(px(16), px(122)));
     for (int i = 0; i < kPageCount; ++i) {
@@ -1332,13 +1514,29 @@ void draw_sidebar(App &a, float width, float height) {
     if (hex_button("Open data folder", ImVec2(width - px(52), px(34)), px(15)))
         open_folder(a.paths.portable ? a.paths.install_dir : a.paths.save_dir);
     text_at(dl, px(14), ImVec2(px(26), height - px(36)), kInkFaint, "Version " VALKYRIE_VERSION_STRING);
+    // The GitHub mark at the right of the version line.
+    if (g_github != nullptr) {
+        const float s = px(26);
+        const ImVec2 p(width - px(28) - s, height - px(42));
+        ImGui::SetCursorPos(p);
+        if (ImGui::InvisibleButton("##github", ImVec2(s, s))) open_url(project_url());
+        const bool hot = ImGui::IsItemHovered();
+        dl->AddImage(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(g_github))), p,
+                     ImVec2(p.x + s, p.y + s), ImVec2(0, 0), ImVec2(1, 1), hot ? rgb(200, 185, 160) : rgb(255, 255, 255));
+        if (hot) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            ImGui::SetTooltip("GitHub: %s", project_url().c_str());
+        }
+    }
     ImGui::End();
 }
 
 void draw_main(App &a, float x, float width, float height) {
     const float bar = px(70);
+    // While the game data or the PS1 audio is imported, a progress strip above the bottom bar, on every page.
+    const float strip = a.task.empty() ? 0.0f : px(40);
     ImGui::SetNextWindowPos(ImVec2(x, 0));
-    ImGui::SetNextWindowSize(ImVec2(width, height - bar));
+    ImGui::SetNextWindowSize(ImVec2(width, height - bar - strip));
     ImGui::Begin("main", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysVerticalScrollbar);
@@ -1370,22 +1568,55 @@ void draw_main(App &a, float x, float width, float height) {
     ImGui::PopItemWidth();
     ImGui::EndGroup();
     portable_popup(a);
+    replace_popup(a);
     ImGui::End();
 
     // Bottom bar.
-    ImGui::SetNextWindowPos(ImVec2(x, height - bar));
-    ImGui::SetNextWindowSize(ImVec2(width, bar));
+    ImGui::SetNextWindowPos(ImVec2(x, height - bar - strip));
+    ImGui::SetNextWindowSize(ImVec2(width, bar + strip));
     ImGui::Begin("bar", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImDrawList *dl = ImGui::GetWindowDrawList();
+    if (strip > 0) {
+        dl->AddLine(ImVec2(x, height - bar - strip), ImVec2(x + width, height - bar - strip), rgb(220, 208, 180), px(1));
+        const std::string what = a.task == "Game data" ? "Importing the game data" : "Importing the PlayStation audio";
+        char pct[16] = "";
+        if (a.task_progress >= 0) std::snprintf(pct, sizeof pct, "%d%%", static_cast<int>(a.task_progress * 100 + 0.5));
+        const float left = px(36), right = width - px(36), y = px(8);
+        ImGui::SetCursorPos(ImVec2(left, y));
+        const ImVec2 clip0 = ImGui::GetCursorScreenPos();
+        ImGui::PushClipRect(clip0, ImVec2(ImGui::GetWindowPos().x + right - px(60), clip0.y + px(20)), true);
+        ImGui::PushStyleColor(ImGuiCol_Text, v4(kInk));
+        ImGui::TextUnformatted(what.c_str());
+        ImGui::PopStyleColor();
+        ImGui::SameLine(0, px(10));
+        dim_text("%s", a.task_line.c_str());
+        ImGui::PopClipRect();
+        if (pct[0] != '\0') {
+            ImGui::SetCursorPos(ImVec2(right - ImGui::CalcTextSize(pct).x, y));
+            dim_text("%s", pct);
+        }
+        ImGui::SetCursorPos(ImVec2(left, px(28)));
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float w = right - left, h = px(6);
+        dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), rgb(236, 230, 214));
+        if (a.task_progress >= 0) {
+            dl->AddRectFilledMultiColor(p, ImVec2(p.x + w * static_cast<float>(std::min(a.task_progress, 1.0)), p.y + h),
+                                        kGoldPale, kGold, kGold, kGoldPale);
+        } else {
+            const float t = static_cast<float>(ImGui::GetTime()), b = std::fmod(t * 0.4f, 1.2f) - 0.2f;
+            dl->AddRectFilled(ImVec2(p.x + w * std::max(0.0f, b), p.y), ImVec2(p.x + w * std::min(1.0f, b + 0.2f), p.y + h), kGold);
+        }
+        dl->AddRect(p, ImVec2(p.x + w, p.y + h), kGold);
+    }
     dl->AddLine(ImVec2(x, height - bar), ImVec2(x + width, height - bar), kGold, px(1));
-    ImGui::SetCursorPos(ImVec2(px(36), px(16)));
+    ImGui::SetCursorPos(ImVec2(px(36), strip + px(16)));
     const std::vector<Setting> *page_list = a.page == kPageDisplay   ? &kDisplay
                                             : a.page == kPageAudio    ? &kAudio
                                             : a.page == kPageGameplay ? &kGameplay
                                             : a.page == kPageCheats   ? &kCheats
                                                                       : nullptr;
-    if (hex_button("Reset this page", ImVec2(px(170), px(38)), px(16), page_list == nullptr)) reset_page(a, *page_list);
+    if (hex_button("Reset to defaults", ImVec2(px(170), px(38)), px(16), page_list == nullptr)) reset_page(a, *page_list);
     ImGui::SameLine(0, px(12));
     if (hex_button(a.dirty ? "Save settings *" : "Save settings", ImVec2(px(170), px(38)), px(16), !a.dirty))
         save_settings(a);
@@ -1402,10 +1633,10 @@ void draw_main(App &a, float x, float width, float height) {
     }
     (void)msg_x;
     ImGui::SameLine(px(36) + 2 * px(170) + px(12) + px(18));
-    ImGui::SetCursorPosY(px(26));
+    ImGui::SetCursorPosY(strip + px(26));
     ImGui::PushStyleColor(ImGuiCol_Text, v4(a.message_colour));
     ImGui::PushClipRect(ImGui::GetCursorScreenPos(),
-                        ImVec2(ImGui::GetWindowPos().x + width - ub - px(48), ImGui::GetWindowPos().y + bar), true);
+                        ImVec2(ImGui::GetWindowPos().x + width - ub - px(48), ImGui::GetWindowPos().y + strip + bar), true);
     ImGui::TextUnformatted(a.message.c_str());
     ImGui::PopClipRect();
     ImGui::PopStyleColor();
@@ -1506,7 +1737,7 @@ int main(int argc, char **argv) {
             }
         }
     }
-    if (!a.have_data) a.page = a.apks.empty() ? kPagePlay : kPageFiles;
+    if (!a.have_data) a.page = kPageFiles;  // nothing to play yet: start where the game data is imported
     remove_update_leftovers(a.paths.install_dir);  // the old files an update renamed
     if (update_api().empty()) a.update = App::Update::kOff;
 
@@ -1560,6 +1791,20 @@ int main(int argc, char **argv) {
         if (g_logo != nullptr) SDL_SetTextureBlendMode(g_logo, SDL_BLENDMODE_BLEND);
         SDL_FreeSurface(logo);
     }
+    if (SDL_Surface *mark = png_surface(kGithubPng, sizeof kGithubPng)) {
+        int ww = 0, ow = 0, wh = 0, oh = 0;
+        SDL_GetWindowSize(window, &ww, &wh);
+        SDL_GetRendererOutputSize(renderer, &ow, &oh);
+        const float fb = ww > 0 ? static_cast<float>(ow) / ww : 1.0f;
+        const int side = std::max(1, static_cast<int>(std::lround(px(26) * fb)));
+        if (SDL_Surface *small = side < mark->w ? shrink(mark, side, side) : nullptr) {
+            SDL_FreeSurface(mark);
+            mark = small;
+        }
+        g_github = SDL_CreateTextureFromSurface(renderer, mark);
+        if (g_github != nullptr) SDL_SetTextureBlendMode(g_github, SDL_BLENDMODE_BLEND);
+        SDL_FreeSurface(mark);
+    }
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
@@ -1595,6 +1840,10 @@ int main(int argc, char **argv) {
     // LENNETH_LAUNCHER_TEST_IMPORT=1 (with a shot): runs the PS1 audio import first and takes the shot when it ends.
     const bool test_import = !shot.empty() && env("LENNETH_LAUNCHER_TEST_IMPORT") == "1";
     if (test_import) import_ps1(a);
+    const bool shot_during = env("LENNETH_LAUNCHER_SHOT_DURING") == "1";
+    if (env("LENNETH_LAUNCHER_TEST_REPLACE") == "1") a.overwrite_prompt = true;  // the replace question, for a shot
+    // LENNETH_LAUNCHER_TEST_VOLUME=<0-2> (tests): that row's volume sample starts at once.
+    if (const std::string v = env("LENNETH_LAUNCHER_TEST_VOLUME"); !v.empty()) toggle_volume_test(a, std::atoi(v.c_str()) % 3);  // the shot while the import runs
     // LENNETH_LAUNCHER_TEST_UPDATE=1 (with a shot): checks, downloads and installs, and takes the shot at the end.
     const bool test_update = !shot.empty() && env("LENNETH_LAUNCHER_TEST_UPDATE") == "1";
     if (test_update) {
@@ -1629,6 +1878,16 @@ int main(int argc, char **argv) {
         }
         poll_task(a);
         poll_update(a);
+        poll_volume_test(a);
+        // LENNETH_LAUNCHER_QUIT_AFTER=<frames> (tests): then what Play does before the game starts (the samples stop),
+        // and the launcher closes.
+        if (static const int quit_after = std::atoi(env("LENNETH_LAUNCHER_QUIT_AFTER").c_str()); quit_after > 0) {
+            static int frames = 0;
+            if (++frames == quit_after) {
+                stop_volume_tests(a);
+                a.want_quit = true;
+            }
+        }
         ImGui_ImplSDLRenderer2_NewFrame();
         ImGui_ImplSDL2_NewFrame();
         ImGui::NewFrame();
@@ -1645,7 +1904,7 @@ int main(int argc, char **argv) {
         const bool update_done = a.update != App::Update::kChecking && a.update != App::Update::kDownloading &&
                                  a.update != App::Update::kInstalling &&
                                  !(a.update == App::Update::kAvailable && a.auto_update);
-        if (!shot.empty() && (!test_import || a.task.empty()) && (!test_update || update_done) && ++shot_frames == 4) {
+        if (!shot.empty() && (!test_import || a.task.empty() || (shot_during && a.task_progress > 0.15)) && (!test_update || update_done) && ++shot_frames == 4) {
             int w = 0, h = 0;
             SDL_GetRendererOutputSize(renderer, &w, &h);
             SDL_Surface *surf = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
@@ -1660,6 +1919,7 @@ int main(int argc, char **argv) {
     if (a.dirty && !quit) save_settings(a);
     a.child.kill();
     a.update_child.kill();
+    stop_volume_tests(a);
     // An update being installed finishes first (a half-replaced installation would not start).
     while (a.update == App::Update::kInstalling && a.install_state->load() == 0) SDL_Delay(50);
     ImGui_ImplSDLRenderer2_Shutdown();

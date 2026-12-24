@@ -54,7 +54,8 @@ def copy_docs(dest, licenses):
     for src, name in (('LICENSE', 'LICENSE-lenneth-recomp.txt'),
                       ('native_port/launcher/fonts/OFL-Marcellus.txt', 'OFL-Marcellus.txt'),
                       ('native_port/launcher/fonts/OFL-Cinzel.txt', 'OFL-Cinzel.txt'),
-                      ('native_port/third_party/imgui/LICENSE.txt', 'imgui-LICENSE.txt')):
+                      ('native_port/third_party/imgui/LICENSE.txt', 'imgui-LICENSE.txt'),
+                      ('native_port/resources/OCTICONS-LICENSE.txt', 'octicons-LICENSE.txt')):
         shutil.copy2(os.path.join(ROOT, src), os.path.join(lic, name))
     for folder in licenses:
         if os.path.isdir(folder):
