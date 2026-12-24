@@ -2,7 +2,8 @@
 //
 // Nothing of the game ships with the program. The player supplies VALKYRIE PROFILE: LENNETH for Android (the
 // Square Enix Google Play release, installed as split APKs): split_config.arm64_v8a.apk holds libMyGame.so, and
-// split_assetPack.apk the assets (an .apks / .xapk / .apkm bundle holding them works too). The import copies assets/ into
+// split_assetPack.apk the assets (an .apks / .xapk / .apkm bundle holding them works too, and so does an .obb
+// expansion file for the assets). The import copies assets/ into
 // a game-data folder and builds the data image from libMyGame.so, as matching/build_data_image.py does. The
 // translated code only matches one build of libMyGame.so, so its size and CRC-32 are checked first.
 //
@@ -195,12 +196,13 @@ bool ends_with(const std::string &s, const std::string &tail) {
 
 bool apk_name(const std::string &name) {
     const std::string n = lower(name);
-    return ends_with(n, ".apk") || ends_with(n, ".apks") || ends_with(n, ".xapk") || ends_with(n, ".apkm");
+    return ends_with(n, ".apk") || ends_with(n, ".apks") || ends_with(n, ".xapk") || ends_with(n, ".apkm") ||
+           ends_with(n, ".obb");
 }
 
 std::string mb(std::uint64_t bytes) { return std::to_string((bytes + (1u << 20) - 1) >> 20) + " MB"; }
 
-// ---- zip reading (APK files are zip archives; .apks / .xapk / .apkm bundles are zips of APKs) ----
+// ---- zip reading (APK and .obb files are zip archives; .apks / .xapk / .apkm bundles are zips of APKs) ----
 
 int seek_to(std::FILE *f, std::uint64_t off) {
 #if defined(_WIN32)
@@ -463,6 +465,8 @@ struct Found {
 void scan(std::unique_ptr<Zip> owned, Found &found, int depth, const std::string &scratch) {
     const Zip *z = owned.get();
     found.zips.push_back(std::move(owned));
+    // An expansion file (main.<version>.<package>.obb) is a zip of the assets, with or without the assets/ folder.
+    const bool obb = ends_with(lower(z->label), ".obb");
     for (const Entry &e : z->entries) {
         if (e.name == kSoName) {
             if (e.crc == kSoCrc && e.usize == kSoSize) {
@@ -477,8 +481,12 @@ void scan(std::unique_ptr<Zip> owned, Found &found, int depth, const std::string
             found.v7a_so = z->label;
         } else if (e.name.rfind("assets/", 0) == 0 && e.name.back() != '/') {
             if (found.assets.emplace(e.name.substr(7), Source{z, &e}).second) found.asset_zips.insert(z->label);
-        } else if (depth == 0 && apk_name(e.name) && e.name.find('/') == std::string::npos) {
-            // An APK inside a bundle: read in place when stored, else copied out first.
+        } else if (obb && e.name.back() != '/' && e.name.rfind("META-INF/", 0) != 0) {
+            if (found.assets.emplace(e.name, Source{z, &e}).second) found.asset_zips.insert(z->label);
+        } else if (depth == 0 && apk_name(e.name) &&
+                   (e.name.find('/') == std::string::npos || ends_with(lower(e.name), ".obb"))) {
+            // An APK inside a bundle (an .xapk keeps its .obb under Android/obb/): read in place when stored, else
+            // copied out first.
             auto inner = std::make_unique<Zip>();
             inner->label = z->label + " > " + e.name;
             std::string err;

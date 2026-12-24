@@ -1,6 +1,7 @@
 #include "phone_import.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -160,6 +161,19 @@ std::vector<MdnsService> parse_mdns_services(const std::vector<std::string> &lin
         MdnsService s{w[0], w[1], w[2]};
         if (!s.type.empty() && s.type.back() == '.') s.type.pop_back();
         out.push_back(s);
+    }
+    return out;
+}
+
+std::vector<std::string> parse_obb_list(const std::vector<std::string> &lines, const std::string &dir) {
+    std::vector<std::string> out;
+    for (std::string l : lines) {
+        while (!l.empty() && (l.back() == '\r' || l.back() == ' ' || l.back() == '\t')) l.pop_back();
+        std::string low = l;
+        for (char &c : low) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (low.size() > 4 && low.compare(low.size() - 4, 4, ".obb") == 0 && l.find('/') == std::string::npos &&
+            l.find('\'') == std::string::npos && l != "." && l != "..")
+            out.push_back(dir + l);
     }
     return out;
 }
@@ -428,6 +442,13 @@ void PhoneLink::pull(const std::string &serial, const std::string &dir) {
             }
         }
         if (remote.empty()) return fail("The game is not installed on this phone (or the phone is locked or disconnected).");
+        // An expansion file, for a release that keeps its assets there.
+        {
+            const std::string obb_dir = "/sdcard/Android/obb/" + package + "/";
+            std::vector<std::string> out;
+            if (run({"-s", serial, "shell", "ls", obb_dir}, &out, 30000) == 0)
+                for (const std::string &o : parse_obb_list(out, obb_dir)) remote.push_back(o);
+        }
         // The sizes, for the progress (single-quoted: adb shell hands the line to the phone's shell).
         std::vector<std::uint64_t> sizes;
         {

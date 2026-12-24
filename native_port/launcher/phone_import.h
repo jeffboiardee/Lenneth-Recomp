@@ -36,6 +36,8 @@ struct MdnsService {
 std::vector<AdbDevice> parse_adb_devices(const std::vector<std::string> &lines);
 std::vector<MdnsService> parse_mdns_services(const std::vector<std::string> &lines);
 std::vector<std::string> parse_pm_path(const std::vector<std::string> &lines);  // the paths after "package:"
+// The .obb files in an `ls` of /sdcard/Android/obb/<package>/, as full paths under `dir`.
+std::vector<std::string> parse_obb_list(const std::vector<std::string> &lines, const std::string &dir);
 
 // Wi-Fi pairing with a QR code: a service name ("studio-" + random) and password the phone reads from the code.
 struct QrPairing {

@@ -14,7 +14,8 @@ Recomp is not affiliated with or endorsed by Square Enix.
   - `split_config.arm64_v8a.apk` (the game's code, about 11 MB)
   - `split_assetPack.apk` (the game's data, about 930 MB)
 
-  An `.apks`, `.xapk` or `.apkm` bundle that holds both also works (not the older, encrypted `.apkm` files).
+  An `.apks`, `.xapk` or `.apkm` bundle that holds both also works (not the older, encrypted `.apkm` files). The assets can also come from the
+  game's `.obb` expansion file (`Android/obb/<package>/` on the phone).
 
 Other releases are not supported (for example the Japanese release or an older version). Lenneth Recomp checks the
 files and tells you if they are not the right ones.

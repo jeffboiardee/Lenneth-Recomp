@@ -71,6 +71,14 @@ int main(int argc, char **argv) {
         check(p.size() == 3 && p[0].size() > 9 && p[0].compare(p[0].size() - 9, 9, "/base.apk") == 0, "pm path");
         check(parse_pm_path({}).empty(), "pm path: not installed");
     }
+    // obb listing
+    {
+        const std::string d = "/sdcard/Android/obb/com.example/";
+        const std::vector<std::string> o =
+            parse_obb_list({"main.12.com.example.obb\r", "patch.12.com.example.OBB", "notes.txt", "..",
+                            "ls: /sdcard/Android/obb/x: No such file or directory"}, d);
+        check(o.size() == 2 && o[0] == d + "main.12.com.example.obb" && o[1] == d + "patch.12.com.example.OBB", "obb list");
+    }
     // QR code
     QrPairing pair = make_qr_pairing();
     check(pair.name.rfind("studio-", 0) == 0 && pair.name.size() == 17 && pair.password.size() == 12, "pairing");
