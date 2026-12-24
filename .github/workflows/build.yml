@@ -38,7 +38,7 @@ jobs:
         include:
           - { platform: windows-x64,   runner: windows-2022,     msystem: CLANG64,    arch: x86_64 }
           - { platform: windows-arm64, runner: windows-11-arm,   msystem: CLANGARM64, arch: aarch64 }
-          - { platform: macos-arm64,   runner: macos-15 }
+          - { platform: macos-arm64,   runner: macos-26 }
           - { platform: linux-x64,     runner: ubuntu-22.04 }
           - { platform: linux-arm64,   runner: ubuntu-22.04-arm }
     steps:
