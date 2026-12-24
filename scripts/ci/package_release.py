@@ -37,6 +37,19 @@ DOCS = [
 LINUX_BUNDLE = re.compile(r'^lib(SDL2-2\.0|png16|avcodec|avformat|avutil|swresample|c\+\+|c\+\+abi|unwind)\.so')
 
 
+# sdl2-compat (what MSYS2's and Homebrew's "SDL2" packages now are): the SDL2 API over SDL3, which it loads at run
+# time ("Failed loading SDL3 library" without it), so SDL3 is no import the dependency walk can see.
+SDL3_NAMES = {'windows': 'SDL3.dll', 'macos': 'libSDL3.0.dylib', 'linux': 'libSDL3.so.0'}
+
+
+def loads_sdl3(path, system):
+    """True if the library at path is sdl2-compat (it names the SDL3 library it loads)."""
+    if not re.search(r'SDL2', os.path.basename(path)):
+        return False
+    with open(path, 'rb') as f:
+        return SDL3_NAMES[system].encode() in f.read()
+
+
 def run(cmd, **kw):
     return subprocess.run(cmd, check=True, capture_output=True, text=True, **kw).stdout
 
@@ -82,8 +95,13 @@ def package_windows(programs, dest, lib_dirs, objdump):
         shutil.copy2(src, target)
         todo.append(target)
     while todo:
-        text = run([objdump, '-p', todo.pop()])
-        for name in re.findall(r'DLL Name: (\S+)', text):
+        binary = todo.pop()
+        names = re.findall(r'DLL Name: (\S+)', run([objdump, '-p', binary]))
+        if loads_sdl3(binary, 'windows'):
+            names.append(SDL3_NAMES['windows'])
+            if find_in(lib_dirs, SDL3_NAMES['windows']) is None:
+                sys.exit('%s is sdl2-compat but no %s was found' % (binary, SDL3_NAMES['windows']))
+        for name in names:
             if name.lower() in seen:
                 continue
             seen.add(name.lower())
@@ -165,7 +183,10 @@ def package_macos(programs, dest, lib_dirs):
     todo, done = list(mains), {}
     while todo:
         binary, owner_rpaths = todo.pop()
-        for dep in otool_deps(binary):
+        deps = otool_deps(binary)
+        if loads_sdl3(binary, 'macos'):
+            deps.append('@rpath/' + SDL3_NAMES['macos'])  # beside libSDL2 in Frameworks, where sdl2-compat looks
+        for dep in deps:
             if dep.startswith('/usr/lib/') or dep.startswith('/System/'):
                 continue
             name = os.path.basename(dep)
@@ -278,6 +299,14 @@ def bundle_linux_libs(exe, libdir, lib_dirs):
         os.chmod(copy, 0o755)
         run(['patchelf', '--set-rpath', '$ORIGIN', copy])
         print('  +', m.group(1))
+        if loads_sdl3(copy, 'linux'):
+            name = SDL3_NAMES['linux']
+            src = find_in(lib_dirs + [os.path.dirname(m.group(2))], name)
+            if src is None:
+                sys.exit('%s is sdl2-compat but no %s was found' % (m.group(1), name))
+            shutil.copy2(os.path.realpath(src), os.path.join(libdir, name))
+            os.chmod(os.path.join(libdir, name), 0o755)
+            print('  +', name)
 
 
 # ---- archive ----

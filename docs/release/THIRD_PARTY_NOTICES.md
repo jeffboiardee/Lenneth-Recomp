@@ -7,6 +7,7 @@ texts that ship with the libraries are in the `licenses` folder where the build 
 |---|---|---|---|---|
 | FFmpeg 7.1.1 (libavcodec, libavformat, libavutil, libswresample) | Movies, custom music | LGPL-2.1-or-later | Shared libraries (all platforms) | https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz |
 | SDL 2 | Window, input, audio | zlib | Shared library (Windows, macOS, Linux) | https://github.com/libsdl-org/SDL |
+| SDL 3 (with sdl2-compat) | The SDL2 interface over SDL 3, where the build's SDL2 is sdl2-compat (MSYS2, Homebrew) | zlib | Shared library (Windows, macOS) | https://github.com/libsdl-org/sdl2-compat |
 | ANGLE | OpenGL ES on Direct3D 11 / Metal | BSD-3-Clause | `libEGL`, `libGLESv2` (Windows, macOS) | https://chromium.googlesource.com/angle/angle |
 | libpng | PNG images | PNG Reference Library License v2 | Shared library | http://www.libpng.org/pub/png/libpng.html |
 | zlib | Compression | zlib | Shared library (Windows) | https://zlib.net |
