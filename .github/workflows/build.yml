@@ -171,11 +171,13 @@ jobs:
             --licenses deps/ffmpeg/share/licenses
 
       # ---------------------------------------------------------------- all
+      # The zip is uploaded as it is (archive: false; the artifact takes the file's name), so a run's Artifacts list
+      # downloads lenneth-recomp-<platform>-<version>.zip itself, not a zip around it.
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: lenneth-recomp-${{ matrix.platform }}-${{ env.VERSION }}
           path: dist/lenneth-recomp-${{ matrix.platform }}-${{ env.VERSION }}.zip
+          archive: false
           if-no-files-found: error
           retention-days: 14
 
@@ -187,11 +189,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           pattern: lenneth-recomp-*
           merge-multiple: true
+
+      - name: Archives
+        run: ls -l dist && test "$(ls dist/lenneth-recomp-*.zip | wc -l)" -eq 5
 
       - name: Checksums and FFmpeg source
         run: |
