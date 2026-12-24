@@ -1741,7 +1741,9 @@ int main(int argc, char **argv) {
     remove_update_leftovers(a.paths.install_dir);  // the old files an update renamed
     if (update_api().empty()) a.update = App::Update::kOff;
 
+#ifdef SDL_HINT_WINDOWS_DPI_AWARENESS  // SDL 2.24+; Ubuntu 22.04 has SDL 2.0.20 (and the hint is for Windows only)
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+#endif
     SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
