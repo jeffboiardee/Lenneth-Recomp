@@ -41,7 +41,8 @@ licence texts are in the `licenses` folder (`OFL-Marcellus.txt`, `OFL-Cinzel.txt
   packages; ANGLE from MSYS2's `angleproject` package.
 - **macOS:** SDL2 and libpng come from Homebrew; ANGLE from the Electron release's `libEGL.dylib` and
   `libGLESv2.dylib`.
-- **Linux:** SDL2 and libpng come from Ubuntu 22.04's packages. The C and C++ runtimes and the OpenGL ES drivers
-  (`libEGL`, `libGLESv2`) are your system's.
+- **Linux:** SDL2 2.32 is built from its source release (`scripts/ci/build_sdl2.sh`) so that it loads X11, Wayland,
+  libdecor, PipeWire, PulseAudio and ALSA only when your system has them; libpng comes from Ubuntu 22.04's packages
+  and libc++ from LLVM 15. The C library and the OpenGL ES drivers (`libEGL`, `libGLESv2`) are your system's.
 
 FFmpeg is built from source for every platform as described above.

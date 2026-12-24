@@ -93,7 +93,9 @@ The program isn't signed with a paid certificate, so your system may warn you th
   the app from a temporary read-only copy, and your files go to the user folder instead of the unzipped folder.)
 - **Linux:** make sure OpenGL ES drivers are installed (Debian/Ubuntu: `sudo apt install libegl1 libgles2`;
   Fedora: `sudo dnf install mesa-libEGL mesa-libGLES`). Start `./LennethRecomp` from its folder; run
-  `./install-desktop-entry.sh` once to add it to your applications menu with its icon.
+  `./install-desktop-entry.sh` once to add it to your applications menu with its icon. The launcher also uses
+  `curl` (update checks) and `zenity` or `kdialog` (the file pickers); most desktops have them, otherwise install
+  them with your package manager.
 
 ## Playing
 

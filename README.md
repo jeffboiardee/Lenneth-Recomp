@@ -29,6 +29,8 @@ endorsed by Square Enix.
   with glibc 2.35 or later.
 - **Graphics:** a GPU with Direct3D 11 on Windows or Metal on macOS (both through ANGLE, which comes with the
   program); OpenGL ES 2.0 drivers on Linux (`libegl1 libgles2`).
+- **Linux tools:** the launcher uses `curl` for update checks and `zenity` or `kdialog` for its file pickers (most
+  desktops have them).
 - **Your own copy of the game:** VALKYRIE PROFILE: LENNETH from Google Play (the Square Enix release), installed on
   an Android device you can copy its APK files from.
 - **Disk space:** about 1.2 GB for the program and the imported game data (940 MB). The optional PS1 audio needs up

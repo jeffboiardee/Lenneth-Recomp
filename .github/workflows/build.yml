@@ -129,7 +129,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-15 lld-15 libc++-15-dev libc++abi-15-dev ninja-build pkg-config patchelf \
-            libsdl2-dev libpng-dev zlib1g-dev libegl-dev libgles-dev
+            libpng-dev zlib1g-dev libegl-dev libgles-dev
+          # SDL2 is built here (scripts/ci/build_sdl2.sh): the headers of the backends it loads at run time.
+          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxinerama-dev \
+            libxss-dev libxxf86vm-dev libxfixes-dev libwayland-dev libxkbcommon-dev wayland-protocols libdecor-0-dev \
+            libdrm-dev libgbm-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
+
+      - name: SDL2 cache (Linux)
+        if: runner.os == 'Linux'
+        id: sdl2-cache
+        uses: actions/cache@v4
+        with:
+          path: deps/sdl2
+          key: sdl2-${{ matrix.platform }}-${{ hashFiles('scripts/ci/build_sdl2.sh') }}
+
+      - name: SDL2 (Linux)
+        if: runner.os == 'Linux' && steps.sdl2-cache.outputs.cache-hit != 'true'
+        run: CC=clang-15 CXX=clang++-15 bash scripts/ci/build_sdl2.sh deps/sdl2
 
       - name: FFmpeg (macOS / Linux)
         if: runner.os != 'Windows' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
@@ -150,7 +166,7 @@ jobs:
       - name: Build (Linux)
         if: runner.os == 'Linux'
         run: |
-          export PKG_CONFIG_PATH="$PWD/deps/ffmpeg/lib/pkgconfig"
+          export PKG_CONFIG_PATH="$PWD/deps/sdl2/lib/pkgconfig:$PWD/deps/ffmpeg/lib/pkgconfig"
           cmake -S native_port -B native_port/build/release -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_CXX_FLAGS_RELWITHDEBINFO= -DCMAKE_C_COMPILER=clang-15 -DCMAKE_CXX_COMPILER=clang++-15 \
             -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld-15 -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }}
@@ -163,12 +179,13 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then
             libs+=(--lib-dir deps/angle/lib --lib-dir "$(brew --prefix)/lib")
           else
-            libs+=(--lib-dir /usr/lib/llvm-15/lib)
+            libs+=(--lib-dir deps/sdl2/lib --lib-dir /usr/lib/llvm-15/lib)
           fi
+          lics=(--licenses deps/ffmpeg/share/licenses)
+          if [ "$RUNNER_OS" = Linux ]; then lics+=(--licenses deps/sdl2/share/licenses); fi
           python3 scripts/ci/package_release.py --platform ${{ matrix.platform }} --version "$VERSION" \
             --exe native_port/build/release/valkyrie_game --launcher native_port/build/release/LennethRecomp \
-            --out dist "${libs[@]}" \
-            --licenses deps/ffmpeg/share/licenses
+            --out dist "${libs[@]}" "${lics[@]}"
 
       # ---------------------------------------------------------------- all
       # The zip is uploaded as it is (archive: false; the artifact takes the file's name), so a run's Artifacts list
