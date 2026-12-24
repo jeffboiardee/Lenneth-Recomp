@@ -458,7 +458,7 @@ struct App {
     PhoneLink phone;
     Uint32 phone_checked = 0;  // when adb was last looked for / the phones last listed (SDL ticks)
     Uint32 phone_listed = 0;
-    int files_tab = 2;  // Game Files > Android game: 0 Connect with USB, 1 Pair with Wi-Fi, 2 Import APK file
+    int files_tab = 0;  // Game Files > Android game: 0 Connect with USB, 1 Pair with Wi-Fi, 2 Import APK file
     QrPairing qr;
     int qr_size = 0;
     std::vector<unsigned char> qr_dark;
@@ -1396,7 +1396,7 @@ void phone_tab(App &a, int tab) {
     const bool blocked = working && !s.waiting;  // a job that should not be stopped by another button
     const float h = ImGui::GetFrameHeight();
     ImGui::PushID("phone");
-    dim_text("Is the game installed on your Android phone? Copy it from there, then import it. This uses adb, "
+    dim_text("Import your game installed from your Android phone. This uses adb, "
              "Android's debugging tool, and Developer options on the phone (Settings > About phone: tap Build number "
              "7 times).");
     ImGui::Dummy(ImVec2(0, px(4)));
@@ -1528,8 +1528,8 @@ void android_section(App &a) {
     ImGui::Dummy(ImVec2(0, px(4)));
     const PhoneLink::Status s = a.phone.status();
     const bool working = s.busy && !s.quiet;
-    const char *names[3] = {"Connect with USB", "Pair with Wi-Fi (QR code)", "Import APK file"};
-    const float widths[3] = {px(210), px(270), px(200)};
+    const char *names[3] = {"Connect with USB", "Pair with Wi-Fi", "Import APK file"};
+    const float widths[3] = {px(210), px(210), px(200)};
     const float h = px(40);
     const ImVec2 row = ImGui::GetCursorScreenPos();
     for (int t = 0; t < 3; ++t) {
@@ -1546,7 +1546,7 @@ void android_section(App &a) {
         }
     }
     // A gold rule under the tabs.
-    const float line_y = row.y + h + px(6);
+    const float line_y = row.y + h;
     ImGui::GetWindowDrawList()->AddLine(ImVec2(row.x, line_y), ImVec2(row.x + ImGui::GetContentRegionAvail().x, line_y),
                                         kGoldPale, px(1.2f));
     ImGui::Dummy(ImVec2(0, px(10)));
