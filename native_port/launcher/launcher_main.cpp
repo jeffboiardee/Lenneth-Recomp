@@ -26,6 +26,7 @@
 #include "backends/imgui_impl_sdl2.h"
 #include "backends/imgui_impl_sdlrenderer2.h"
 #include "ini_file.h"
+#include "phone_import.h"
 #include "updater.h"
 #include "native_port/src/user_paths.h"
 #include "tinyfiledialogs.h"
@@ -452,6 +453,18 @@ struct App {
     std::shared_ptr<std::atomic<int>> install_state = std::make_shared<std::atomic<int>>(0);  // 1 ok, 2 failed
     std::shared_ptr<std::string> install_error = std::make_shared<std::string>();
 
+    // Import from your phone (Game Files; phone_import.h): adb on a worker thread.
+    PhoneLink phone;
+    Uint32 phone_checked = 0;  // when adb was last looked for / the phones last listed (SDL ticks)
+    Uint32 phone_listed = 0;
+    int phone_mode = 0;  // 0 none chosen, 1 USB, 2 Wi-Fi
+    QrPairing qr;
+    int qr_size = 0;
+    std::vector<unsigned char> qr_dark;
+    std::string phone_serial;  // the phone chosen in the list
+    char pair_address[64] = "", pair_code[16] = "", connect_address[64] = "";
+    std::string phone_dir;  // the APKs copied from the phone, while they are imported (removed afterwards)
+
     bool portable_prompt = false;
     bool want_quit = false;
     Page page = kPagePlay;
@@ -615,6 +628,11 @@ void poll_task(App &a) {
         a.message_colour = ok ? kOk : kBad;
         const bool was_ps1 = a.task == "PS1 audio";
         a.task.clear();
+        if (!a.phone_dir.empty()) {  // the files copied from the phone: imported (or not), no longer needed
+            std::error_code ec;
+            fs::remove_all(u8p(a.phone_dir), ec);
+            a.phone_dir.clear();
+        }
         refresh_status(a);
         if (ok && was_ps1) enable_imported_audio(a);
     }
@@ -635,6 +653,53 @@ void import_game_data(App &a) {
     for (const std::string &p : a.apks) args.push_back(p);
     save_launcher_ini(a);
     start_task(a, "Game data", args);
+}
+
+// ---- import from your phone ---------------------------------------------------------------------------------------
+
+// The launcher's data folder (holding game-data): Platform-Tools downloaded by the launcher, and the APKs copied from
+// the phone while they are imported.
+std::string phone_root(const App &a) {
+    const std::string base = !a.paths.data_dir.empty() ? a.paths.data_dir : a.paths.save_dir + "/game-data";
+    return u8p(base).parent_path().u8string();
+}
+std::string phone_copy_dir(const App &a) { return phone_root(a) + "/phone-import"; }
+
+void find_phone_adb(App &a) {
+    a.phone.set_adb(find_adb({phone_root(a), a.paths.program_dir, a.paths.install_dir}));
+    a.phone_checked = SDL_GetTicks();
+}
+
+void new_qr_code(App &a) {
+    a.qr = make_qr_pairing();
+    if (!qr_modules(qr_text(a.qr), &a.qr_size, &a.qr_dark)) a.qr_size = 0;
+    a.phone.pair_qr(a.qr);
+}
+
+// Each frame: the copy finished -> the import; adb looked for again while it is missing (Platform-Tools unpacked by
+// hand or downloaded); the phones listed again every few seconds once a way to connect is chosen.
+void poll_phone(App &a) {
+    std::vector<std::string> files;
+    if (a.task.empty() && a.phone.take_pulled(&files)) {  // (waits while the PS1 audio is imported)
+        std::vector<std::string> args{"--import-only"};
+        args.insert(args.end(), files.begin(), files.end());
+        a.phone_dir = phone_copy_dir(a);
+        start_task(a, "Game data", args);
+        if (a.task.empty()) {  // did not start
+            std::error_code ec;
+            fs::remove_all(u8p(a.phone_dir), ec);
+            a.phone_dir.clear();
+        }
+    }
+    const PhoneLink::Status s = a.phone.status();
+    const Uint32 now = SDL_GetTicks();
+    if (s.busy || a.page != kPageFiles) return;
+    if (a.phone.adb().empty()) {
+        if (now - a.phone_checked > 2000) find_phone_adb(a);
+    } else if (a.phone_mode != 0 && now - a.phone_listed > 3000) {
+        a.phone_listed = now;
+        a.phone.list_devices(true);
+    }
 }
 
 void import_ps1(App &a) {
@@ -1289,8 +1354,153 @@ void page_play(App &a) {
     }
 }
 
+// What a phone's state in `adb devices` means for the player.
+std::string phone_state_text(const AdbDevice &d) {
+    if (d.state == "device") return "Ready";
+    if (d.state == "unauthorized") return "Allow USB debugging on the phone (look at its screen)";
+    if (d.state == "authorizing" || d.state == "connecting") return "Waiting for the phone...";
+    if (d.state == "offline") return "Offline: plug the cable in again, or turn USB debugging off and on";
+    if (d.state.rfind("no permissions", 0) == 0)
+        return "No permission to use it over USB: add a udev rule for it (Android docs), or use Wi-Fi";
+    return d.state;
+}
+
+// The QR code the phone scans to pair (Wireless debugging > Pair device with QR code): dark modules on white with
+// the 4-module quiet zone around them.
+void draw_qr(const App &a, float module) {
+    const int n = a.qr_size, quiet = 4;
+    const float side = (n + 2 * quiet) * module;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    dl->AddRectFilled(p, ImVec2(p.x + side, p.y + side), IM_COL32_WHITE);
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            if (!a.qr_dark[static_cast<std::size_t>(y) * n + x]) continue;
+            const float x0 = std::floor(p.x + (x + quiet) * module), y0 = std::floor(p.y + (y + quiet) * module);
+            dl->AddRectFilled(ImVec2(x0, y0), ImVec2(std::floor(p.x + (x + quiet + 1) * module),
+                                                     std::floor(p.y + (y + quiet + 1) * module)),
+                              IM_COL32(0, 0, 0, 255));
+        }
+    }
+    dl->AddRect(p, ImVec2(p.x + side, p.y + side), kGoldPale);
+    ImGui::Dummy(ImVec2(side, side));
+}
+
+// Game Files > Import from your phone: adb (found, or how to get it), USB or Wi-Fi, the phones found, then Copy and
+// import.
+void phone_section(App &a) {
+    const bool busy = !a.task.empty();
+    const PhoneLink::Status s = a.phone.status();
+    const bool working = s.busy && !s.quiet;
+    const bool blocked = working && !s.waiting;  // a job that should not be stopped by another button
+    const float h = ImGui::GetFrameHeight();
+    ImGui::PushID("phone");
+    section_header("IMPORT FROM YOUR PHONE");
+    dim_text("Is the game installed on your Android phone? Copy it from there over USB or Wi-Fi, then import it. "
+             "This uses adb, Android's debugging tool, and Developer options on the phone (Settings > About phone: "
+             "tap Build number 7 times).");
+    ImGui::Dummy(ImVec2(0, px(4)));
+    if (a.phone.adb().empty()) {
+        dim_text("adb was not found. It comes with Google's SDK Platform-Tools: unzip them and put the platform-tools "
+                 "folder in %s or beside the launcher, or let the launcher download them there (about 10 MB; by "
+                 "downloading you accept the Android SDK terms).",
+                 shown_path(a.paths, phone_root(a)).c_str());
+        if (hex_button("Get Platform-Tools", ImVec2(px(210), h), px(16)))
+            open_url("https://developer.android.com/tools/releases/platform-tools");
+        ImGui::SameLine();
+        const std::string url = platform_tools_url();
+        if (hex_button("Download for me", ImVec2(px(190), h), px(16), working || url.empty()))
+            a.phone.download_platform_tools(url, phone_root(a) + "/platform-tools");
+        ImGui::SameLine();
+        if (hex_button("SDK terms", ImVec2(px(140), h), px(16))) open_url("https://developer.android.com/studio/terms");
+    } else {
+        row_label("adb", nullptr);
+        dim_text("%s", shown_path(a.paths, a.phone.adb()).c_str());
+        if (hex_button("Connect with USB", ImVec2(px(200), h), px(16), blocked)) {
+            a.phone_mode = 1;
+            a.phone_listed = SDL_GetTicks();
+            a.phone.list_devices(false);
+        }
+        ImGui::SameLine();
+        if (hex_button("Pair with Wi-Fi", ImVec2(px(200), h), px(16), blocked)) {
+            a.phone_mode = 2;
+            new_qr_code(a);
+        }
+        if (a.phone_mode == 1) {
+            dim_text("On the phone: Settings > System > Developer options > USB debugging on. Connect the cable, then "
+                     "allow USB debugging when the phone asks.");
+        } else if (a.phone_mode == 2) {
+            if (a.qr_size > 0) {
+                ImGui::BeginGroup();
+                draw_qr(a, std::max(3.0f, std::floor(px(5))));
+                ImGui::EndGroup();
+                ImGui::SameLine(0, px(18));
+            }
+            ImGui::BeginGroup();
+            dim_text("Android 11 or newer, on the same Wi-Fi network as this computer. On the phone: Settings > System "
+                     "> Developer options > Wireless debugging (on) > Pair device with QR code, then scan this code.");
+            if (hex_button("New code", ImVec2(px(150), h), px(16), blocked)) new_qr_code(a);
+            ImGui::Dummy(ImVec2(0, px(6)));
+            dim_text("Or with Pair device with pairing code: the IP address and port, and the code the phone shows.");
+            ImGui::SetNextItemWidth(px(200));
+            ImGui::InputTextWithHint("##pair_address", "192.168.1.20:41231", a.pair_address, sizeof a.pair_address);
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(px(110));
+            ImGui::InputTextWithHint("##pair_code", "123456", a.pair_code, sizeof a.pair_code);
+            ImGui::SameLine();
+            if (hex_button("Pair", ImVec2(px(100), h), px(16), blocked || !a.pair_address[0] || !a.pair_code[0]))
+                a.phone.pair_code(a.pair_address, a.pair_code);
+            dim_text("Paired before? The IP address and port shown under Wireless debugging:");
+            ImGui::SetNextItemWidth(px(200));
+            ImGui::InputTextWithHint("##connect_address", "192.168.1.20:37099", a.connect_address, sizeof a.connect_address);
+            ImGui::SameLine();
+            if (hex_button("Connect", ImVec2(px(120), h), px(16), blocked || !a.connect_address[0]))
+                a.phone.connect(a.connect_address);
+            ImGui::EndGroup();
+        }
+        if (a.phone_mode != 0) {
+            ImGui::Dummy(ImVec2(0, px(4)));
+            // The phone to copy from: the one chosen, else the first ready one.
+            bool chosen_ready = false;
+            for (const AdbDevice &d : s.devices) chosen_ready |= d.serial == a.phone_serial && d.state == "device";
+            if (!chosen_ready) {
+                for (const AdbDevice &d : s.devices)
+                    if (d.state == "device") {
+                        a.phone_serial = d.serial;
+                        chosen_ready = true;
+                        break;
+                    }
+            }
+            if (s.devices.empty()) dim_text("No phone found yet.");
+            for (const AdbDevice &d : s.devices) {
+                const std::string label = (d.model.empty() ? d.serial : d.model + " (" + d.serial + ")") + "##" + d.serial;
+                ImGui::BeginDisabled(d.state != "device");
+                if (ImGui::RadioButton(label.c_str(), d.serial == a.phone_serial && d.state == "device")) a.phone_serial = d.serial;
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                coloured_text(d.state == "device" ? kOk : kWarn, "%s", phone_state_text(d).c_str());
+            }
+            if (hex_button("Copy and import", ImVec2(px(210), h), px(16), busy || blocked || !chosen_ready))
+                a.phone.pull(a.phone_serial, phone_copy_dir(a));
+            ImGui::SameLine();
+            dim_text("Copies the game's APK files (about 900 MB) into a temporary folder, imports them, then deletes them.");
+        }
+    }
+    if (working) {
+        progress_bar(s.progress, s.line);
+        if (hex_button("Cancel", ImVec2(px(130), h), px(16))) a.phone.cancel();
+    } else if (!s.error.empty()) {
+        coloured_text(kBad, "%s", s.error.c_str());
+    } else if (!s.note.empty()) {
+        coloured_text(kOk, "%s", s.note.c_str());
+    }
+    if (busy && a.task == "Game data" && !a.phone_dir.empty()) progress_bar(a.task_progress, a.task_line);
+    ImGui::PopID();
+}
+
 void page_files(App &a) {
     const bool busy = !a.task.empty();
+    phone_section(a);
     section_header("ANDROID GAME (REQUIRED)");
     dim_text("VALKYRIE PROFILE: LENNETH for Android (Square Enix, Google Play): the split APKs "
              "split_config.arm64_v8a.apk and split_assetPack.apk, or an .apks / .xapk / .apkm bundle holding them. "
@@ -1318,7 +1528,7 @@ void page_files(App &a) {
         import_game_data(a);
     ImGui::SetCursorPosX(label_width());
     coloured_text(a.have_data ? kOk : kWarn, a.have_data ? "Game data imported." : "Game data not imported yet.");
-    if (busy && a.task == "Game data") progress_bar(a.task_progress, a.task_line);
+    if (busy && a.task == "Game data" && a.phone_dir.empty()) progress_bar(a.task_progress, a.task_line);
 
     section_header("PLAYSTATION DISCS (OPTIONAL)");
     dim_text("Your own Valkyrie Profile discs as .cue / .bin or .iso images (convert a .chd with chdman first): the US discs (SLUS-01156 / 01179) "
@@ -1748,6 +1958,11 @@ int main(int argc, char **argv) {
     }
     if (!a.have_data) a.page = kPageFiles;  // nothing to play yet: start where the game data is imported
     remove_update_leftovers(a.paths.install_dir);  // the old files an update renamed
+    {
+        std::error_code ec;
+        fs::remove_all(u8p(phone_copy_dir(a)), ec);  // APKs copied from a phone by a run that did not finish
+    }
+    find_phone_adb(a);
     if (update_api().empty()) a.update = App::Update::kOff;
 
 #ifdef SDL_HINT_WINDOWS_DPI_AWARENESS  // SDL 2.24+; Ubuntu 22.04 has SDL 2.0.20 (and the hint is for Windows only)
@@ -1852,6 +2067,15 @@ int main(int argc, char **argv) {
     const bool test_import = !shot.empty() && env("LENNETH_LAUNCHER_TEST_IMPORT") == "1";
     if (test_import) import_ps1(a);
     const bool shot_during = env("LENNETH_LAUNCHER_SHOT_DURING") == "1";
+    // LENNETH_LAUNCHER_TEST_PHONE=<1 USB | 2 Wi-Fi> (shots): Import from your phone with that way chosen; the shot once
+    // the phones are listed (or the QR code waits).
+    const int test_phone = std::atoi(env("LENNETH_LAUNCHER_TEST_PHONE").c_str());
+    if ((test_phone == 1 || test_phone == 2) && !a.phone.adb().empty()) {
+        const int m = test_phone;
+        a.phone_mode = m;
+        if (m == 1) a.phone.list_devices(false);
+        else new_qr_code(a);
+    }
     if (env("LENNETH_LAUNCHER_TEST_REPLACE") == "1") a.overwrite_prompt = true;  // the replace question, for a shot
     // LENNETH_LAUNCHER_TEST_VOLUME=<0-2> (tests): that row's volume sample starts at once.
     if (const std::string v = env("LENNETH_LAUNCHER_TEST_VOLUME"); !v.empty()) toggle_volume_test(a, std::atoi(v.c_str()) % 3);  // the shot while the import runs
@@ -1867,7 +2091,7 @@ int main(int argc, char **argv) {
     while (!quit && !a.want_quit) {
 
         SDL_Event ev;
-        const bool busy = !a.task.empty() || a.update == App::Update::kChecking ||
+        const bool busy = !a.task.empty() || a.phone.status().busy || a.update == App::Update::kChecking ||
                           a.update == App::Update::kDownloading || a.update == App::Update::kInstalling;
         if (!busy && shot.empty() && SDL_WaitEventTimeout(&ev, 250)) {
             ImGui_ImplSDL2_ProcessEvent(&ev);
@@ -1888,6 +2112,7 @@ int main(int argc, char **argv) {
             }
         }
         poll_task(a);
+        poll_phone(a);
         poll_update(a);
         poll_volume_test(a);
         // LENNETH_LAUNCHER_QUIT_AFTER=<frames> (tests): then what Play does before the game starts (the samples stop),
@@ -1915,7 +2140,8 @@ int main(int argc, char **argv) {
         const bool update_done = a.update != App::Update::kChecking && a.update != App::Update::kDownloading &&
                                  a.update != App::Update::kInstalling &&
                                  !(a.update == App::Update::kAvailable && a.auto_update);
-        if (!shot.empty() && (!test_import || a.task.empty() || (shot_during && a.task_progress > 0.15)) && (!test_update || update_done) && ++shot_frames == 4) {
+        if (!shot.empty() && (!test_import || a.task.empty() || (shot_during && a.task_progress > 0.15)) && (!test_update || update_done) &&
+            (test_phone == 0 || !a.phone.status().busy || a.phone.status().waiting) && ++shot_frames == 4) {
             int w = 0, h = 0;
             SDL_GetRendererOutputSize(renderer, &w, &h);
             SDL_Surface *surf = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
@@ -1929,6 +2155,7 @@ int main(int argc, char **argv) {
     }
     if (a.dirty && !quit) save_settings(a);
     a.child.kill();
+    a.phone.cancel();
     a.update_child.kill();
     stop_volume_tests(a);
     // An update being installed finishes first (a half-replaced installation would not start).

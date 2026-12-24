@@ -31,6 +31,21 @@ adb shell pm path com.square_enix.android_googleplay.ValkyrieProfilew
 This prints one line per APK, such as `package:/data/app/.../split_assetPack.apk`. Copy each file with
 `adb pull <path>` (the path without `package:`). A file manager or backup app that exports split APKs works too.
 
+### Importing straight from your phone
+
+The launcher can do this for you: **02 Game Files > Import from your phone**. It needs `adb` from Google's
+[SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) (found on your PATH, in the Android
+SDK, or in a `platform-tools` folder beside the launcher; the launcher can also download it into its data folder) and
+Developer options on the phone (Settings > About phone: tap Build number 7 times). Then either:
+
+- **Connect with USB:** turn on Developer options > USB debugging, connect the cable and allow USB debugging on the
+  phone; or
+- **Pair with Wi-Fi** (Android 11 or newer, same network): on the phone, Developer options > Wireless debugging >
+  Pair device with QR code, and scan the code the launcher shows (or use Pair device with pairing code).
+
+Choose the phone and click **Copy and import**: the APK files (about 900 MB) are copied into a temporary folder,
+imported, then deleted.
+
 ## Installing
 
 1. Download the zip for your system from the Releases page and unzip it to a folder you can write to, for example

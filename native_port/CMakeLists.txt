@@ -828,13 +828,16 @@ if(VALKYRIE_LAUNCHER)
         ${CMAKE_SOURCE_DIR}/launcher/child_process.cpp
         ${CMAKE_SOURCE_DIR}/launcher/ini_file.cpp
         ${CMAKE_SOURCE_DIR}/launcher/updater.cpp
+        ${CMAKE_SOURCE_DIR}/launcher/phone_import.cpp
         ${CMAKE_SOURCE_DIR}/src/user_paths.cpp
         ${_imgui}/imgui.cpp ${_imgui}/imgui_draw.cpp ${_imgui}/imgui_tables.cpp ${_imgui}/imgui_widgets.cpp
         ${_imgui}/backends/imgui_impl_sdl2.cpp ${_imgui}/backends/imgui_impl_sdlrenderer2.cpp
-        ${CMAKE_SOURCE_DIR}/third_party/tinyfiledialogs/tinyfiledialogs.c)
+        ${CMAKE_SOURCE_DIR}/third_party/tinyfiledialogs/tinyfiledialogs.c
+        ${CMAKE_SOURCE_DIR}/third_party/qrcodegen/qrcodegen.c)  # the QR code for pairing a phone over Wi-Fi
     set_target_properties(lenneth_launcher PROPERTIES OUTPUT_NAME LennethRecomp)
     target_include_directories(lenneth_launcher PRIVATE ${CMAKE_SOURCE_DIR}/.. ${CMAKE_SOURCE_DIR}/launcher
-        ${CMAKE_BINARY_DIR}/launcher ${_imgui} ${CMAKE_SOURCE_DIR}/third_party/tinyfiledialogs)
+        ${CMAKE_BINARY_DIR}/launcher ${_imgui} ${CMAKE_SOURCE_DIR}/third_party/tinyfiledialogs
+        ${CMAKE_SOURCE_DIR}/third_party/qrcodegen)
     # Updates: the latest release of VALKYRIE_GITHUB_REPO (owner/name; the release workflow passes its own repository),
     # archive lenneth-recomp-<VALKYRIE_PLATFORM>-<version>.zip. Left empty, the launcher does not check.
     set(VALKYRIE_GITHUB_REPO "" CACHE STRING "GitHub repository (owner/name) whose releases the launcher updates from")
@@ -865,4 +868,17 @@ if(VALKYRIE_LAUNCHER)
             set_target_properties(lenneth_launcher PROPERTIES BUILD_RPATH "\$ORIGIN/lib")
         endif()
     endif()
+    # The phone import's adb output parsers and pairing QR code (tests/phone_import_test.cpp).
+    add_executable(phone_import_test ${CMAKE_SOURCE_DIR}/tests/phone_import_test.cpp
+        ${CMAKE_SOURCE_DIR}/launcher/phone_import.cpp ${CMAKE_SOURCE_DIR}/launcher/child_process.cpp
+        ${CMAKE_SOURCE_DIR}/launcher/updater.cpp ${CMAKE_SOURCE_DIR}/third_party/qrcodegen/qrcodegen.c)
+    target_include_directories(phone_import_test PRIVATE ${CMAKE_SOURCE_DIR}/.. ${CMAKE_SOURCE_DIR}/launcher
+        ${CMAKE_SOURCE_DIR}/third_party/qrcodegen)
+    target_link_libraries(phone_import_test PRIVATE ZLIB::ZLIB)
+    if(WIN32)
+        target_link_libraries(phone_import_test PRIVATE shell32)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_libraries(phone_import_test PRIVATE pthread)
+    endif()
+    add_test(NAME phone_import_test COMMAND phone_import_test)
 endif()

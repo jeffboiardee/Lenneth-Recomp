@@ -62,7 +62,9 @@ Then:
 3. **Start Lenneth Recomp** (`LennethRecomp.exe`, `Lenneth Recomp.app` or `LennethRecomp`). Windows SmartScreen or
    macOS Gatekeeper may warn about an unsigned app the first time: Windows, **More info > Run anyway**; macOS,
    **System Settings > Privacy & Security > Open Anyway**.
-4. In the launcher, **Game Files > Choose APK files**, then **Import game data** (about 1 GB, once).
+4. In the launcher, **Game Files > Choose APK files**, then **Import game data** (about 1 GB, once). Or skip step 1
+   and use **Game Files > Import from your phone**: with USB debugging (or Wireless debugging, paired with a QR code
+   the launcher shows) turned on, it copies the APK files from your phone with Google's `adb` and imports them.
 5. Optional: choose your own PS1 discs (US for the original sound effects and music, Japanese for the Japanese
    voices) and **Import PS1 audio**.
 6. **Play.**

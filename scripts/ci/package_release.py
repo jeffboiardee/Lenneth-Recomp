@@ -68,7 +68,8 @@ def copy_docs(dest, licenses):
                       ('native_port/launcher/fonts/OFL-Marcellus.txt', 'OFL-Marcellus.txt'),
                       ('native_port/launcher/fonts/OFL-Cinzel.txt', 'OFL-Cinzel.txt'),
                       ('native_port/third_party/imgui/LICENSE.txt', 'imgui-LICENSE.txt'),
-                      ('native_port/resources/OCTICONS-LICENSE.txt', 'octicons-LICENSE.txt')):
+                      ('native_port/resources/OCTICONS-LICENSE.txt', 'octicons-LICENSE.txt'),
+                      ('native_port/third_party/qrcodegen/LICENSE.txt', 'qrcodegen-LICENSE.txt')):
         shutil.copy2(os.path.join(ROOT, src), os.path.join(lic, name))
     for folder in licenses:
         if os.path.isdir(folder):

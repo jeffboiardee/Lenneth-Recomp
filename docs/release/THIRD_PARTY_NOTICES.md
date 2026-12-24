@@ -18,6 +18,7 @@ texts that ship with the libraries are in the `licenses` folder where the build 
 | tinyfiledialogs 3.22 | The launcher's file choosers | zlib | compiled into `LennethRecomp` | https://sourceforge.net/projects/tinyfiledialogs |
 | Marcellus | The launcher's font | SIL OFL 1.1 | compiled into `LennethRecomp` | https://fonts.google.com/specimen/Marcellus |
 | Cinzel | The launcher's digits | SIL OFL 1.1 | compiled into `LennethRecomp` | https://github.com/NDISCOVER/Cinzel |
+| QR Code generator (Project Nayuki), C version | The launcher's QR code for pairing a phone over Wi-Fi | MIT | compiled into `LennethRecomp` (`licenses/qrcodegen-LICENSE.txt`) | https://github.com/nayuki/QR-Code-generator |
 | Octicons (mark-github) | The launcher's GitHub link | MIT | compiled into `LennethRecomp` (`licenses/octicons-LICENSE.txt`) | https://github.com/primer/octicons |
 
 ## FFmpeg
