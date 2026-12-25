@@ -1441,8 +1441,11 @@ void phone_tab(App &a, int tab) {
                 ImGui::SameLine(0, px(18));
             }
             ImGui::BeginGroup();
-            dim_text("Android 11 or newer, on the same Wi-Fi network as this computer. On the phone: Settings > System "
-                     "> Developer options > Wireless debugging (on) > Pair device with QR code, then scan this code.");
+            dim_text("Android 11 or newer. On the phone: Settings > System > Developer options > Wireless debugging. "
+                     "Turn it on (it must stay on), tap Pair device with QR code, then scan this code.");
+            dim_text("The phone must be on the same Wi-Fi network as this computer: not mobile data or a guest network. "
+                     "The IP address shown under Wireless debugging should start with the same numbers as this "
+                     "computer's (e.g. 192.168.1.x on both).");
             if (hex_button("New code", ImVec2(px(150), h), px(16), blocked)) new_qr_code(a);
             if (s.waiting && SDL_GetTicks() - a.qr_started > 20000) {
                 coloured_text(kWarn, "Scanned, but nothing happens? The phone answers over the local network, and a VPN "
@@ -1556,8 +1559,8 @@ void android_section(App &a) {
     ImGui::Dummy(ImVec2(0, px(4)));
     const PhoneLink::Status s = a.phone.status();
     const bool working = s.busy && !s.quiet;
-    const char *names[3] = {"Connect with USB", "Connect via Wi-Fi", "Import APK file"};
-    const float widths[3] = {px(210), px(210), px(200)};
+    const char *names[3] = {"Connect with USB (recommended)", "Connect via Wi-Fi", "Import APK file"};
+    const float widths[3] = {px(310), px(210), px(200)};
     const float h = px(40);
     const ImVec2 row = ImGui::GetCursorScreenPos();
     for (int t = 0; t < 3; ++t) {
