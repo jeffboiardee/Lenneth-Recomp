@@ -1469,6 +1469,16 @@ void phone_tab(App &a, int tab) {
             ImGui::EndDisabled();
             ImGui::SameLine();
             coloured_text(d.state == "device" ? kOk : kWarn, "%s", phone_state_text(d).c_str());
+            if (d.state == "unauthorized") {
+                ImGui::Indent(px(34));
+                dim_text("Unlock the phone and tap Allow (tick Always allow from this computer). No prompt? Plug the "
+                         "cable in again, or on the phone: Developer options > Revoke USB debugging authorizations, "
+                         "then plug it in again.");
+                ImGui::PushID(d.serial.c_str());
+                if (hex_button("Ask the phone again", ImVec2(px(220), h), px(16), blocked)) a.phone.ask_again(d.serial);
+                ImGui::PopID();
+                ImGui::Unindent(px(34));
+            }
         }
         if (hex_button("Copy and import", ImVec2(px(210), h), px(16), busy || blocked || !chosen_ready))
             a.phone.pull(a.phone_serial, phone_copy_dir(a));

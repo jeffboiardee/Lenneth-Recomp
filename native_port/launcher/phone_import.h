@@ -78,6 +78,8 @@ public:
     // `adb pair <address> <code>`, then the phone's connect service when mDNS finds it.
     void pair_code(const std::string &address, const std::string &code);
     void connect(const std::string &address);
+    // `adb -s <serial> reconnect`: the phone asks again to allow USB debugging (a phone listed as unauthorized).
+    void ask_again(const std::string &serial);
     // Copies the game's APKs from the phone into `dir` (made empty first).
     void pull(const std::string &serial, const std::string &dir);
     // Downloads `url` (a Platform-Tools zip) with curl and unpacks it into `dest` (<data>/platform-tools).

@@ -420,6 +420,20 @@ void PhoneLink::connect(const std::string &address) {
     });
 }
 
+void PhoneLink::ask_again(const std::string &serial) {
+    start(false, [this, serial] {
+        set_line("Asking the phone again...");
+        std::vector<std::string> out;
+        const int r = run({"-s", serial, "reconnect"}, &out, 15000);
+        if (r == -1) return fail("Cannot start adb (" + adb_ + ").");
+        if (r == -2) return fail("Cancelled.");
+        // The phone needs a moment to come back.
+        for (int i = 0; i < 30 && !cancelled(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        refresh_devices();
+        succeed("Asked again: unlock the phone and tap Allow on its USB debugging prompt.");
+    });
+}
+
 void PhoneLink::pull(const std::string &serial, const std::string &dir) {
     start(false, [this, serial, dir] {
         set_line("Looking for the game on the phone...");
