@@ -34,6 +34,14 @@ jobs:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 300
+    # ccache: compiler results kept between runs (actions/cache below), so a commit that leaves the recompiled game
+    # code alone rebuilds little of it.
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: 'true'
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 2G
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +70,7 @@ jobs:
           update: true
           install: make diffutils
           pacboy: >-
-            clang:p lld:p llvm-tools:p cmake:p ninja:p pkgconf:p python:p SDL2:p libpng:p zlib:p
+            clang:p lld:p llvm-tools:p cmake:p ninja:p pkgconf:p python:p SDL2:p libpng:p zlib:p ccache:p
 
       - name: FFmpeg cache (Windows)
         if: runner.os == 'Windows'
@@ -77,6 +85,13 @@ jobs:
         shell: msys2 {0}
         run: bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
 
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.platform }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.platform }}-
+
       - name: Build (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
@@ -85,8 +100,10 @@ jobs:
           export PKG_CONFIG_PATH="$(cygpath -m "$PWD/deps/ffmpeg/lib/pkgconfig")"
           cd native_port
           python win/fetch_angle.py build/win-deps ${{ matrix.arch }}
-          cmake --preset ${{ matrix.platform }} -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }}
+          ccache -z
+          cmake --preset ${{ matrix.platform }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }}
           cmake --build --preset ${{ matrix.platform }} --target valkyrie_game lenneth_launcher
+          ccache -s
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
@@ -105,7 +122,7 @@ jobs:
       - name: Dependencies (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install llvm ninja sdl2 libpng pkg-config
+          brew install llvm ninja sdl2 libpng pkg-config ccache
           # ANGLE (libEGL / libGLESv2 on Metal): the copies Electron ships, checked against the pinned checksum.
           curl -fL --retry 3 -o electron.zip \
             "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/electron-v$ELECTRON_VERSION-darwin-arm64.zip"
@@ -129,7 +146,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-15 lld-15 libc++-15-dev libc++abi-15-dev ninja-build pkg-config patchelf \
+          sudo apt-get install -y clang-15 lld-15 libc++-15-dev libc++abi-15-dev ninja-build pkg-config patchelf ccache \
             libpng-dev zlib1g-dev libegl-dev libgles-dev
           # SDL2 is built here (scripts/ci/build_sdl2.sh): the headers of the backends it loads at run time.
           sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxinerama-dev \
@@ -158,20 +175,24 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           export PKG_CONFIG_PATH="$PWD/deps/ffmpeg/lib/pkgconfig"
-          cmake -S native_port -B native_port/build/release -G Ninja --preset macos-arm64 \
+          ccache -z
+          cmake -S native_port -B native_port/build/release -G Ninja --preset macos-arm64 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }} \
             -DANGLE_LIB_DIR="$PWD/deps/angle/lib" -DANGLE_INCLUDE_DIR="$PWD/deps/angle/include" \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
           cmake --build native_port/build/release --target valkyrie_game lenneth_launcher
+          ccache -s
 
       - name: Build (Linux)
         if: runner.os == 'Linux'
         run: |
           export PKG_CONFIG_PATH="$PWD/deps/sdl2/lib/pkgconfig:$PWD/deps/ffmpeg/lib/pkgconfig"
-          cmake -S native_port -B native_port/build/release -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+          ccache -z
+          cmake -S native_port -B native_port/build/release -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_FLAGS_RELWITHDEBINFO= -DCMAKE_C_COMPILER=clang-15 -DCMAKE_CXX_COMPILER=clang++-15 \
             -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld-15 -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }}
           cmake --build native_port/build/release --target valkyrie_game lenneth_launcher
+          ccache -s
 
       - name: Package (macOS / Linux)
         if: runner.os != 'Windows'

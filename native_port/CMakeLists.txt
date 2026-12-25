@@ -472,7 +472,9 @@ if(VALKYRIE_RELEASE)
     # src/user_paths.cpp: a release build keeps the player's files in their data folder (or the portable folder).
     set_source_files_properties(${PORT_SRC}/src/user_paths.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_RELEASE_BUILD=1)
 endif()
-target_compile_definitions(valkyrie_game PRIVATE VALKYRIE_VERSION_STRING="${VALKYRIE_VERSION}")
+# Only game_main.cpp prints the version: on the whole target, every new version would change every compile command
+# (and miss the CI compiler cache).
+set_property(SOURCE ${PORT_SRC}/src/game_main.cpp APPEND PROPERTY COMPILE_DEFINITIONS VALKYRIE_VERSION_STRING="${VALKYRIE_VERSION}")
 if(NOT VALKYRIE_RELEASE)
     target_compile_definitions(valkyrie_game PRIVATE
         VALKYRIE_DEV_DATA_IMAGE="${CMAKE_SOURCE_DIR}/../build/data/libmygame_image.bin"
