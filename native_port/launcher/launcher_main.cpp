@@ -458,7 +458,7 @@ struct App {
     PhoneLink phone;
     Uint32 phone_checked = 0;  // when adb was last looked for / the phones last listed (SDL ticks)
     Uint32 phone_listed = 0;
-    int files_tab = 0;  // Game Files > Android game: 0 Connect via USB, 1 Connect via Wi-Fi, 2 Import APK file
+    int files_tab = 0;  // Game Files > Android game: 0 Connect with USB, 1 Connect via Wi-Fi, 2 Import APK file
     QrPairing qr;
     int qr_size = 0;
     Uint32 qr_started = 0;  // when the QR code was made (SDL ticks)
@@ -1417,14 +1417,19 @@ void phone_tab(App &a, int tab) {
         ImGui::SameLine();
         if (hex_button("SDK terms", ImVec2(px(140), h), px(16))) open_url("https://developer.android.com/studio/terms");
     } else {
-        row_label("adb", nullptr);
+        // adb, its path, Restart adb and the hint on one row.
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("adb");
+        ImGui::SameLine(0, px(10));
+        ImGui::AlignTextToFramePadding();
         dim_text("%s", shown_path(a.paths, a.phone.adb()).c_str());
-        ImGui::SetCursorPosX(label_width());
+        ImGui::SameLine(0, px(16));
         if (hex_button("Restart adb", ImVec2(px(160), h), px(16), blocked)) {
             a.phone.restart_server();
             a.qr_after_restart = tab == 1;
         }
-        ImGui::SameLine();
+        ImGui::SameLine(0, px(12));
+        ImGui::AlignTextToFramePadding();
         dim_text("Phone not found? Turn off any VPN, then restart adb.");
         if (tab == 0) {
             dim_text("On the phone: Settings > System > Developer options > USB debugging on. Connect the cable, then "
@@ -1556,13 +1561,19 @@ void android_section(App &a) {
     ImGui::Dummy(ImVec2(0, px(4)));
     const PhoneLink::Status s = a.phone.status();
     const bool working = s.busy && !s.quiet;
-    const char *names[3] = {"Connect via USB (recommended)", "Connect via Wi-Fi", "Import APK file"};
+    const char *names[3] = {"Connect with USB (recommended)", "Connect via Wi-Fi", "Import APK file"};
     const float widths[3] = {px(310), px(210), px(200)};
     const float h = px(40);
     const ImVec2 row = ImGui::GetCursorScreenPos();
     for (int t = 0; t < 3; ++t) {
         if (t) ImGui::SameLine(0, px(8));
         if (hex_button(names[t], ImVec2(widths[t], h), px(17), false, true, a.files_tab == t) && a.files_tab != t) {
+            // Leaving the Wi-Fi tab ends the QR code wait (it keeps the phone list from refreshing): a fresh listing
+            // replaces it.
+            if (a.files_tab == 1 && s.waiting) {
+                a.phone_listed = SDL_GetTicks();
+                a.phone.list_devices(false);
+            }
             a.files_tab = t;
             if (!a.phone.adb().empty() && !working) {
                 if (t == 0 || t == 1) {
