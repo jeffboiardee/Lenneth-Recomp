@@ -458,7 +458,7 @@ struct App {
     PhoneLink phone;
     Uint32 phone_checked = 0;  // when adb was last looked for / the phones last listed (SDL ticks)
     Uint32 phone_listed = 0;
-    int files_tab = 0;  // Game Files > Android game: 0 Connect with USB, 1 Pair with Wi-Fi, 2 Import APK file
+    int files_tab = 0;  // Game Files > Android game: 0 Connect with USB, 1 Pair via Wi-Fi, 2 Import APK file
     QrPairing qr;
     int qr_size = 0;
     std::vector<unsigned char> qr_dark;
@@ -1538,7 +1538,7 @@ void android_section(App &a) {
     ImGui::Dummy(ImVec2(0, px(4)));
     const PhoneLink::Status s = a.phone.status();
     const bool working = s.busy && !s.quiet;
-    const char *names[3] = {"Connect with USB", "Pair with Wi-Fi", "Import APK file"};
+    const char *names[3] = {"Connect with USB", "Pair via Wi-Fi", "Import APK file"};
     const float widths[3] = {px(210), px(210), px(200)};
     const float h = px(40);
     const ImVec2 row = ImGui::GetCursorScreenPos();
