@@ -1167,3 +1167,8 @@ int valkyrie_label_button_ex(void *btn, const char *anchor, const char *hide, co
     return label_button(btn, anchor, hide, text, size, colour, edge, shadow, align, dx, dy, drop_shadow);
 }
 void valkyrie_hide_part(void *btn, const char *part) { hide_part(btn, part); }
+// As valkyrie_label_button_ex, in a chosen font (6: the bold sans of the buttons' lettering).
+int valkyrie_label_button_font(void *btn, const char *anchor, const char *hide, const char *text, int size,
+                               unsigned colour, bool edge, unsigned shadow, int align, int dx, int dy, int font) {
+    return label_button(btn, anchor, hide, text, size, colour, edge, shadow, align, dx, dy, false, font);
+}

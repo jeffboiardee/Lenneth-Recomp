@@ -78,6 +78,7 @@ void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.
 bool valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: the win button (cheats.win_battle), in a battle
 bool valkyrie_settings_pages_turn(int dir);  // lift/camp_settings_menu_port.cpp: false when no settings page is open
 bool valkyrie_save_pages_turn(int dir);  // lift/save_pages_port.cpp: false when no Load / Save screen is open
+bool valkyrie_item_sort_cycle();         // lift/item_sort_port.cpp: false when Use Item is not open
 bool valkyrie_field_select_open();
 
 // Hand port in native_port/lift/jni_onload.cpp.
@@ -856,6 +857,16 @@ void dispatch_key(int key, bool pressed) {
             return;
         }
         if (!title_seen) return;  // a second key while one tap is held
+    }
+    // Start (Space) on Use Item changes the order its lists are sorted in (lift/item_sort_port.cpp); the release is
+    // swallowed too.
+    if (key == 59) {
+        static bool sorted = false;
+        if (pressed) sorted = valkyrie_item_sort_cycle();
+        if (sorted) {
+            if (!pressed) sorted = false;
+            return;
+        }
     }
     // World map "tap to listen for the next destination" (WldMap::SeqStartButtonWait, ELF 0x4d4524, pad mode 9): it
     // waits for WldMap::Ctrl's trigger bit 0x80 (square, the controller's X), which a tap also sends. Any face button

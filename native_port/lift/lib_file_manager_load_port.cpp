@@ -24,6 +24,7 @@
 //
 // CVPSystemData::Load itself is translated from the disassembly (generated/0x424e28.c).
 std::string valkyrie_save_file_path(const char *name);
+void valkyrie_skill_memory_save_read(const char *name);  // lift/skill_memory_port.cpp
 
 namespace {
 
@@ -36,7 +37,9 @@ std::FILE *open_save(const char *name) {
     if (name == nullptr || name[0] == '\0' || std::strchr(name, '/') != nullptr || std::strstr(name, "..") != nullptr) {
         return nullptr;
     }
-    return std::fopen(valkyrie_save_file_path(name).c_str(), "rb");
+    std::FILE *f = std::fopen(valkyrie_save_file_path(name).c_str(), "rb");
+    if (f != nullptr) valkyrie_skill_memory_save_read(name);
+    return f;
 }
 
 std::FILE *open_by_type(const char *name, std::uint32_t type);
