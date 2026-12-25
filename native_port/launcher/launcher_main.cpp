@@ -1546,10 +1546,10 @@ void android_section(App &a) {
         }
     }
     // A gold rule under the tabs.
-    const float line_y = row.y + h;
+    const float line_y = row.y + h + px(14);  // a margin between the tabs and the line
     ImGui::GetWindowDrawList()->AddLine(ImVec2(row.x, line_y), ImVec2(row.x + ImGui::GetContentRegionAvail().x, line_y),
                                         kGoldPale, px(1.2f));
-    ImGui::Dummy(ImVec2(0, px(10)));
+    ImGui::Dummy(ImVec2(0, px(22)));
     if (a.files_tab == 2) apk_tab(a);
     else phone_tab(a, a.files_tab);
     phone_status(a);
