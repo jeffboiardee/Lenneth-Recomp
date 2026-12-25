@@ -27,6 +27,8 @@
 #include "native_port/src/host_window.h"
 #include "native_port/src/vp_settings.h"
 
+extern "C" uint64_t lift_x8_pass;
+
 bool valkyrie_battle_fighting();  // src/game_main.cpp: a battle, with no menu, tutorial page or victory screen open
 bool valkyrie_movie_playing();    // lift/xp_movie_port.cpp
 
