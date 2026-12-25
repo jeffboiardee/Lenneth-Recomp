@@ -212,6 +212,8 @@ jobs:
           path: dist
           pattern: lenneth-recomp-*
           merge-multiple: true
+          # The artifacts are the release zips themselves (archive: false): keep them as files, don't unpack them.
+          skip-decompress: true
 
       - name: Archives
         run: ls -l dist && test "$(ls dist/lenneth-recomp-*.zip | wc -l)" -eq 4
