@@ -1554,7 +1554,7 @@ void apk_tab(App &a) {
 // Game Files > Android game: three ways to get the game's files, as tabs.
 void android_section(App &a) {
     section_header("ANDROID GAME (REQUIRED)");
-    dim_text("VALKYRIE PROFILE: LENNETH for Android (Square Enix, Google Play), copied from your phone or your legally "
+    dim_text("VALKYRIE PROFILE: LENNETH for Android (Square Enix, Google Play), copied from your phone or your personally "
              "dumped APK file.");
     ImGui::Dummy(ImVec2(0, px(4)));
     const PhoneLink::Status s = a.phone.status();
