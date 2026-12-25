@@ -458,9 +458,10 @@ struct App {
     PhoneLink phone;
     Uint32 phone_checked = 0;  // when adb was last looked for / the phones last listed (SDL ticks)
     Uint32 phone_listed = 0;
-    int files_tab = 0;  // Game Files > Android game: 0 Connect with USB, 1 Pair via Wi-Fi, 2 Import APK file
+    int files_tab = 0;  // Game Files > Android game: 0 Connect with USB, 1 Connect via Wi-Fi, 2 Import APK file
     QrPairing qr;
     int qr_size = 0;
+    Uint32 qr_started = 0;  // when the QR code was made (SDL ticks)
     std::vector<unsigned char> qr_dark;
     std::string phone_serial;  // the phone chosen in the list
     char pair_address[64] = "", pair_code[16] = "", connect_address[64] = "";
@@ -673,6 +674,7 @@ void find_phone_adb(App &a) {
 
 void new_qr_code(App &a) {
     a.qr = make_qr_pairing();
+    a.qr_started = SDL_GetTicks();
     if (!qr_modules(qr_text(a.qr), &a.qr_size, &a.qr_dark)) a.qr_size = 0;
     a.phone.pair_qr(a.qr);
 }
@@ -1431,6 +1433,11 @@ void phone_tab(App &a, int tab) {
             dim_text("Android 11 or newer, on the same Wi-Fi network as this computer. On the phone: Settings > System "
                      "> Developer options > Wireless debugging (on) > Pair device with QR code, then scan this code.");
             if (hex_button("New code", ImVec2(px(150), h), px(16), blocked)) new_qr_code(a);
+            if (s.waiting && SDL_GetTicks() - a.qr_started > 20000) {
+                coloured_text(kWarn, "Scanned, but nothing happens? The phone answers over the local network, and a VPN "
+                                     "(turn it off, or allow LAN access), a guest Wi-Fi or a router that isolates "
+                                     "devices can block it. Pairing with a code (below) works without that.");
+            }
             ImGui::Dummy(ImVec2(0, px(6)));
             dim_text("Or with Pair device with pairing code: the IP address and port, and the code the phone shows.");
             ImGui::SetNextItemWidth(px(200));
@@ -1538,7 +1545,7 @@ void android_section(App &a) {
     ImGui::Dummy(ImVec2(0, px(4)));
     const PhoneLink::Status s = a.phone.status();
     const bool working = s.busy && !s.quiet;
-    const char *names[3] = {"Connect with USB", "Pair via Wi-Fi", "Import APK file"};
+    const char *names[3] = {"Connect with USB", "Connect via Wi-Fi", "Import APK file"};
     const float widths[3] = {px(210), px(210), px(200)};
     const float h = px(40);
     const ImVec2 row = ImGui::GetCursorScreenPos();
