@@ -289,12 +289,17 @@ void section_header(const char *title) {
     ImGui::Dummy(ImVec2(0, h + px(4)));
 }
 
+// The size of dim_text, when a page wants its descriptions smaller (0: the normal size).
+float g_dim_size = 0;
+
 void dim_text(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
+    if (g_dim_size > 0) ImGui::PushFont(nullptr, g_dim_size);
     ImGui::PushStyleColor(ImGuiCol_Text, v4(kInkDim));
     ImGui::TextWrappedV(fmt, ap);
     ImGui::PopStyleColor();
+    if (g_dim_size > 0) ImGui::PopFont();
     va_end(ap);
 }
 
@@ -442,6 +447,7 @@ struct App {
     enum class Update { kOff, kIdle, kChecking, kUpToDate, kAvailable, kDownloading, kInstalling, kReady, kFailed };
     Update update = Update::kIdle;
     bool check_updates = true, auto_update = true;  // launcher.ini [updates]
+    bool close_on_play = true;  // launcher.ini [launch] close: the launcher closes when the game starts
     bool update_by_hand = false;                    // the player pressed Check for updates
     ChildProcess update_child;
     // The volume tests (the game's --volume-test), one each for music, sfx and voice, so they can play together.
@@ -542,6 +548,7 @@ void load_launcher_ini(App &a) {
     if (f.get("import", "japanese_voices", &v)) a.want_voices = v == "true";
     if (f.get("updates", "check", &v)) a.check_updates = v != "false";
     if (f.get("updates", "install_automatically", &v)) a.auto_update = v != "false";
+    if (f.get("launch", "close", &v)) a.close_on_play = v != "false";
 }
 
 void save_launcher_ini(App &a) {
@@ -557,6 +564,7 @@ void save_launcher_ini(App &a) {
     f.set("import", "japanese_voices", a.want_voices ? "true" : "false");
     f.set("updates", "check", a.check_updates ? "true" : "false");
     f.set("updates", "install_automatically", a.auto_update ? "true" : "false");
+    f.set("launch", "close", a.close_on_play ? "true" : "false");
     std::string err;
     f.save(launcher_ini_path(a), &err);
 }
@@ -1341,7 +1349,7 @@ void page_play(App &a) {
     ImGui::Dummy(ImVec2(0, px(8)));
     const float bw = std::min(px(380), ImGui::GetContentRegionAvail().x);
     if (hex_button("Play", ImVec2(bw, px(64)), px(30), !a.have_data || !a.task.empty() || updating(a))) {
-        if (play(a)) a.want_quit = true;
+        if (play(a) && a.close_on_play) a.want_quit = true;
     }
     ImGui::Dummy(ImVec2(0, px(6)));
     if (!a.have_data) dim_text("Import the game data from your Android APK files first (02 Game Files).");
@@ -1356,6 +1364,8 @@ void page_play(App &a) {
         const std::string k = s.key;
         if (k == "window_mode" || k == "resolution" || k == "filter" || k == "char_filter") setting_row(a, s);
     }
+    ImGui::Dummy(ImVec2(0, px(4)));
+    if (ImGui::Checkbox("Close the launcher when the game starts", &a.close_on_play)) save_launcher_ini(a);
 }
 
 // What a phone's state in `adb devices` means for the player.
@@ -1835,7 +1845,11 @@ void draw_main(App &a, float x, float width, float height) {
     ImGui::BeginChild("page", ImVec2(std::min(width - px(72), px(1040)), 0), ImGuiChildFlags_AutoResizeY);
     switch (a.page) {
     case kPagePlay: page_play(a); break;
-    case kPageFiles: page_files(a); break;
+    case kPageFiles:
+        g_dim_size = px(16);  // smaller descriptions on Game Files
+        page_files(a);
+        g_dim_size = 0;
+        break;
     case kPageDisplay: settings_page(a, "DISPLAY", kDisplay); break;
     case kPageAudio:
         settings_page(a, "VOLUME", kAudio, 0, 3);
