@@ -85,7 +85,7 @@ on on **Play**:
   slider to hear a music track, sound effect or voice line at that volume.
 - **Updates:** checks the latest GitHub release at start and installs it, keeping your saves and settings.
 
-<p align="center"><img src="docs/images/launcher.jpg" width="80%" alt="The launcher's Game Files page"></p>
+<p align="center"><img src="docs/images/launcher.png" width="80%" alt="The launcher's Game Files page"></p>
 
 Only the Square Enix Google Play release (`com.square_enix.android_googleplay.ValkyrieProfilew`) works: the
 recompiled code matches one build of the game's `libMyGame.so`, which the program checks before importing.
