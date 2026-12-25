@@ -462,6 +462,7 @@ struct App {
     QrPairing qr;
     int qr_size = 0;
     Uint32 qr_started = 0;  // when the QR code was made (SDL ticks)
+    bool qr_after_restart = false;  // Restart adb on the Wi-Fi tab: a new QR code once the server is back
     std::vector<unsigned char> qr_dark;
     std::string phone_serial;  // the phone chosen in the list
     char pair_address[64] = "", pair_code[16] = "", connect_address[64] = "";
@@ -1418,11 +1419,21 @@ void phone_tab(App &a, int tab) {
     } else {
         row_label("adb", nullptr);
         dim_text("%s", shown_path(a.paths, a.phone.adb()).c_str());
+        ImGui::SetCursorPosX(label_width());
+        if (hex_button("Restart adb", ImVec2(px(160), h), px(16), blocked)) {
+            a.phone.restart_server();
+            a.qr_after_restart = tab == 1;
+        }
+        ImGui::SameLine();
+        dim_text("Phone not found? Restart adb after turning a VPN off or changing networks.");
         if (tab == 0) {
             dim_text("On the phone: Settings > System > Developer options > USB debugging on. Connect the cable, then "
                      "allow USB debugging when the phone asks.");
         } else {
-            if (a.qr_size == 0 && !working) new_qr_code(a);  // adb found after the tab was opened
+            if ((a.qr_size == 0 || a.qr_after_restart) && !working) {  // adb found after the tab was opened, or restarted
+                a.qr_after_restart = false;
+                new_qr_code(a);
+            }
             if (a.qr_size > 0) {
                 ImGui::BeginGroup();
                 draw_qr(a, std::max(3.0f, std::floor(px(5))));

@@ -434,6 +434,22 @@ void PhoneLink::ask_again(const std::string &serial) {
     });
 }
 
+void PhoneLink::restart_server() {
+    start(false, [this] {
+        set_line("Restarting adb...");
+        std::vector<std::string> out;
+        int r = run({"kill-server"}, &out, 15000);
+        if (r == -1) return fail("Cannot start adb (" + adb_ + ").");
+        if (r == -2) return fail("Cancelled.");
+        out.clear();
+        r = run({"start-server"}, &out, 30000);
+        if (r == -2) return fail("Cancelled.");
+        if (r != 0) return fail("adb did not start again: " + last_line(out));
+        refresh_devices();
+        succeed("adb restarted.");
+    });
+}
+
 void PhoneLink::pull(const std::string &serial, const std::string &dir) {
     start(false, [this, serial, dir] {
         set_line("Looking for the game on the phone...");

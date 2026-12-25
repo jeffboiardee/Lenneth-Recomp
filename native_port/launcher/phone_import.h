@@ -80,6 +80,9 @@ public:
     void connect(const std::string &address);
     // `adb -s <serial> reconnect`: the phone asks again to allow USB debugging (a phone listed as unauthorized).
     void ask_again(const std::string &serial);
+    // `adb kill-server`, then `adb start-server`: a fresh server (it looks at the network again, e.g. after a VPN was
+    // turned off), then the phones listed again.
+    void restart_server();
     // Copies the game's APKs from the phone into `dir` (made empty first).
     void pull(const std::string &serial, const std::string &dir);
     // Downloads `url` (a Platform-Tools zip) with curl and unpacks it into `dest` (<data>/platform-tools).
