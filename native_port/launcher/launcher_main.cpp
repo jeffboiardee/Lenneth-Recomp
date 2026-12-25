@@ -1425,7 +1425,7 @@ void phone_tab(App &a, int tab) {
             a.qr_after_restart = tab == 1;
         }
         ImGui::SameLine();
-        dim_text("Phone not found? Restart adb after turning a VPN off or changing networks.");
+        dim_text("Phone not found? Turn off any VPN, then restart adb.");
         if (tab == 0) {
             dim_text("On the phone: Settings > System > Developer options > USB debugging on. Connect the cable, then "
                      "allow USB debugging when the phone asks.");
@@ -1441,11 +1441,8 @@ void phone_tab(App &a, int tab) {
                 ImGui::SameLine(0, px(18));
             }
             ImGui::BeginGroup();
-            dim_text("Android 11 or newer. On the phone: Settings > System > Developer options > Wireless debugging. "
-                     "Turn it on (it must stay on), tap Pair device with QR code, then scan this code.");
-            dim_text("The phone must be on the same Wi-Fi network as this computer: not mobile data or a guest network. "
-                     "The IP address shown under Wireless debugging should start with the same numbers as this "
-                     "computer's (e.g. 192.168.1.x on both).");
+            dim_text("Android 11+: Developer options > Wireless debugging (on) > Pair device with QR code, then scan.");
+            dim_text("Phone and computer must share a Wi-Fi network (no mobile data or guest Wi-Fi).");
             if (hex_button("New code", ImVec2(px(150), h), px(16), blocked)) new_qr_code(a);
             if (s.waiting && SDL_GetTicks() - a.qr_started > 20000) {
                 coloured_text(kWarn, "Scanned, but nothing happens? The phone answers over the local network, and a VPN "
