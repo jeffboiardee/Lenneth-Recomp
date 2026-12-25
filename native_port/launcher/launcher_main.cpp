@@ -1417,7 +1417,7 @@ void phone_tab(App &a, int tab) {
         ImGui::SameLine();
         if (hex_button("SDK terms", ImVec2(px(140), h), px(16))) open_url("https://developer.android.com/studio/terms");
     } else {
-        // adb, its path, Restart adb and the hint on one row.
+        // adb, its path and Restart adb on one row, the hint under them.
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("adb");
         ImGui::SameLine(0, px(10));
@@ -1428,8 +1428,6 @@ void phone_tab(App &a, int tab) {
             a.phone.restart_server();
             a.qr_after_restart = tab == 1;
         }
-        ImGui::SameLine(0, px(12));
-        ImGui::AlignTextToFramePadding();
         dim_text("Phone not found? Turn off any VPN, then restart adb.");
         if (tab == 0) {
             dim_text("On the phone: Settings > System > Developer options > USB debugging on. Connect the cable, then "
@@ -1593,7 +1591,7 @@ void android_section(App &a) {
     else phone_tab(a, a.files_tab);
     phone_status(a);
     const bool busy = !a.task.empty();
-    ImGui::SetCursorPosX(label_width());
+    ImGui::Dummy(ImVec2(0, px(2)));
     coloured_text(a.have_data ? kOk : kWarn, a.have_data ? "Game data imported." : "Game data not imported yet.");
     if (busy && a.task == "Game data") progress_bar(a.task_progress, a.task_line);
 }
