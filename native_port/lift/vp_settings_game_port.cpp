@@ -169,6 +169,7 @@ void valkyrie_item_sort_install();        // lift/item_sort_port.cpp
 void valkyrie_ps1_texture_filter_frame();  // lift/ps1_texture_filter_port.cpp
 void valkyrie_fb_filter_frame();           // lift/vpsp_fb_sprite_create_port.cpp
 void valkyrie_achievement_notice_frame();  // lift/achievement_notice_port.cpp
+void valkyrie_rumble_frame();              // lift/rumble_port.cpp
 
 // VALKYRIE_SETTINGS_AT="frame:key=value;..." (tests): sets a setting as the in-game menus do, at that frame of this
 // hook (once per game frame), e.g. "5400:display.filter=hq2x".
@@ -207,6 +208,7 @@ void valkyrie_settings_frame() {
     settings_at_frame();
     test_encount_frame();
     valkyrie_achievement_notice_frame();
+    valkyrie_rumble_frame();
     valkyrie_ps1_texture_filter_frame();
     valkyrie_fb_filter_frame();
     valkyrie_unlock_cheats_frame();

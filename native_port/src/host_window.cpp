@@ -734,6 +734,9 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
 #ifdef _WIN32
     SDL_SetMainReady();
 #endif
+    int rumble = 100;
+    vp_settings_int("input.rumble_intensity", &rumble);
+    if (rumble > 0) host_window_allow_rumble();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return false;
@@ -984,6 +987,29 @@ bool host_window_pump(const HostInputSink &sink) {
     if (sink.controller_present) sink.controller_present(g_pad != nullptr);
     fit_picture();
     return open;
+}
+
+void host_window_allow_rumble() {
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, "1");
+}
+
+void host_window_rumble(float low, float high) {
+    if (g_pad == nullptr) return;
+    if (g_window == nullptr || !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS)) low = high = 0;
+    const auto level = [](float v) { return static_cast<Uint16>(std::max(0.0f, std::min(1.0f, v)) * 65535.0f); };
+    const Uint16 l = level(low), h = level(high);
+    // Sent on a change, and again while it lasts: each lasts kHoldMs at most, so a stalled game cannot leave it on.
+    constexpr Uint32 kHoldMs = 400, kRepeatMs = 150;
+    static Uint16 last_l = 0, last_h = 0;
+    static Uint32 sent = 0;
+    const Uint32 now = SDL_GetTicks();
+    const bool changed = l != last_l || h != last_h;
+    if (!changed && ((l == 0 && h == 0) || now - sent < kRepeatMs)) return;
+    last_l = l;
+    last_h = h;
+    sent = now;
+    SDL_GameControllerRumble(g_pad, l, h, l != 0 || h != 0 ? kHoldMs : 0);
 }
 
 void host_window_close() {

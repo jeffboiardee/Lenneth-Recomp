@@ -387,6 +387,9 @@ const std::vector<Setting> kGameplay = {
      {{"south", "Bottom button (Xbox A / Cross)"}, {"east", "Right button (Xbox B / Circle)"}}, "south", nullptr},
     {"input", "cancel_button", "Controller cancel", Kind::kChoice,
      {{"east", "Right button (Xbox B / Circle)"}, {"south", "Bottom button (Xbox A / Cross)"}}, "east", nullptr},
+    {"input", "rumble_intensity", "Rumble Intensity", Kind::kChoice,
+     {{"0", "0% (off)"}, {"25", "25%"}, {"50", "50%"}, {"75", "75%"}, {"100", "100%"}}, "100",
+     "Controller rumble with attacks, traps and explosions, as on the PS1."},
     {"extras", "triple_exp", "Triple EXP", Kind::kBool, kOnOff, "false", "The game's Extras."},
     {"extras", "materialism", "Materialism", Kind::kBool, kOnOff, "false", nullptr},
     {"extras", "double_damage", "Double damage", Kind::kBool, kOnOff, "false", nullptr},
@@ -1856,8 +1859,8 @@ void draw_main(App &a, float x, float width, float height) {
         settings_page(a, "VOICES AND MUSIC", kAudio, 3);
         break;
     case kPageGameplay:
-        settings_page(a, "GAMEPLAY", kGameplay, 0, 6);
-        settings_page(a, "EXTRAS", kGameplay, 6);
+        settings_page(a, "GAMEPLAY", kGameplay, 0, 7);
+        settings_page(a, "EXTRAS", kGameplay, 7);
         break;
     case kPageCheats:
         settings_page(a, "CHEATS", kCheats);

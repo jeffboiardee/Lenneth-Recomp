@@ -73,6 +73,12 @@ extern bool host_window_key_from_pad;
 // Drains pending events into the sink. Returns false once the window was closed.
 bool host_window_pump(const HostInputSink &sink);
 
+// Controller rumble, called every frame: the large (low frequency) and small (high frequency) motors, 0..1. Off while the
+// window is in the background; stops by itself soon after the calls do.
+void host_window_rumble(float low, float high);
+// Lets PlayStation controllers rumble over Bluetooth too (SDL leaves it off: it puts them in their extended report mode).
+void host_window_allow_rumble();
+
 void host_window_close();
 // The window's centre in global screen points (for the frame pacer's display choice). False without a window.
 bool host_window_center(int *x, int *y);

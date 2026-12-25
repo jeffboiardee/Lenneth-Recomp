@@ -6,6 +6,8 @@
 //        not touched otherwise, since the game ticks every 8 frames for as long as a finger stays on a bar;
 //      * focusing a row below or above the visible part of the list scrolls it into view;
 //  - a Tap to run row (options.tap_to_run) between Voice vol. and Auto-battle (see "Tap to run row" below);
+//  - a Rumble Intensity row (input.rumble_intensity) at the end, a bar like Voice vol.'s in steps of 25% (see "Rumble
+//    Intensity row" below);
 //  - no Face display row: it is Show Portraits in Options > Display & Voices (camp_settings_menu_port.cpp). Its board
 //    and switch (ids 19 / 6) are still bound, for the game's code, but hidden and untouchable, under Auto-battle.
 //
@@ -24,6 +26,7 @@
 #include "native_port/lift/image_lib_stubs.h"
 #include "native_port/src/vp_settings.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -65,6 +68,8 @@ constexpr float kRevealMargin = 24.0f;
 unsigned char *g_menu = nullptr;  // the live CMenuOptionEnv, or null
 unsigned char *g_tap_board = nullptr;   // the Tap to run row's board and switch (see below), or null
 unsigned char *g_tap_switch = nullptr;
+unsigned char *g_rumble_board = nullptr;  // the Rumble Intensity row's board and bar, or null
+unsigned char *g_rumble_bar = nullptr;
 int g_target[3] = {-1, -1, -1};   // value a focused bar is set to, per bar; -1 = not focused yet
 int g_touch_left = 0;             // cursor updates the bar stays touched after Left/Right
 bool g_reveal_pending = false;    // a focused row waits to be scrolled into view, to this scroll value:
@@ -84,10 +89,10 @@ T rd(const unsigned char *p, unsigned long off) {
 
 unsigned char *item(int i) { return rd<unsigned char *>(g_menu, 0x198 + 8 * i); }
 
-// A row of the list: one of the constructor's or the Tap to run row's.
+// A row of the list: one of the constructor's or an added row's.
 bool in_list(const void *ssae) {
     if (ssae == nullptr) return false;
-    if (ssae == g_tap_board || ssae == g_tap_switch) return true;
+    if (ssae == g_tap_board || ssae == g_tap_switch || ssae == g_rumble_board || ssae == g_rumble_bar) return true;
     for (int i = 0; i < 0x17; ++i) {
         if (item(i) == ssae) return true;
     }
@@ -127,6 +132,7 @@ void trace_items() {
 // Where navigation touches a focused button: 0 not a volume bar (its centre); 1 a volume bar, touched at *x (its
 // value's position); 2 a volume bar left untouched; 3 as 1, the first frame of the touch (touch-down).
 int settings_nav_hold_x(const void *ssae, float *x) {
+    if (ssae != nullptr && ssae == g_rumble_bar) return 2;  // settings_nav_adjust sets it without a touch
     const int bar = bar_index(ssae);
     if (bar < 0) return 0;
     if (g_touch_left <= 0) return 2;
@@ -137,8 +143,11 @@ int settings_nav_hold_x(const void *ssae, float *x) {
     return first ? 3 : 1;
 }
 
+static bool rumble_adjust(int dir);
+
 // Left (dir 3) / Right (dir 4) on a focused button: true when it was a volume bar and its value moved.
 bool settings_nav_adjust(const void *ssae, int dir) {
+    if (ssae != nullptr && ssae == g_rumble_bar) return rumble_adjust(dir);
     const int bar = bar_index(ssae);
     if (bar < 0 || (dir != 3 && dir != 4)) return false;
     if (g_target[bar] < 0) g_target[bar] = bar_value(bar);
@@ -172,7 +181,7 @@ int settings_nav_switch(const void *ssae, int dir) {
 // on/off switch has no press animation to show focus, so while navigating the focused one fades to full opacity and
 // the others to half (StInfoSSAE +0x6f alpha, as SetAlpha stores it); all are opaque again when navigation stops.
 namespace {
-float g_fade[6] = {1, 1, 1, 1, 1, 1};  // opacity of items 6-10 and the Tap to run switch
+float g_fade[7] = {1, 1, 1, 1, 1, 1, 1};  // opacity of items 6-10, the Tap to run switch and the Rumble bar
 constexpr float kFadeStep = 0.04f;  // per cursor update (two per frame): about 0.2 s from half to full
 }  // namespace
 
@@ -183,8 +192,8 @@ void settings_nav_focus(const void *focus) {
         for (float a : g_fade) faded = faded || a < 1;
         if (!faded) return;
     }
-    for (int i = 6; i <= 11; ++i) {
-        unsigned char *b = i == 11 ? g_tap_switch : item(i);
+    for (int i = 6; i <= 12; ++i) {
+        unsigned char *b = i == 12 ? g_rumble_bar : i == 11 ? g_tap_switch : item(i);
         if (b == nullptr || i == 6) continue;  // 6: Face display, hidden
         const float target = focus == nullptr || b == focus ? 1.0f : 0.5f;
         float &a = g_fade[i - 6];
@@ -272,6 +281,8 @@ void settings_nav_tick(bool touch_free) {
 int valkyrie_label_button_ex(void *btn, const char *anchor, const char *hide, const char *text, int size, unsigned colour,
                              bool edge, unsigned shadow, int align, int dx, int dy, bool drop_shadow);  // camp_settings_menu_port.cpp
 void valkyrie_hide_part(void *btn, const char *part);
+int valkyrie_rumble_intensity();                     // rumble_port.cpp
+void valkyrie_set_rumble_intensity(int percent);
 
 namespace {
 constexpr int kEntrySize = 0x128;  // StSSAETbl: +0 id, +0x14 y
@@ -282,7 +293,12 @@ constexpr const char *kTapRunKey = "options.tap_to_run";
 constexpr const char *kTapRunTitle = "Tap to run";
 constexpr const char *kTapRunText = "Double-tap a direction to run.";
 
-StInfoSSAE *g_new_out[0x19] = {};  // the added row's binding, by table id
+constexpr int kRumbleBoardId = 18;  // Voice vol. board, y 477
+constexpr int kRumbleBarId = 10;    // Voice vol. bar (camp_op_cnfg_gauge03), x 678, y 477
+constexpr int kRumbleY = 804 + kRowStep;  // under Gamepad, the last row
+constexpr int kRumbleStep = 25;
+
+StInfoSSAE *g_new_out[0x19] = {};  // the added rows' bindings, by table id
 bool g_tap_bound = false;
 
 bool tap_lower(int id) {
@@ -329,7 +345,7 @@ static void settings_autobind(CSprSSBP *ssbp, StSSAETbl *tbl, StInfoSSAE **out, 
                               StAutoBindOption *option) {
     // AutoBind stops at the entry with id -1. The tables stay alive: bound animations may point into them.
     static unsigned char moved[0x19 * kEntrySize];
-    static unsigned char added[3 * kEntrySize];
+    static unsigned char added[5 * kEntrySize];
     const auto *src = reinterpret_cast<const unsigned char *>(tbl);
     int n = 0;
     while (n < 0x18 && rd<std::int32_t>(src, n * kEntrySize) != -1) ++n;
@@ -338,13 +354,17 @@ static void settings_autobind(CSprSSBP *ssbp, StSSAETbl *tbl, StInfoSSAE **out, 
     for (int i = 0; i < n; ++i) {
         unsigned char *e = moved + i * kEntrySize;
         const int id = rd<std::int32_t>(e, 0);
-        if (id == kTapRunBoardId || id == kTapRunSwitchId) std::memcpy(added + kEntrySize * a++, e, kEntrySize);
+        if (id == kTapRunBoardId || id == kTapRunSwitchId || id == kRumbleBoardId || id == kRumbleBarId) {
+            if (a < 4) std::memcpy(added + kEntrySize * a, e, kEntrySize);
+            if (a < 4 && (id == kRumbleBoardId || id == kRumbleBarId)) wr<std::int32_t>(added, kEntrySize * a + 0x14, kRumbleY);
+            ++a;
+        }
         if (tap_lower(id)) wr<std::int32_t>(e, 0x14, rd<std::int32_t>(e, 0x14) + kRowStep);
     }
     CSprSSBP_AutoBindAnimationFromTbl(ssbp, reinterpret_cast<StSSAETbl *>(moved), out, count, scroll, option);
     g_tap_bound = false;
-    if (a != 2 || std::getenv("VALKYRIE_SETTINGS_NOTAPRUN") != nullptr) return;
-    std::memcpy(added + kEntrySize * 2, moved + n * kEntrySize, kEntrySize);  // terminator
+    if (a != 4 || std::getenv("VALKYRIE_SETTINGS_NOTAPRUN") != nullptr) return;
+    std::memcpy(added + kEntrySize * 4, moved + n * kEntrySize, kEntrySize);  // terminator
     std::memset(g_new_out, 0, sizeof g_new_out);
     CSprSSBP_AutoBindAnimationFromTbl(ssbp, reinterpret_cast<StSSAETbl *>(added), g_new_out, 0x19, scroll, option);
     g_tap_bound = true;
@@ -388,6 +408,61 @@ void tap_row_setup(CMenuOptionEnv *self) {
     (void)self;
 }
 
+// ---- Rumble Intensity row --------------------------------------------------------------------------------------------
+// A copy of the Voice vol. row (board and bar) under Gamepad, for input.rumble_intensity (lift/rumble_port.cpp): 0 (off) to
+// 100 in steps of 25. ScrollModule::addButton makes the list one row longer.
+
+void rumble_show() {
+    if (g_rumble_bar == nullptr) return;
+    const int v = valkyrie_rumble_intensity();
+    CSprSSBP_StInfoSSAE_SetFrame(reinterpret_cast<StInfoSSAE *>(g_rumble_bar), 100 - v);
+    // As CMenuOptionEnv::updateAnime shows a volume: the board's text part 3, before its "%".
+    CSprSSBP_StInfoSSAE_SetString(reinterpret_cast<long>(g_rumble_board), reinterpret_cast<const char *>(3), "%d", v);
+}
+
+void rumble_row_setup() {
+    g_rumble_board = g_rumble_bar = nullptr;
+    auto *board = g_new_out[kRumbleBoardId];
+    auto *bar = g_new_out[kRumbleBarId];
+    if (board == nullptr || bar == nullptr) return;
+    auto *scroll = rd<ScrollModule *>(g_menu, 0x270);
+    const int group = rd<std::int32_t>(g_menu, 0x60);
+    CSprSSBP_StInfoSSAE_SetGroup(board, group);
+    if (auto *label = rd<FLabel *>(reinterpret_cast<unsigned char *>(board), 0x9c8)) FLabel_addPosition(label, 10.0f, 1.0f);
+    ScrollModule_addButton(scroll, board);
+    CSprSSBP_StInfoSSAE_SetGroup(bar, group);
+    ScrollModule_addButton(scroll, bar);
+    CSprSSBP_StInfoSSAE_BindTouch(bar, -0x15e, -0x20, 0x15e, 0x20);
+    wr<std::uint16_t>(reinterpret_cast<unsigned char *>(bar), 5, 0x101);
+    g_rumble_board = reinterpret_cast<unsigned char *>(board);
+    g_rumble_bar = reinterpret_cast<unsigned char *>(bar);
+    if (std::getenv("VALKYRIE_SETTINGS_TRACE") != nullptr) {
+        const int parts = rd<std::int32_t>(g_rumble_board, 0x4c8);
+        std::fprintf(stderr, "settings: rumble row board parts:");
+        for (int k = 0; k < parts && k < 64; ++k) {
+            const char *name = rd<const char *>(g_rumble_board, 0x4d0 + 8 * k);
+            std::fprintf(stderr, " %s", name != nullptr ? name : "-");
+        }
+        std::fprintf(stderr, "\n");
+    }
+    valkyrie_label_button_ex(g_rumble_board, "root", "camp_txt_config_speed", "Rumble Intensity", 30, 0xff1c1c26u, false, 0xff60e0f0u, 0,
+                             -552, -5, true);
+    rumble_show();
+}
+
+// The bar under a finger or the mouse, read as the game reads the volume bars, to the nearest step.
+void rumble_touch() {
+    if (g_rumble_bar == nullptr) return;
+    float at[4] = {};
+    if (!(CSprSSBP_StInfoSSAE_IsTouch(g_rumble_bar, at) & 1)) return;
+    if (!CSprSSBP_StInfoSSAE_IsTriggered(reinterpret_cast<StInfoSSAE *>(g_rumble_bar))) return;
+    const float v = ((at[0] - 0.5f) * kBarScale + 0.5f) * 100.0f;
+    const int step = static_cast<int>(std::lround(std::fmin(std::fmax(v, 0.0f), 100.0f) / kRumbleStep)) * kRumbleStep;
+    if (step == valkyrie_rumble_intensity()) return;
+    valkyrie_set_rumble_intensity(step);
+    rumble_show();
+}
+
 // The Face display row (board id 19, switch id 6): hidden and untouchable.
 void face_row_hide() {
     for (int id : {19, 6}) {
@@ -406,12 +481,41 @@ void tap_row_destroy() {
     }
     g_tap_board = g_tap_switch = nullptr;
 }
+
+void rumble_row_destroy() {
+    if (g_rumble_board == nullptr) return;
+    if (CSprSSBP *ssbp = menu_ssbp()) {
+        CSprSSBP_DestroySSAE(ssbp, reinterpret_cast<StInfoSSAE *>(g_rumble_bar));
+        CSprSSBP_DestroySSAE(ssbp, reinterpret_cast<StInfoSSAE *>(g_rumble_board));
+    }
+    g_rumble_board = g_rumble_bar = nullptr;
+}
 }  // namespace
+
+// One step down (dir 3) or up (4) from the keyboard or controller. Held, it repeats slower than the 1% volume steps.
+static bool rumble_adjust(int dir) {
+    if (dir != 3 && dir != 4) return false;
+    using Clock = std::chrono::steady_clock;
+    static Clock::time_point last{};
+    const auto now = Clock::now();
+    if (now - last < std::chrono::milliseconds(100)) return true;
+    const int old = valkyrie_rumble_intensity();
+    // A value between two steps (from vp-settings.ini) goes to the next one that way.
+    const int v = dir == 4 ? (old / kRumbleStep + 1) * kRumbleStep : (old + kRumbleStep - 1) / kRumbleStep * kRumbleStep - kRumbleStep;
+    const int to = v < 0 ? 0 : v > 100 ? 100 : v;
+    if (to == old) return true;
+    last = now;
+    valkyrie_set_rumble_intensity(to);
+    rumble_show();
+    return true;
+}
 
 // From CMenuOptionEnv::update (lift/settings_update_port.cpp), after it: the Tap to run switch, as update handles the
 // Auto-battle one (released: click, flip, animate).
 void settings_menu_extra_update(void *menu) {
-    if (menu != g_menu || g_tap_switch == nullptr) return;
+    if (menu != g_menu) return;
+    rumble_touch();
+    if (g_tap_switch == nullptr) return;
     if (CSprSSBP_StInfoSSAE_IsRelease(g_tap_switch) & 1) {
         lift_fcall(0x327878UL, 2);  // CMenuManager::SoundPlay
         valkyrie_set_tap_to_run(!valkyrie_tap_to_run());
@@ -434,6 +538,10 @@ void settings_menu_extra_default(void *menu, int face) {
         wr<std::int32_t>(db, 0x14, face);
         wr<std::int32_t>(g_menu, 0x288, face);
     }
+    if (g_rumble_bar != nullptr && valkyrie_rumble_intensity() != 100) {
+        valkyrie_set_rumble_intensity(100);
+        rumble_show();
+    }
     if (g_tap_switch == nullptr) return;
     if (valkyrie_tap_to_run()) {  // the default is off
         valkyrie_set_tap_to_run(false);
@@ -453,7 +561,9 @@ void CMenuOptionEnv_CMenuOptionEnv(CMenuOptionEnv *self) {
     g_touch_left = 0;
     for (float &a : g_fade) a = 1;
     g_reveal_pending = false;
+    const bool added = g_tap_bound;
     tap_row_setup(self);
+    if (added) rumble_row_setup();
     face_row_hide();
     if (std::getenv("VALKYRIE_SETTINGS_NOBAR") == nullptr) {
         if (auto *scroll = rd<ScrollModule *>(g_menu, 0x270)) ScrollModule_addScrollBar(scroll, 0x271a, 0.0f);
@@ -489,6 +599,7 @@ lift_x01 settings_menu_dtor(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, 
                             double d7) {
     if (reinterpret_cast<unsigned char *>(a0) == g_menu) {
         tap_row_destroy();
+        rumble_row_destroy();
         g_menu = nullptr;
     }
     return asm_337f54(a0, a1, a2, a3, a4, a5, a6, a7, d0, d1, d2, d3, d4, d5, d6, d7);

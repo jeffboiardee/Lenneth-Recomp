@@ -1694,6 +1694,8 @@ float valkyrie_view_scale() { return g_view_scale; }
 
 // For lift/char_data_shadow_edge_port.cpp (battle label edge color).
 bool valkyrie_battle_active() { return battle_main() != nullptr; }
+// For lift/rumble_port.cpp.
+bool valkyrie_battle_fighting() { return battle_attack_input(); }
 // The battle menu (End Turn / Use Item / ...) or a tutorial page is open: lift/vp_settings_game_port.cpp holds the
 // Instant Victory's forced victory back meanwhile (started under the menu, the battle never went on).
 bool valkyrie_battle_menu_or_tutorial_open() { return battle_menu_open() || battle_tutorial_open(); }
