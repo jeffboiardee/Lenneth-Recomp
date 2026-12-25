@@ -461,7 +461,12 @@ target_include_directories(valkyrie_game PRIVATE
 # image in the source tree; release builds (-DVALKYRIE_RELEASE=ON) leave those paths out.
 option(VALKYRIE_RELEASE "Release build: no source-tree paths compiled in" OFF)
 set(VALKYRIE_VERSION "dev" CACHE STRING "Version shown in the log (the release tag without its v)")
-target_sources(valkyrie_game PRIVATE ${PORT_SRC}/src/game_data.cpp ${PORT_SRC}/src/user_paths.cpp ${PORT_SRC}/src/app_icon.cpp)
+target_sources(valkyrie_game PRIVATE
+    ${PORT_SRC}/src/game_data.cpp
+    ${PORT_SRC}/src/user_paths.cpp
+    ${PORT_SRC}/src/app_icon.cpp
+    ${PORT_SRC}/src/cr_image.cpp
+)
 target_include_directories(valkyrie_game PRIVATE ${CMAKE_BINARY_DIR}/launcher)  # icon_png.inc (src/app_icon.cpp)
 if(VALKYRIE_RELEASE)
     # src/user_paths.cpp: a release build keeps the player's files in their data folder (or the portable folder).

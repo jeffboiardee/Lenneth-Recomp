@@ -5,7 +5,8 @@
 // split_assetPack.apk the assets (an .apks / .xapk / .apkm bundle holding them works too, and so does an .obb
 // expansion file for the assets). The import copies assets/ into
 // a game-data folder and builds the data image from libMyGame.so, as matching/build_data_image.py does. The
-// translated code only matches one build of libMyGame.so, so its size and CRC-32 are checked first.
+// translated code only matches one build of libMyGame.so, so its size and CRC-32 are checked first. The Crunchyroll
+// release has another build; cr_image.h makes the same data image from it.
 //
 // game-data is looked for in this order:
 //   1. VALKYRIE_DATA_DIR (also where an import goes when it is set)
@@ -17,6 +18,7 @@
 // is inside the app bundle), else to the user data folder.
 #include "game_data.h"
 
+#include "cr_image.h"
 #include "host_window.h"
 
 #include <zlib.h>
@@ -454,12 +456,13 @@ struct Source {
 
 struct Found {
     std::vector<std::unique_ptr<Zip>> zips;
-    Source so;
+    Source so;                              // Square Enix libMyGame.so
+    Source cr_so;                           // Crunchyroll libMyGame.so (if found)
     std::string other_so;  // a libMyGame.so of another version, for the message
     std::string v7a_so;    // an APK holding only the 32-bit (armeabi-v7a) libMyGame.so, for the message
     std::map<std::string, Source> assets;  // name under assets/ -> where it is
     std::set<std::string> asset_zips;      // labels of the archives the assets come from
-    std::vector<std::string> temp_files;
+    int unpacked = 0;                      // APKs copied out of a bundle into the scratch folder
 };
 
 void scan(std::unique_ptr<Zip> owned, Found &found, int depth, const std::string &scratch) {
@@ -470,8 +473,11 @@ void scan(std::unique_ptr<Zip> owned, Found &found, int depth, const std::string
     for (const Entry &e : z->entries) {
         if (e.name == kSoName) {
             if (e.crc == kSoCrc && e.usize == kSoSize) {
-                found.so = Source{z, &e};
-            } else if (found.so.zip == nullptr) {
+                found.so = Source{z, &e};  // Square Enix version
+            } else if (e.crc == kCrSoCrc && e.usize == kCrSoSize) {
+                found.cr_so = Source{z, &e};  // Crunchyroll version
+            } else if (found.so.zip == nullptr && found.cr_so.zip == nullptr) {
+                // Store only if we haven't found either valid version yet
                 char buf[96];
                 std::snprintf(buf, sizeof buf, " (%llu bytes, CRC %08x)", static_cast<unsigned long long>(e.usize),
                               static_cast<unsigned>(e.crc));
@@ -499,8 +505,7 @@ void scan(std::unique_ptr<Zip> owned, Found &found, int depth, const std::string
             } else if (!scratch.empty()) {
                 std::error_code ec;
                 fs::create_directories(fs::path(scratch), ec);
-                const std::string tmp = scratch + "/bundle-" + std::to_string(found.temp_files.size()) + ".apk";
-                found.temp_files.push_back(tmp);
+                const std::string tmp = scratch + "/bundle-" + std::to_string(found.unpacked++) + ".apk";
                 std::string label = inner->label;
                 if (extract_to_file(*z, e, tmp, &err) && open_zip_file(tmp, *inner, &err)) {
                     inner->label = label;
@@ -713,23 +718,28 @@ bool import(const Found &found, const std::string &target, std::string *err) {
             std::fprintf(stderr, "game data: %d%%\n", pct);
         }
     }
+    const bool crunchyroll = found.so.zip == nullptr;
+    const Source &so_source = crunchyroll ? found.cr_so : found.so;
     std::vector<unsigned char> so;
-    so.reserve(static_cast<std::size_t>(kSoSize));
-    if (!extract(*found.so.zip, *found.so.entry, [&](const unsigned char *p, std::size_t n) {
+    so.reserve(static_cast<std::size_t>(so_source.entry->usize));
+    if (!extract(*so_source.zip, *so_source.entry, [&](const unsigned char *p, std::size_t n) {
             so.insert(so.end(), p, p + n);
             return true;
         }, err)) {
         return false;
     }
     std::vector<unsigned char> image, relocs;
-    if (!build_image(so, &image, &relocs, err)) return false;
+    if (!(crunchyroll ? build_image_from_crunchyroll(so, &image, &relocs, err) : build_image(so, &image, &relocs, err))) {
+        return false;
+    }
     if (!write_file(staging + "/" + kImageName, image, err) ||
         !write_file(staging + "/" + kImageName + ".relocs", relocs, err)) {
         return false;
     }
-    std::string note = "Imported from:\n" + found.so.zip->label + "\n";
+    std::string note = "Imported from:\n" + so_source.zip->label + "\n";
     for (const std::string &l : found.asset_zips) note += l + "\n";
     write_file(staging + "/import.txt", std::vector<unsigned char>(note.begin(), note.end()), err);
+
     fs::remove_all(fs::path(target), ec);
     fs::rename(fs::path(staging), fs::path(target), ec);
     if (ec) {
@@ -741,13 +751,15 @@ bool import(const Found &found, const std::string &target, std::string *err) {
 }
 
 std::string needed_text() {
-    return std::string("Lenneth Recomp needs your own copy of VALKYRIE PROFILE: LENNETH for Android (the Square Enix "
-                       "Google Play release). None of the game is included.\n\n"
+    return std::string("Lenneth Recomp needs your own copy of VALKYRIE PROFILE: LENNETH for Android "
+                       "(Square Enix Google Play or Crunchyroll release). None of the game is included.\n\n"
                        "Copy the game's APK files from your device into this folder:\n  ") +
            program_dir() +
-           "\n\nThe files needed are split_config.arm64_v8a.apk and split_assetPack.apk (an .apks, .xapk or .apkm bundle "
-           "holding them also works). Then start Lenneth Recomp again; it copies the game data once (about 1 GB) "
-           "and the APK files can be deleted afterwards.\n\nREADME.md explains how to get the files.";
+           "\n\nSupported:\n"
+           "  • Square Enix: split_config.arm64_v8a.apk + split_assetPack.apk\n"
+           "  • Crunchyroll: com.crunchyroll.gv.valkyrieprofilelenneth.game APK\n\n"
+           "You can also use an .apks, .xapk or .apkm bundle. Then start Lenneth Recomp again; it copies "
+           "the game data once (about 1 GB) and the APK files can be deleted afterwards.\n\nREADME.md explains how to get the files.";
 }
 
 }  // namespace
@@ -793,33 +805,36 @@ bool valkyrie_prepare_game_data(const std::vector<std::string> &apk_args) {
         return true;
     }
     const std::string target = import_target();
-    const std::string scratch = target + ".importing";
+    // Declared before `found`, so that the APKs in the folder are closed when it goes. It is apart from the import's own
+    // folder, which Windows does not rename while a file in it is open.
+    struct Scratch {
+        std::string dir;
+        ~Scratch() {
+            std::error_code ec;
+            fs::remove_all(fs::path(dir), ec);
+        }
+    } scratch{target + ".unpacking"};
     Found found;
     for (const std::string &file : apk_files(apk_args)) {
         auto z = std::make_unique<Zip>();
         std::string err;
         if (open_zip_file(file, *z, &err)) {
-            scan(std::move(z), found, 0, scratch);
+            scan(std::move(z), found, 0, scratch.dir);
         } else {
             std::fprintf(stderr, "game data: skipping %s: %s\n", file.c_str(), err.c_str());
         }
     }
-    auto cleanup = [&] {
-        std::error_code ec;
-        for (const std::string &t : found.temp_files) fs::remove(fs::path(t), ec);
-    };
-    if (found.so.zip == nullptr || found.assets.count("soundData.cpk") == 0) {
-        cleanup();
+    if ((found.so.zip == nullptr && found.cr_so.zip == nullptr) || found.assets.count("soundData.cpk") == 0) {
         if (!apk_args.empty() && resolve()) return true;  // the files given were not needed after all
         std::string text = needed_text();
-        if (found.so.zip == nullptr && !found.other_so.empty()) {
-            text = "The libMyGame.so in " + fs::path(found.other_so).filename().string() +
-                   " is from a different version of the game. Lenneth Recomp works only with the Square Enix Google "
-                   "Play release whose libMyGame.so is 11646736 bytes (CRC 64595b15).\n\n" + text;
-        } else if (found.so.zip != nullptr) {
-            text = "Found libMyGame.so in " + found.so.zip->label +
+        if (found.so.zip == nullptr && found.cr_so.zip == nullptr && !found.other_so.empty()) {
+            text = "The libMyGame.so is from a different version of the game. Needed: Square Enix Google Play (11646736 bytes) "
+                   "or Crunchyroll (15534208 bytes).\n\n" + text;
+        } else if (found.so.zip != nullptr || found.cr_so.zip != nullptr) {
+            const Source &so_src = found.so.zip != nullptr ? found.so : found.cr_so;
+            text = "Found libMyGame.so in " + so_src.zip->label +
                    ", but not the game's assets (split_assetPack.apk).\n\n" + text;
-        } else if (found.so.zip == nullptr && !found.v7a_so.empty()) {
+        } else if (found.so.zip == nullptr && found.cr_so.zip == nullptr && !found.v7a_so.empty()) {
             text = fs::path(found.v7a_so).filename().string() + " holds only the 32-bit (armeabi-v7a) game. Lenneth Recomp needs the 64-bit "
                    "(arm64-v8a) libMyGame.so, from split_config.arm64_v8a.apk or a 64-bit APK.\n\n" + text;
         } else if (!found.assets.empty()) {
@@ -828,26 +843,26 @@ bool valkyrie_prepare_game_data(const std::vector<std::string> &apk_args) {
         fail(text);
         return false;
     }
+
     std::uint64_t total = 0;
     for (const auto &a : found.assets) total += a.second.entry->usize;
-    std::string sources = found.so.zip->label;
+    const Source &so_src = found.so.zip != nullptr ? found.so : found.cr_so;
+    std::string sources = so_src.zip->label;
     for (const std::string &l : found.asset_zips) {
-        if (l != found.so.zip->label) sources += "\n" + l;
+        if (l != so_src.zip->label) sources += "\n" + l;
     }
     if (!host_message_box(false, kTitle,
                           "Found your game files:\n" + sources + "\n\nLenneth Recomp will now copy the game data (" +
                               mb(total) + ") to:\n" + target +
                               "\n\nThis takes a minute or two, and only happens once. The game starts when it is done.",
                           true)) {
-        cleanup();
         return false;
     }
     std::string err;
     const bool ok = import(found, target, &err);
-    cleanup();
     if (!ok) {
         std::error_code ec;
-        fs::remove_all(fs::path(scratch), ec);
+        fs::remove_all(fs::path(target + ".importing"), ec);
         fail("The game data could not be imported: " + err);
         return false;
     }
