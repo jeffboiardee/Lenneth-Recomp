@@ -78,3 +78,7 @@ void host_window_close();
 bool host_window_center(int *x, int *y);
 // Changes the window's title (main thread).
 void host_window_set_title(const char *title);
+
+// Shows the window if it is still hidden (it opens hidden on Windows and macOS): called once the first frame is
+// presented.
+void host_window_show();

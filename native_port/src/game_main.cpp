@@ -2430,6 +2430,7 @@ int main(int argc, char** argv) {
         }
         if (windowed) {
             eglSwapBuffers(g_display, g_surface);
+            if (frame == 0) host_window_show();  // the window opens hidden until there is a picture
         } else {
             std::fprintf(stderr, "frame %d rendered\n", frame + 1);
         }

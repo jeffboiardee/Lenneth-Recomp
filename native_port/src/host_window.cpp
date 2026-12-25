@@ -739,7 +739,14 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
         return false;
     }
     // Resizable: the window can be resized and, on macOS, the green title-bar button makes it fullscreen.
+    // Windows and macOS: hidden until the first frame is presented (host_window_show), so no empty white window shows
+    // while the game loads. Linux shows it at once: its GL context comes from the window itself (Wayland needs it
+    // shown).
+#if defined(_WIN32) || defined(__APPLE__)
+    Uint32 flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
+#else
     Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
+#endif
 #ifdef __APPLE__
     flags |= SDL_WINDOW_METAL;
 #elif defined(__linux__)
@@ -828,6 +835,12 @@ bool host_window_open(const char *title, const HostViewSize &size, void **native
 
 // Files of the drop in progress (SDL_DROPBEGIN .. SDL_DROPCOMPLETE).
 std::vector<std::string> g_dropped;
+
+void host_window_show() {
+    if (g_window == nullptr || !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_HIDDEN)) return;
+    SDL_ShowWindow(g_window);
+    SDL_RaiseWindow(g_window);
+}
 
 void host_window_set_title(const char *title) {
     if (g_window != nullptr) SDL_SetWindowTitle(g_window, title);
