@@ -34,13 +34,13 @@ This prints one line per APK, such as `package:/data/app/.../split_assetPack.apk
 
 ### Importing straight from your phone
 
-The launcher can do this for you: the **Connect with USB (recommended)** and **Connect via Wi-Fi** tabs under
+The launcher can do this for you: the **Connect via USB (recommended)** and **Connect via Wi-Fi** tabs under
 **02 Game Files > Android game** (APK files go in the **Import APK file** tab). It needs `adb` from Google's
 [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) (found on your PATH, in the Android
 SDK, or in a `platform-tools` folder beside the launcher; the launcher can also download it into its data folder) and
 Developer options on the phone (Settings > About phone: tap Build number 7 times). Then either:
 
-- **Connect with USB (recommended):** turn on Developer options > USB debugging, connect the cable and allow USB debugging on the
+- **Connect via USB (recommended):** turn on Developer options > USB debugging, connect the cable and allow USB debugging on the
   phone; or
 - **Connect via Wi-Fi** (Android 11 or newer): on the phone, turn on Developer options > Wireless debugging (it must
   stay on), tap Pair device with QR code, and scan the code the launcher shows (or use Pair device with pairing code).
