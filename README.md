@@ -72,7 +72,11 @@ Then:
 [docs/release/README.md](docs/release/README.md) (also inside each archive) has the details: getting the APK files,
 where files are kept, controls, settings and troubleshooting.
 
-### The launcher
+### Translations
+[WookieLordOCG](https://github.com/WookieLordOCG/Lenneth-Recomp-Translations) is providing an add-on for French, Spanish, Italian and German translations. Currently, the French version has been proofread, while Spanish, Italian and German are AI translations.
+<https://github.com/WookieLordOCG/Lenneth-Recomp-Translations>
+
+### The Launcher
 
 `LennethRecomp` is the program you launch. It opens on **Game Files** until the game data is imported, and from then
 on on **Play**:
