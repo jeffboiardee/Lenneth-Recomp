@@ -25,7 +25,7 @@ env:
 jobs:
   build:
     name: macos-arm64
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 300
     # ccache: compiler results kept between runs (actions/cache below), so a commit that leaves the recompiled game
     # code alone rebuilds little of it.
