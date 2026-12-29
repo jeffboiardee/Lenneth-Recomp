@@ -198,5 +198,6 @@ void valkyrie_apply_paths() {
         set_if_unset("VALKYRIE_CUSTOM_SFX", p.custom_root + "/custom-sfx");
         set_if_unset("VALKYRIE_CUSTOM_UNDUB", p.custom_root + "/custom-undub");
         set_if_unset("VALKYRIE_CUSTOM_VOICES", p.custom_root + "/custom-voices");
+        set_if_unset("VALKYRIE_CUSTOM_VIDEOS", p.custom_root + "/custom-videos");
     }
 }

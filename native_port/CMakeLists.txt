@@ -365,8 +365,8 @@ set(LIFT_GAME_EXCLUDED
     0x3e46c0
     # CMenuLibSound::Action: compiled inside lift/sound_mode_action_port.cpp (track arrow pacing).
     0x429848
-    # CMenuLibMovie ctor and D2: compiled inside lift/movie_gallery_nav_port.cpp / movie_gallery_nav_dtor_port.cpp.
-    0x42fd40 0x430190
+    # CMenuLibMovie ctor, Action and D2: compiled inside lift/movie_gallery_nav_{,action_,dtor_}port.cpp.
+    0x42fd40 0x430190 0x4302e4
     # ScrollModule::update and dtor: compiled inside lift/scroll_nav_port.cpp (focus reveal, mouse wheel).
     0x4b5280 0x4b40c0
     # CMenuOptionEnv::update: compiled inside lift/settings_update_port.cpp (no click on the volume bars).
@@ -556,18 +556,39 @@ if(VALKYRIE_FFMPEG_FOUND)
         ${PORT_SRC}/movie/movie_audio.cpp ${PORT_SRC}/lift/cpk_archive.cpp)
     target_include_directories(movie_decoder_test PRIVATE ${PORT_SRC}/..)
     target_link_libraries(movie_decoder_test PRIVATE PkgConfig::VALKYRIE_FFMPEG ZLIB::ZLIB)
+    target_sources(movie_decoder_test PRIVATE ${PORT_SRC}/movie/video_file.cpp)
+    # Custom videos (movie/video_file.cpp) also need the demuxers, swscale and swresample.
+    pkg_check_modules(VALKYRIE_FFMPEG_VIDEO IMPORTED_TARGET libavformat libavcodec libavutil libswscale libswresample)
+    if(VALKYRIE_FFMPEG_VIDEO_FOUND)
+        target_link_libraries(valkyrie_game PRIVATE PkgConfig::VALKYRIE_FFMPEG_VIDEO)
+        target_link_libraries(movie_decoder_test PRIVATE PkgConfig::VALKYRIE_FFMPEG_VIDEO)
+        set_source_files_properties(${PORT_SRC}/movie/video_file.cpp ${PORT_SRC}/movie/video_import.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG_VIDEO=1)
+    else()
+        message(WARNING "FFmpeg (libavformat, libswscale, libswresample) not found: custom videos will not play")
+    endif()
 else()
     find_package(FFMPEG QUIET)  # vcpkg's ffmpeg wrapper (FFMPEG_INCLUDE_DIRS / FFMPEG_LIBRARIES)
     if(FFMPEG_FOUND)
         target_include_directories(valkyrie_game PRIVATE ${FFMPEG_INCLUDE_DIRS})
         target_link_libraries(valkyrie_game PRIVATE ${FFMPEG_LIBRARIES})
         set_source_files_properties(${PORT_SRC}/movie/movie_decoder.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG=1)
+        set_source_files_properties(${PORT_SRC}/movie/video_file.cpp ${PORT_SRC}/movie/video_import.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG_VIDEO=1)
     else()
         message(WARNING "FFmpeg (libavcodec, libavutil) not found: valkyrie_game will skip movies")
     endif()
 endif()
 if(EGL_LIBRARY AND GLESV2_LIBRARY)
     target_link_libraries(valkyrie_game PRIVATE ${EGL_LIBRARY} ${GLESV2_LIBRARY})
+    # Electron's ANGLE names itself ./libEGL.dylib, which only loads when the current folder holds it: keep a copy
+    # beside the game and load that one, wherever the game is started from (the launcher, a terminal).
+    if(APPLE)
+        add_custom_command(TARGET valkyrie_game POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${EGL_LIBRARY} ${GLESV2_LIBRARY} $<TARGET_FILE_DIR:valkyrie_game>
+            COMMAND install_name_tool -change ./libEGL.dylib @executable_path/libEGL.dylib
+                    -change ./libGLESv2.dylib @executable_path/libGLESv2.dylib $<TARGET_FILE:valkyrie_game>
+            COMMAND codesign --force --sign - $<TARGET_FILE:valkyrie_game>
+            VERBATIM)
+    endif()
 else()
     message(WARNING "valkyrie_game needs ANGLE libEGL/libGLESv2; set -DANGLE_LIB_DIR to build it")
 endif()
@@ -594,7 +615,7 @@ target_sources(valkyrie_game PRIVATE ${PORT_SRC}/ps1/disc_image.cpp ${PORT_SRC}/
 # the player's own discs through the game's sound driver (MIPS interpreter + SPU model).
 target_sources(valkyrie_game PRIVATE ${PORT_SRC}/ps1/vp_disc.cpp ${PORT_SRC}/ps1/ps1_mips.cpp
     ${PORT_SRC}/ps1/ps1_spu.cpp ${PORT_SRC}/ps1/ps1_driver.cpp ${PORT_SRC}/ps1/ps1_audio_file.cpp
-    ${PORT_SRC}/ps1/ps1_import.cpp)
+    ${PORT_SRC}/ps1/ps1_import.cpp ${PORT_SRC}/movie/video_import.cpp)
 if(VALKYRIE_FFMPEG_AUDIO_FOUND)
     set_source_files_properties(${PORT_SRC}/ps1/ps1_audio_file.cpp PROPERTIES COMPILE_DEFINITIONS VALKYRIE_HAVE_FFMPEG_AUDIO=1)
 endif()

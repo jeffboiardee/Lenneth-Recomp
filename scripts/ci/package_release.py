@@ -34,7 +34,7 @@ DOCS = [
     ('vp-settings-example.ini', 'vp-settings-example.ini'),
     ('LICENSE', 'LICENSE.txt'),
 ]
-LINUX_BUNDLE = re.compile(r'^lib(SDL2-2\.0|png16|avcodec|avformat|avutil|swresample|c\+\+|c\+\+abi|unwind)\.so')
+LINUX_BUNDLE = re.compile(r'^lib(SDL2-2\.0|png16|avcodec|avformat|avutil|swresample|swscale|c\+\+|c\+\+abi|unwind)\.so')
 
 
 # sdl2-compat (what MSYS2's and Homebrew's "SDL2" packages now are): the SDL2 API over SDL3, which it loads at run

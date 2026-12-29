@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace valkyrie::movie {
@@ -38,5 +39,9 @@ struct UsmStreams {
 // Walks the chunk list. Returns false when the data is not a USM file or has no video stream.
 // Truncated trailing chunks are ignored.
 bool usm_demux(const std::uint8_t *data, std::size_t size, UsmStreams &out);
+
+// The movie's file name without extension ("s00_all"), as its USM header records it, or "". Both of the game's movie
+// paths hand over only the file's bytes, and g_movieFileDataTable has other names ("mov_s00").
+std::string usm_movie_name(const void *data, std::size_t size);
 
 }  // namespace valkyrie::movie

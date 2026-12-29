@@ -31,6 +31,8 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cmath>
+#include <filesystem>
 #include <cstdlib>
 #include <cstring>
 #include <future>
@@ -38,6 +40,10 @@
 #include <string>
 #include <vector>
 
+#include "native_port/audio/custom_ost.h"
+#include "native_port/movie/usm_demuxer.h"
+#include "native_port/src/user_paths.h"
+#include "native_port/src/vp_settings.h"
 #include "native_port/lift/cpk_archive.h"
 #include "native_port/lift/data_image.h"
 #include "native_port/lift/fn_table.h"
@@ -126,6 +132,7 @@ struct Backend {
     void *sprite = nullptr;                 // cocos2d::Sprite* (autoreleased; owned by the parent or the caller)
     void *texture = nullptr;                // cocos2d::Texture2D*, one reference held here
     unsigned int tex_name = 0;
+    int pad_x = 0, pad_y = 0;               // where the picture lies in the texture (black bars around it)
     void *parent = nullptr;
     int status = kStop;
     long start_tick = 0;
@@ -136,6 +143,7 @@ struct Backend {
     struct Soundtrack { bool ok = false; int rate = 0, channels = 0; std::vector<std::int16_t> pcm; };
     std::future<Soundtrack> soundtrack;
     std::vector<std::uint8_t> flipped;
+    double original_fps = 0.0;  // of the game's movie, when a custom video plays in its place (else 0)
 };
 
 // Waits for a pending soundtrack decode and hands the result to the movie mixer.
@@ -151,6 +159,73 @@ void finish_soundtrack(Backend &b, bool publish) {
         }
         valkyrie::movie::movie_audio_publish(t.rate, t.channels, std::move(t.pcm));
     }
+}
+
+// ---- custom videos ---------------------------------------------------------------------------------------
+// The player's videos: VALKYRIE_CUSTOM_VIDEOS; else custom-videos in their data folder, beside the launcher's
+// custom-sfx (a developer build does not set the variables, src/user_paths.cpp); else the usual custom folders.
+const std::string &videos_dir() {
+    static const std::string &dir = *new std::string([] {
+        const char *env = std::getenv("VALKYRIE_CUSTOM_VIDEOS");
+        if (env == nullptr || *env == '\0') {
+            const std::string root = valkyrie_paths().custom_root;
+            std::error_code ec;
+            if (!root.empty() && std::filesystem::is_directory(std::filesystem::u8path(root + "/custom-videos"), ec))
+                return root + "/custom-videos";
+        }
+        return valkyrie::audio::custom_audio_folder("VALKYRIE_CUSTOM_VIDEOS", "custom-videos");
+    }());
+    return dir;
+}
+
+}  // namespace
+
+// The PlayStation "opening" or "final" that --import-video wrote, or "": the Japanese disc's while Japanese voices are
+// on (audio.undub), else the US disc's; the other one if only it is there.
+std::string valkyrie_ps1_video(const char *which) {
+    const std::string &dir = videos_dir();
+    if (dir.empty()) return {};
+    bool japanese = false;
+    vp_settings_bool("audio.undub", &japanese);
+    for (const bool jp : {japanese, !japanese}) {
+        for (const char *ext : {".mp4", ".mkv"}) {  // .mkv: extracted by an earlier build
+            const std::string path = dir + "/ps1/" + which + (jp ? "-jp" : "-us") + ext;
+            if (valkyrie::audio::custom_audio_is_file(path)) return path;
+        }
+    }
+    return {};
+}
+
+// lift/movie_gallery_nav_port.cpp: null outside the Movie Gallery; in it, "opening" / "final" while that PlayStation
+// tile is the one selected, else "".
+const char *movie_gallery_ps1_selected();
+
+namespace {
+
+// custom-videos/<name>.<ext> for a loaded movie, or "". Looked up each time, so files can be added while running.
+// The PlayStation opening / ending stands in for the Android one with video.ps1_movies on; in the Movie Gallery only
+// when its own tile is picked, so the Android tiles play the Android videos.
+std::string custom_video_file(const void *data, int size) {
+    const std::string &dir = videos_dir();
+    if (dir.empty()) return {};
+    const std::string name = valkyrie::movie::usm_movie_name(data, size > 0 ? static_cast<std::size_t>(size) : 0);
+    if (name.empty()) return {};
+    const char *which = name == "s00_all" ? "opening" : name == "s14_all" ? "final" : nullptr;
+    if (which != nullptr) {
+        bool on = false;
+        const char *picked = movie_gallery_ps1_selected();
+        const bool wanted = picked != nullptr ? std::strcmp(picked, which) == 0
+                                              : vp_settings_bool("video.ps1_movies", &on) && on;
+        if (wanted) {
+            if (std::string path = valkyrie_ps1_video(which); !path.empty()) return path;
+        }
+    }
+    for (const char *ext : {"mp4", "m4v", "mov", "mkv", "webm", "MP4", "M4V", "MOV", "MKV", "WEBM"}) {
+        const std::string path = dir + "/" + name + "." + ext;
+        if (valkyrie::audio::custom_audio_is_file(path)) return path;
+    }
+    if (trace()) std::fprintf(stderr, "[movie] no custom video for %s\n", name.c_str());
+    return {};
 }
 
 Backend &backend() {
@@ -183,7 +258,7 @@ void upload(Backend &b) {
     }
     fcall<void>(kGlBindTexture2D, b.tex_name);
     glPixelStorei(0x0CF5 /* GL_UNPACK_ALIGNMENT */, 4);
-    glTexSubImage2D(0x0DE1 /* GL_TEXTURE_2D */, 0, 0, 0, w, h, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, src);
+    glTexSubImage2D(0x0DE1 /* GL_TEXTURE_2D */, 0, b.pad_x, b.pad_y, w, h, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, src);
 }
 
 void backend_teardown(Backend &b) {
@@ -198,6 +273,7 @@ void backend_teardown(Backend &b) {
     b.sprite = nullptr;
     b.has_audio = false;
     b.flip_rows = false;
+    b.original_fps = 0.0;
     b.status = kStop;
 }
 
@@ -236,17 +312,50 @@ void *backend_init(const void *data, int size, float x, float y, float w, float 
         std::fprintf(stderr, "[movie] Lib_CRIMovieManager_init: undecodable movie (%d bytes); skipping it\n", size);
         return nullptr;
     }
+    bool custom_shape = false;
+    if (const std::string path = custom_video_file(data, size); !path.empty()) {
+        auto custom = std::make_unique<MovieDecoder>();
+        if (custom->open_file(path)) {
+            std::fprintf(stderr, "[movie] custom video: %s\n", path.c_str());
+            b.original_fps = decoder->fps();
+            decoder = std::move(custom);
+            custom_shape = true;
+        } else {
+            std::fprintf(stderr, "[movie] cannot play %s; playing the game's movie\n", path.c_str());
+        }
+    }
     const int vw = decoder->width();
     const int vh = decoder->height();
     if (trace()) {
         std::fprintf(stderr, "[movie] opened in %.1f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     }
 
+    // The game stretches its own movies over the quad it asks for. A video of the player's with another shape keeps
+    // it: the texture is made that of the quad, black around the picture (a 4:3 video gets bars at its sides).
+    int tw = vw, th = vh;
+    if (custom_shape && w > 0 && h > 0) {
+        const float ratio = (float(vw) / float(vh)) / (w / h);
+        if (ratio < 0.98f) tw = static_cast<int>(std::lround(float(vh) * w / h));
+        if (ratio > 1.02f) th = static_cast<int>(std::lround(float(vw) * h / w));
+    }
+    b.pad_x = (tw - vw) / 2;
+    b.pad_y = (th - vh) / 2;
+    std::vector<std::uint8_t> canvas;
+    const std::uint8_t *first = decoder->rgba();
+    if (tw != vw || th != vh) {
+        canvas.assign(static_cast<std::size_t>(tw) * th * 4, 0);
+        for (std::size_t i = 3; i < canvas.size(); i += 4) canvas[i] = 0xff;
+        for (int row = 0; first != nullptr && row < vh; ++row)
+            std::memcpy(&canvas[(static_cast<std::size_t>(b.pad_y + row) * tw + b.pad_x) * 4],
+                        first + static_cast<std::size_t>(row) * vw * 4, static_cast<std::size_t>(vw) * 4);
+        first = canvas.data();
+    }
+
     void *tex = lift_new(0x70);
     fcall<void>(kTexture2DCtor, tex);
-    const float content[2] = {float(vw), float(vh)};
-    if (fcall<long>(kTexture2DInitWithData, tex, static_cast<const void *>(decoder->rgba()), static_cast<long>(vw) * vh * 4,
-                    2 /* PixelFormat::RGBA8888 */, vw, vh, static_cast<const void *>(content)) == 0) {
+    const float content[2] = {float(tw), float(th)};
+    if (fcall<long>(kTexture2DInitWithData, tex, static_cast<const void *>(first), static_cast<long>(tw) * th * 4,
+                    2 /* PixelFormat::RGBA8888 */, tw, th, static_cast<const void *>(content)) == 0) {
         std::fprintf(stderr, "[movie] Texture2D::initWithData failed\n");
         fcall<void>(kRefRelease, tex);
         return nullptr;
@@ -269,7 +378,7 @@ void *backend_init(const void *data, int size, float x, float y, float w, float 
         vcall<void>(sprite, kVtSetPosition, x, y);
     }
     // mana::Sprite::setQuadVertices(Rect(0, 0, w, h)) equivalent.
-    vcall<void>(sprite, kVtScale2, w / float(vw), h / float(vh));
+    vcall<void>(sprite, kVtScale2, w / float(tw), h / float(th));
     if (parent != nullptr) {
         vcall<void>(parent, kVtAddChild, sprite, z);
         b.parent = parent;
@@ -354,7 +463,13 @@ void cri_release() { mgr_release(&LIFT_DATA_AT(kCriMovieManager)); }
 void cri_prepare() { backend_prepare(); }
 void cri_play() { backend_play(); }
 void cri_stop() { backend_stop(); }
-int cri_get_frame_no() { return has_player() ? static_cast<int>(backend().decoder->current_frame()) : 0; }
+// In the game's own movie's frames, also for a custom video at another frame rate.
+int cri_get_frame_no() {
+    if (!has_player()) return 0;
+    const Backend &b = backend();
+    const long frame = b.decoder->current_frame();
+    return static_cast<int>(b.original_fps > 0.0 ? double(frame) * b.original_fps / b.decoder->fps() : double(frame));
+}
 int cri_is_play() { return has_player() && backend().status != kPlayEnd && backend().status != kStop; }
 int cri_is_preparing() { return has_player() && backend().status >= kDecHdr && backend().status <= kPrep; }
 int cri_is_stop() {

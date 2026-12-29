@@ -27,6 +27,7 @@
 #include "frame_pacer.h"
 #include "game_data.h"
 #include "host_window.h"
+#include "native_port/movie/video_import.h"
 #include "native_port/ps1/ps1_import.h"
 #include "native_port/ps1/ps1_sounds.h"
 #include "native_port/ps1/vp_disc.h"
@@ -75,6 +76,7 @@ void valkyrie_pad_nav_touch();
 void valkyrie_pad_nav_menu_opened();
 void valkyrie_field_select_new_frame();
 void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.ini write-back
+bool vp_settings_bool(const char* path, bool* out);  // src/vp_settings.h
 bool valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: the win button (cheats.win_battle), in a battle
 bool valkyrie_settings_pages_turn(int dir);  // lift/camp_settings_menu_port.cpp: false when no settings page is open
 bool valkyrie_save_pages_turn(int dir);  // lift/save_pages_port.cpp: false when no Load / Save screen is open
@@ -2087,6 +2089,43 @@ int run_ps1_import(const std::vector<std::string>& args) {
     return ok ? 0 : 1;
 }
 
+// --import-video [--android] [--ps1] [--overwrite] <disc image>...: writes video files into the custom-videos folder
+// (movie/video_import.h), then exits. Progress and result lines as --import-ps1 prints them.
+int run_video_import(const std::vector<std::string>& args) {
+    valkyrie::movie::VideoImportOptions o;
+    for (const std::string& a : args) {
+        if (a == "--android") o.android = true;
+        else if (a == "--ps1") o.ps1 = true;
+        else if (a == "--overwrite") o.overwrite = true;
+        else {
+            valkyrie::ps1::VpDisc disc;
+            if (!disc.open(a)) {
+                std::fprintf(stdout, "result %s: %s\n", a.c_str(), disc.error().c_str());
+                continue;
+            }
+            (disc.region() == valkyrie::ps1::Region::kJapan ? o.jp_discs : o.us_discs).push_back(a);
+        }
+    }
+    if (!o.android && !o.ps1) {
+        std::fprintf(stderr, "usage: valkyrie_game --import-video [--android] [--ps1] [--overwrite] <disc image>...\n");
+        return 2;
+    }
+    const char* folder = std::getenv("VALKYRIE_CUSTOM_VIDEOS");
+    // Beside the launcher's custom-sfx in every build (a developer build does not set VALKYRIE_CUSTOM_VIDEOS).
+    const std::string root = valkyrie_paths().custom_root;
+    o.folder = folder != nullptr && *folder != '\0' ? std::string(folder)
+                                                    : (root.empty() ? std::string(".") : root) + "/custom-videos";
+    o.movie_cpk = valkyrie_asset_root() + "/movieData.cpk";
+    std::vector<std::string> summary;
+    const bool ok = valkyrie::movie::import_videos(o, [](double f, const std::string& line) {
+        std::fprintf(stdout, "progress %.4f %s\n", f, line.c_str());
+        std::fflush(stdout);
+    }, &summary);
+    for (const std::string& line : summary) std::fprintf(stdout, "result %s\n", line.c_str());
+    std::fflush(stdout);
+    return ok ? 0 : 1;
+}
+
 // The game's layout width in design units: 1280, or wider for a wider aspect ratio (21:9: about 1680).
 float valkyrie_layout_width() { return g_view_scale > 0 ? static_cast<float>(g_view_width) / g_view_scale : 1280.0f; }
 
@@ -2230,6 +2269,8 @@ int main(int argc, char** argv) {
     std::vector<std::string> apk_args;  // APK files or folders to import the game data from (also files dropped on it)
     std::vector<std::string> ps1_images;  // --import-ps1 [options] <disc image>...: import PS1 audio, then exit
     bool import_ps1 = false;
+    bool import_video = false;
+    std::vector<std::string> video_args;  // --import-video ...: write video files, then exit
     bool import_only = false;  // --import-only: import the game data from the APKs given, then exit (the launcher)
     std::string volume_test, volume_kind = "music";  // --volume-test <file> <kind>: the launcher's volume test
     std::string aspect;      // --aspect <auto|W:H>: this run only; empty = the saved choice
@@ -2240,6 +2281,10 @@ int main(int argc, char** argv) {
             ps1_images.push_back(arg);
         } else if (arg == "--import-ps1") {
             import_ps1 = true;
+        } else if (arg == "--import-video") {
+            import_video = true;
+            video_args.assign(argv + i + 1, argv + argc);  // the rest are its own
+            break;
         } else if (arg == "--import-only") {
             import_only = true;
         } else if (arg == "--volume-test" && i + 1 < argc) {
@@ -2286,6 +2331,9 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "data image loaded: %s\n", image_path);
     if (import_ps1) {
         return run_ps1_import(ps1_images);
+    }
+    if (import_video) {
+        return run_video_import(video_args);
     }
     if (!volume_test.empty()) return run_volume_test(volume_test, volume_kind);
 
@@ -2357,6 +2405,7 @@ int main(int argc, char** argv) {
         frame_pacer_start_display_link();
         if (int cx = 0, cy = 0; host_window_center(&cx, &cy)) frame_pacer_follow_display(cx, cy);
     }
+    bool swaps_vsynced = true;  // the swap interval set when the context was created
     for (int frame = 0; frame_count < 0 || frame < frame_count; ++frame) {
 #ifdef __APPLE__
         const FrameAutoreleasePool frame_pool;
@@ -2430,11 +2479,21 @@ int main(int argc, char** argv) {
         if (valkyrie_app_terminate_requested()) {
             break;  // "Close the app?" -> Yes (lift/app_terminate_port.cpp)
         }
+        // display.vsync (vp-settings.ini, the Display menu): off, swaps do not wait for the display and the loop is
+        // paced by the timer alone.
+        bool vsync_on = true;
+        vp_settings_bool("display.vsync", &vsync_on);
+        if (windowed && vsync_on != swaps_vsynced) {
+            swaps_vsynced = vsync_on;
+            eglSwapInterval(g_display, vsync_on ? 1 : 0);
+            std::fprintf(stderr, "frame pacing: v-sync %s\n", vsync_on ? "on" : "off");
+        }
         const auto t_before_swap = Clock::now();
         if (paced) {
             // Work longer than one refresh (120 Hz displays): swap at a fixed refresh within the frame.
             pace_swap.add_work(frame_pacer_ns(t_before_swap) - frame_pacer_ns(t_frame_start));
-            const FramePacerVsync vsync = frame_pacer_vsync(frame_pacer_ns(t_before_swap));
+            const FramePacerVsync vsync =
+                vsync_on ? frame_pacer_vsync(frame_pacer_ns(t_before_swap)) : FramePacerVsync{};
             if (const std::int64_t hold = vsync.valid ? pace_swap.hold_until(pace, vsync.period_ns) : 0;
                 hold > frame_pacer_ns(t_before_swap)) {
                 std::this_thread::sleep_until(
@@ -2468,7 +2527,7 @@ int main(int argc, char** argv) {
             // Locked to the display's refresh (src/frame_pacer.h).
             const std::int64_t now_ns = frame_pacer_ns(now);
             pace = frame_pacer_next(pace.target_ns, static_cast<std::int64_t>(period_us) * 1000, now_ns,
-                                    frame_pacer_vsync(now_ns));
+                                    vsync_on ? frame_pacer_vsync(now_ns) : FramePacerVsync{});
             next_frame = Clock::time_point(std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(pace.target_ns)));
         } else {
             next_frame += std::chrono::microseconds(period_us);

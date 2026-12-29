@@ -7,9 +7,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace valkyrie::movie {
+
+class VideoFile;
 
 class MovieDecoder {
 public:
@@ -21,6 +24,9 @@ public:
     // Demuxes `data` (not copied: it must stay valid until the decoder is destroyed) and decodes the first
     // picture, so width()/height() are known. Returns false if the data is not a decodable USM movie.
     bool open(const std::uint8_t *data, std::size_t size);
+
+    // Plays a video file of the player's (movie/video_file.h) instead; the other calls then act on it.
+    bool open_file(const std::string &path);
 
     int width() const;
     int height() const;
@@ -43,6 +49,7 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
+    std::unique_ptr<VideoFile> file_;  // set by open_file
 };
 
 }  // namespace valkyrie::movie

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds a small FFmpeg (shared libraries, LGPL-2.1 only) with just what Lenneth Recomp uses: the movie decoders
-# (MPEG-1 video, CRI ADX audio) and the custom soundtrack formats (mp3, wav, flac, ogg vorbis/opus), plus
-# libswresample. A distribution's FFmpeg is usually a GPL build with many more libraries; this one keeps the
+# (MPEG-1 video, CRI ADX audio), custom videos (mp4, mov, mkv, webm), the Video page's extraction (PS1 MDEC
+# to FFV1 in mkv) and the custom soundtrack formats (mp3, wav, flac, ogg vorbis/opus), plus
+# libswresample and libswscale. A distribution's FFmpeg is usually a GPL build with many more libraries; this one keeps the
 # release small and under the LGPL (no --enable-gpl, no --enable-nonfree).
 #
 # Usage: build_ffmpeg.sh <install prefix>
@@ -61,12 +62,12 @@ fi
 ./configure --prefix="$PREFIX" \
     --enable-shared --disable-static \
     --disable-programs --disable-doc --disable-debug --disable-autodetect --disable-network \
-    --disable-everything --disable-avdevice --disable-avfilter --disable-swscale \
-    --enable-avcodec --enable-avformat --enable-avutil --enable-swresample \
-    --enable-decoder=mpeg1video,adpcm_adx,mp3,mp3float,flac,vorbis,opus,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
-    --enable-demuxer=mp3,wav,flac,ogg \
-    --enable-encoder=flac --enable-muxer=flac \
-    --enable-parser=mpegaudio,mpegvideo,flac,vorbis,opus \
+    --disable-everything --disable-avdevice --disable-avfilter \
+    --enable-avcodec --enable-avformat --enable-avutil --enable-swresample --enable-swscale \
+    --enable-decoder=mpeg1video,adpcm_adx,mp3,mp3float,flac,vorbis,opus,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8,h264,hevc,vp8,vp9,aac,mdec,ffv1,mpeg4 \
+    --enable-demuxer=mp3,wav,flac,ogg,mov,matroska \
+    --enable-encoder=flac,mpeg4,aac --enable-muxer=flac,mp4 \
+    --enable-parser=mpegaudio,mpegvideo,flac,vorbis,opus,h264,hevc,vp8,vp9,aac,mpeg4video \
     --enable-protocol=file \
     --disable-x86asm \
     "${EXTRA[@]}"

@@ -45,3 +45,6 @@ game-data.importing/
 
 # macOS metadata (AppleDouble files from copies onto non-Mac disks)
 ._*
+
+# Extracted game videos for testing (game data, never commit)
+/extracted/assets/videos/

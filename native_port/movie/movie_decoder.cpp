@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "native_port/movie/usm_demuxer.h"
+#include "native_port/movie/video_file.h"
 
 #if defined(VALKYRIE_HAVE_FFMPEG)
 extern "C" {
@@ -134,6 +135,7 @@ bool MovieDecoder::available() {
 }
 
 bool MovieDecoder::open(const std::uint8_t *data, std::size_t size) {
+    file_.reset();
     impl_ = std::make_unique<Impl>();
     Impl &m = *impl_;
     m.data = data;
@@ -174,20 +176,26 @@ bool MovieDecoder::open(const std::uint8_t *data, std::size_t size) {
     return true;
 }
 
-int MovieDecoder::width() const { return impl_ ? impl_->width : 0; }
-int MovieDecoder::height() const { return impl_ ? impl_->height : 0; }
-double MovieDecoder::fps() const { return impl_ ? impl_->streams.fps : 0.0; }
-std::size_t MovieDecoder::total_video_packets() const { return impl_ ? impl_->streams.video.size() : 0; }
-const std::uint8_t *MovieDecoder::rgba() const { return impl_ && impl_->current >= 0 ? impl_->rgba.data() : nullptr; }
-long MovieDecoder::current_frame() const { return impl_ ? impl_->current : -1; }
-bool MovieDecoder::ended() const { return !impl_ || impl_->ended; }
+int MovieDecoder::width() const { return file_ ? file_->width() : impl_ ? impl_->width : 0; }
+int MovieDecoder::height() const { return file_ ? file_->height() : impl_ ? impl_->height : 0; }
+double MovieDecoder::fps() const { return file_ ? file_->fps() : impl_ ? impl_->streams.fps : 0.0; }
+std::size_t MovieDecoder::total_video_packets() const {
+    return file_ ? static_cast<std::size_t>(file_->frame_count()) : impl_ ? impl_->streams.video.size() : 0;
+}
+const std::uint8_t *MovieDecoder::rgba() const {
+    return file_ ? file_->rgba() : impl_ && impl_->current >= 0 ? impl_->rgba.data() : nullptr;
+}
+long MovieDecoder::current_frame() const { return file_ ? file_->current_frame() : impl_ ? impl_->current : -1; }
+bool MovieDecoder::ended() const { return file_ ? file_->ended() : !impl_ || impl_->ended; }
 
 bool MovieDecoder::advance_to(long frame_index) {
+    if (file_) return file_->advance_to(frame_index);
     return impl_ && !impl_->ended && impl_->step_to(frame_index);
 }
 
 bool MovieDecoder::decode_audio(std::vector<std::int16_t> &pcm, int &sample_rate, int &channels) {
     pcm.clear();
+    if (file_) return file_->decode_audio(pcm, sample_rate, channels);
     if (!impl_ || impl_->streams.audio.empty()) {
         return false;
     }
@@ -262,11 +270,20 @@ bool MovieDecoder::decode_audio(std::vector<std::int16_t> &pcm, int &sample_rate
     return ok && !pcm.empty();
 }
 
+bool MovieDecoder::open_file(const std::string &path) {
+    auto file = std::make_unique<VideoFile>();
+    if (!file->open(path)) return false;
+    impl_.reset();
+    file_ = std::move(file);
+    return true;
+}
+
 #else  // !VALKYRIE_HAVE_FFMPEG
 
 struct MovieDecoder::Impl {};
 MovieDecoder::MovieDecoder() = default;
 MovieDecoder::~MovieDecoder() = default;
+bool MovieDecoder::open_file(const std::string &) { return false; }
 bool MovieDecoder::available() { return false; }
 bool MovieDecoder::open(const std::uint8_t *, std::size_t) {
     std::fprintf(stderr, "[movie] built without FFmpeg: movies are skipped\n");

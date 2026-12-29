@@ -1,5 +1,7 @@
 #include "native_port/movie/usm_demuxer.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 
 namespace valkyrie::movie {
@@ -60,6 +62,18 @@ bool usm_demux(const std::uint8_t *data, std::size_t size, UsmStreams &out) {
         out.fps = double(out.video.size() - 1) / span;
     }
     return true;
+}
+
+std::string usm_movie_name(const void *data, std::size_t size) {
+    const char *p = static_cast<const char *>(data);
+    const std::size_t n = std::min<std::size_t>(size, 0x2000);
+    for (std::size_t dot = 1; dot + 5 <= n; ++dot) {
+        if (std::memcmp(p + dot, ".usm", 5) != 0 && std::memcmp(p + dot, ".avi", 5) != 0) continue;
+        std::size_t start = dot;
+        while (start > 0 && (std::isalnum(static_cast<unsigned char>(p[start - 1])) || p[start - 1] == '_')) --start;
+        if (start < dot) return std::string(p + start, dot - start);
+    }
+    return {};
 }
 
 }  // namespace valkyrie::movie

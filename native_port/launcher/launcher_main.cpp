@@ -348,6 +348,8 @@ const std::vector<Setting> kDisplay = {
     {"display", "target_fps", "Frame rate", Kind::kChoice,
      {{"60", "60"}, {"30", "30 (the game's own)"}, {"20", "20"}, {"15", "15"}},
      "60", "The game runs at the same speed at any frame rate."},
+    {"display", "vsync", "V-Sync", Kind::kBool, kOnOff, "true",
+     "Match frames to the display's refresh, without tearing. Off can lower input delay."},
     {"display", "filter", "Texture Filtering", Kind::kChoice, kFilters, "bilinear",
      "How the pixel-art picture is drawn: hard pixels, smoothed, or a pixel-art scaler."},
     {"display", "char_filter", "Character Scaling", Kind::kChoice, kCharFilters, "same",
@@ -411,10 +413,17 @@ const std::vector<Setting> kCheats = {
      "In a battle, F9 or the right analog button (R3) wins the battle"},
 };
 
+// video.ps1_movies: the PS1 opening and ending imported on the Video page play in place of the Android ones.
+const std::vector<Setting> kVideo = {
+    {"video", "ps1_movies", "PS1 opening and ending", Kind::kBool, kOnOff, "false",
+     "Plays the extracted PlayStation opening and ending in place of the Android ones: the Japanese disc's while "
+     "Japanese voices are on (Audio), else the US disc's."},
+};
+
 // ---- state -------------------------------------------------------------------------------------------------------
 
-enum Page { kPagePlay, kPageFiles, kPageDisplay, kPageAudio, kPageGameplay, kPageCheats, kPageCount };
-const char *kPageNames[kPageCount] = {"PLAY", "GAME FILES", "DISPLAY", "AUDIO", "GAMEPLAY", "CHEATS"};
+enum Page { kPagePlay, kPageFiles, kPageDisplay, kPageVideo, kPageAudio, kPageGameplay, kPageCheats, kPageCount };
+const char *kPageNames[kPageCount] = {"PLAY", "GAME FILES", "DISPLAY", "VIDEO", "AUDIO", "GAMEPLAY", "CHEATS"};
 
 struct App {
     ValkyriePaths paths;
@@ -442,6 +451,8 @@ struct App {
     double task_progress = -1;
     std::string task_line;
     std::vector<std::string> task_results;
+    std::string task_name_done;  // the task those results belong to
+    bool show_discs = false;  // scroll Game Files to the disc rows
     std::string task_last;  // the last other line (shown when the task fails without a result)
     std::string message;  // bottom status line
     ImU32 message_colour = kInkDim;
@@ -507,7 +518,7 @@ void load_settings(App &a) {
     a.ini = IniFile();
     a.ini_exists = a.ini.load(a.paths.settings_file, a.example_ini);
     a.values.clear();
-    for (const auto *list : {&kDisplay, &kAudio, &kGameplay, &kCheats}) {
+    for (const auto *list : {&kDisplay, &kAudio, &kVideo, &kGameplay, &kCheats}) {
         for (const Setting &s : *list) {
             std::string v;
             a.values[key_of(s)] = a.ini.get(s.section, s.key, &v) && !v.empty() ? lower(v) : s.def;
@@ -517,7 +528,7 @@ void load_settings(App &a) {
 }
 
 bool save_settings(App &a) {
-    for (const auto *list : {&kDisplay, &kAudio, &kGameplay, &kCheats}) {
+    for (const auto *list : {&kDisplay, &kAudio, &kVideo, &kGameplay, &kCheats}) {
         for (const Setting &s : *list) {
             std::string cur;
             const std::string &want = a.values[key_of(s)];
@@ -641,6 +652,7 @@ void poll_task(App &a) {
                     (a.task_results.empty() ? (ok ? std::string() : std::string(code) + ": " + a.task_last) : " - " + a.task_results.back());
         a.message_colour = ok ? kOk : kBad;
         const bool was_ps1 = a.task == "PS1 audio";
+        a.task_name_done = a.task;
         a.task.clear();
         if (!a.phone_dir.empty()) {  // the files copied from the phone: imported (or not), no longer needed
             std::error_code ec;
@@ -727,6 +739,16 @@ void import_ps1(App &a) {
         if (!p->empty()) args.push_back(*p);
     save_launcher_ini(a);
     start_task(a, "PS1 audio", args);
+}
+
+// The Video page's extractions (the game's --import-video).
+void import_videos(App &a, bool android) {
+    std::vector<std::string> args{"--import-video", android ? "--android" : "--ps1"};
+    if (!android)
+        for (const std::string *p : {&a.us1, &a.us2, &a.jp1, &a.jp2})
+            if (!p->empty()) args.push_back(*p);
+    save_launcher_ini(a);
+    start_task(a, android ? "Android videos" : "PS1 videos", args);
 }
 
 // <save folder>/logs: game.log (the game's output, from the launcher), game-previous.log (the run before), and the
@@ -1036,7 +1058,7 @@ std::string move_files(const ValkyriePaths &from, const ValkyriePaths &to) {
     };
     add(from.settings_file, to.settings_file);
     add(from.data_dir, to.data_dir);
-    for (const char *n : {"custom-bgm", "custom-sfx", "custom-undub", "custom-voices"})
+    for (const char *n : {"custom-bgm", "custom-sfx", "custom-undub", "custom-voices", "custom-videos"})
         add(from.custom_root + "/" + n, to.custom_root + "/" + n);
     add(logs_dir(from), logs_dir(to));
     std::error_code ec;
@@ -1626,22 +1648,21 @@ void android_section(App &a) {
     if (busy && a.task == "Game data") progress_bar(a.task_progress, a.task_line);
 }
 
+void disc_rows(App &a, bool busy);
+
 void page_files(App &a) {
     const bool busy = !a.task.empty();
     android_section(a);
 
     section_header("PLAYSTATION DISCS (OPTIONAL)");
+    if (a.show_discs) {  // sent here from another page to choose the discs
+        ImGui::SetScrollHereY(0.1f);
+        a.show_discs = false;
+    }
     dim_text("Your own Valkyrie Profile discs as .cue / .bin or .iso images (convert a .chd with chdman first): the US discs (SLUS-01156 / 01179) "
              "for the PS1 sound effects and music, the Japanese discs (SLPM-86379 / 86380) for the Japanese voices.");
     ImGui::Dummy(ImVec2(0, px(4)));
-    const char *pats[] = {"*.cue", "*.bin", "*.iso", "*.chd"};
-    const char *desc = "PS1 disc images (*.cue, *.bin, *.iso, *.chd)";
-    bool ch = false;
-    ch |= file_row("US disc 1", &a.us1, "Not chosen", "US disc 1 (SLUS-01156)", 4, pats, desc, busy);
-    ch |= file_row("US disc 2", &a.us2, "Not chosen", "US disc 2 (SLUS-01179)", 4, pats, desc, busy);
-    ch |= file_row("Japanese disc 1", &a.jp1, "Not chosen", "Japanese disc 1 (SLPM-86379)", 4, pats, desc, busy);
-    ch |= file_row("Japanese disc 2", &a.jp2, "Not chosen", "Japanese disc 2 (SLPM-86380)", 4, pats, desc, busy);
-    if (ch) save_launcher_ini(a);
+    disc_rows(a, busy);
 
     section_header("PS1 ORIGINAL AUDIO");
     const bool have_us = !a.us1.empty() || !a.us2.empty(), have_jp = !a.jp1.empty() || !a.jp2.empty();
@@ -1674,7 +1695,7 @@ void page_files(App &a) {
         dim_text("Choose the discs the parts need.");
     }
     if (busy && a.task == "PS1 audio") progress_bar(a.task_progress, a.task_line);
-    if (!busy && !a.task_results.empty()) {
+    if (!busy && !a.task_results.empty() && a.task_name_done == "PS1 audio") {
         for (const std::string &r : a.task_results) dim_text("%s", r.c_str());
     }
 
@@ -1697,6 +1718,76 @@ void page_files(App &a) {
     folder_link("PS1 music", custom_dir(a, "VALKYRIE_CUSTOM_BGM", "custom-bgm"), "bgm-01.flac ... bgm-75.flac: imported, or your own.");
     folder_link("Japanese voices", custom_dir(a, "VALKYRIE_CUSTOM_UNDUB", "custom-undub"), "vo-<ID>.flac, imported from the Japanese discs.");
     folder_link("Custom voices", custom_dir(a, "VALKYRIE_CUSTOM_VOICES", "custom-voices"), "Your own voice files (Audio > Custom voices).");
+}
+
+// The PS1 disc rows (Game Files and Video share the choices).
+void disc_rows(App &a, bool busy) {
+    const char *pats[] = {"*.cue", "*.bin", "*.iso", "*.chd"};
+    const char *desc = "PS1 disc images (*.cue, *.bin, *.iso, *.chd)";
+    bool ch = false;
+    ch |= file_row("US disc 1", &a.us1, "Not chosen", "US disc 1 (SLUS-01156)", 4, pats, desc, busy);
+    ch |= file_row("US disc 2", &a.us2, "Not chosen", "US disc 2 (SLUS-01179)", 4, pats, desc, busy);
+    ch |= file_row("Japanese disc 1", &a.jp1, "Not chosen", "Japanese disc 1 (SLPM-86379)", 4, pats, desc, busy);
+    ch |= file_row("Japanese disc 2", &a.jp2, "Not chosen", "Japanese disc 2 (SLPM-86380)", 4, pats, desc, busy);
+    if (ch) save_launcher_ini(a);
+}
+
+// The progress of a Video page extraction, or the result lines of the last one.
+void video_task_status(App &a, const char *name) {
+    if (a.task == name) progress_bar(a.task_progress, a.task_line);
+    else if (a.task.empty() && a.task_name_done == name)
+        for (const std::string &r : a.task_results) dim_text("%s", r.c_str());
+}
+
+void page_video(App &a, const std::vector<Setting> &list) {
+    const bool busy = !a.task.empty();
+    const std::string folder = custom_dir(a, "VALKYRIE_CUSTOM_VIDEOS", "custom-videos");
+
+    section_header("ANDROID VIDEOS");
+    dim_text("Extracts the game's movies into the custom-videos folder (.mp4), ready to edit or replace. A file there "
+             "plays in place of the movie of the same name. Videos already in the folder are kept.");
+    ImGui::Dummy(ImVec2(0, px(4)));
+    if (hex_button("Extract Android videos", ImVec2(px(280), px(40)), px(18), busy || !a.have_data))
+        import_videos(a, true);
+    if (!a.have_data) {
+        ImGui::SameLine();
+        dim_text("Import the game data first.");
+    }
+    video_task_status(a, "Android videos");
+
+    section_header("PLAYSTATION OPENING AND ENDING");
+    dim_text("Extracts both from your discs into custom-videos/ps1. Disc 1 has the opening, disc 2 the ending; choose "
+             "the US discs, the Japanese discs, or both. Once extracted they are also in the game's Movie Gallery.");
+    ImGui::Dummy(ImVec2(0, px(4)));
+    disc_rows(a, busy);
+    const bool have_discs = !a.us1.empty() || !a.us2.empty() || !a.jp1.empty() || !a.jp2.empty();
+    if (hex_button("Extract PS1 videos", ImVec2(px(280), px(40)), px(18), busy || !a.have_data || !have_discs))
+        import_videos(a, false);
+    if (a.have_data && !have_discs) {
+        ImGui::SameLine();
+        dim_text("Choose your discs.");
+    }
+    const bool have_us = !a.us1.empty() || !a.us2.empty(), have_jp = !a.jp1.empty() || !a.jp2.empty();
+    if (!have_us || !have_jp) {
+        ImGui::Dummy(ImVec2(0, px(4)));
+        dim_text("%s", !have_us && !have_jp ? "No PlayStation discs chosen yet."
+                       : !have_jp           ? "No Japanese discs chosen yet, so only the US videos can be extracted."
+                                            : "No US discs chosen yet, so only the Japanese videos can be extracted.");
+        if (hex_button("Go to Game Files", ImVec2(px(280), px(40)), px(18), false)) {
+            a.page = kPageFiles;
+            a.show_discs = true;
+        }
+    }
+    video_task_status(a, "PS1 videos");
+
+    section_header("IN PLACE OF THE ANDROID VIDEOS");
+    for (const Setting &s : list) setting_row(a, s);
+    int n = 0;
+    for (const char *f : {"opening-us", "opening-jp", "final-us", "final-jp"})
+        n += is_file(folder + "/ps1/" + f + ".mp4") || is_file(folder + "/ps1/" + f + ".mkv") ? 1 : 0;
+    dim_text("%d of 4 PlayStation videos extracted. Save settings to apply.", n);
+    ImGui::Dummy(ImVec2(0, px(4)));
+    ::folder_link("Custom videos", folder, "<name>.mp4, .mkv, .mov or .webm, e.g. s00_all.mp4.", shown_path(a.paths, folder));
 }
 
 // Asked before a PS1 audio import when some of the parts chosen are already there: replace them, keep them (only the
@@ -1875,6 +1966,7 @@ void draw_main(App &a, float x, float width, float height) {
         settings_page(a, "VOLUME", kAudio, 0, 3);
         settings_page(a, "VOICES AND MUSIC", kAudio, 3);
         break;
+    case kPageVideo: page_video(a, kVideo); break;
     case kPageGameplay:
         settings_page(a, "GAMEPLAY", kGameplay, 0, 7);
         settings_page(a, "EXTRAS", kGameplay, 7);
@@ -1936,6 +2028,7 @@ void draw_main(App &a, float x, float width, float height) {
     ImGui::SetCursorPos(ImVec2(px(36), strip + px(16)));
     const std::vector<Setting> *page_list = a.page == kPageDisplay   ? &kDisplay
                                             : a.page == kPageAudio    ? &kAudio
+                                            : a.page == kPageVideo    ? &kVideo
                                             : a.page == kPageGameplay ? &kGameplay
                                             : a.page == kPageCheats   ? &kCheats
                                                                       : nullptr;
@@ -2160,7 +2253,7 @@ int main(int argc, char **argv) {
     ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer2_Init(renderer);
 
-    // LENNETH_LAUNCHER_SHOT=<file.bmp>[:<page 1-6>]: draws the page, saves it and exits (README screenshots, tests).
+    // LENNETH_LAUNCHER_SHOT=<file.bmp>[:<page 1-7>]: draws the page, saves it and exits (README screenshots, tests).
     std::string shot = env("LENNETH_LAUNCHER_SHOT");
     int shot_frames = 0;
     if (!shot.empty()) {
