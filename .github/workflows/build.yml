@@ -50,7 +50,7 @@ jobs:
           - { platform: linux-x64,     runner: ubuntu-22.04 }
           - { platform: linux-arm64,   runner: ubuntu-22.04-arm }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Version
         shell: bash
@@ -74,7 +74,7 @@ jobs:
       - name: FFmpeg cache (Windows)
         if: runner.os == 'Windows'
         id: ffmpeg-cache-win
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: deps/ffmpeg
           key: ffmpeg-${{ env.FFMPEG_VERSION }}-${{ matrix.platform }}-${{ hashFiles('scripts/ci/build_ffmpeg.sh') }}
@@ -85,7 +85,7 @@ jobs:
         run: bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
 
       - name: Compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-${{ matrix.platform }}-${{ github.sha }}
@@ -120,7 +120,7 @@ jobs:
       - name: FFmpeg cache (Linux)
         if: runner.os == 'Linux'
         id: ffmpeg-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: deps/ffmpeg
           key: ffmpeg-${{ env.FFMPEG_VERSION }}-${{ matrix.platform }}-${{ hashFiles('scripts/ci/build_ffmpeg.sh') }}
@@ -140,7 +140,7 @@ jobs:
       - name: SDL2 cache (Linux)
         if: runner.os == 'Linux'
         id: sdl2-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: deps/sdl2
           key: sdl2-${{ matrix.platform }}-${{ hashFiles('scripts/ci/build_sdl2.sh') }}
@@ -212,7 +212,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           prerelease: ${{ contains(github.ref_name, '-') }}

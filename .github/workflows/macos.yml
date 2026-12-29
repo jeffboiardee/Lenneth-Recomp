@@ -37,7 +37,7 @@ jobs:
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 2G
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Version
         shell: bash
@@ -61,7 +61,7 @@ jobs:
 
       - name: FFmpeg cache
         id: ffmpeg-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: deps/ffmpeg
           key: ffmpeg-${{ env.FFMPEG_VERSION }}-macos-arm64-${{ hashFiles('scripts/ci/build_ffmpeg.sh') }}
@@ -71,7 +71,7 @@ jobs:
         run: MACOSX_DEPLOYMENT_TARGET=14.0 bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
 
       - name: Compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-macos-arm64-${{ github.sha }}

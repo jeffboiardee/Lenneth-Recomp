@@ -39,7 +39,7 @@ LINUX_BUNDLE = re.compile(r'^lib(SDL2-2\.0|png16|avcodec|avformat|avutil|swresam
 
 # sdl2-compat (what MSYS2's and Homebrew's "SDL2" packages now are): the SDL2 API over SDL3, which it loads at run
 # time ("Failed loading SDL3 library" without it), so SDL3 is no import the dependency walk can see.
-SDL3_NAMES = {'windows': 'SDL3.dll', 'macos': 'libSDL3.0.dylib', 'linux': 'libSDL3.so.0'}
+SDL3_NAMES = {'windows': 'SDL3.dll', 'macos': 'libSDL3.dylib', 'linux': 'libSDL3.so.0'}
 
 
 def loads_sdl3(path, system):
