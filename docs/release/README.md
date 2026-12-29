@@ -54,6 +54,7 @@ imported, then deleted.
 
 1. Download the zip for your system from the Releases page and unzip it to a folder you can write to, for example
    `Documents\Lenneth Recomp` or your Desktop (not `Program Files`).
+   On macOS you can instead open the `.dmg` and drag **Lenneth Recomp** onto **Applications**.
 2. Start **Lenneth Recomp**: `LennethRecomp.exe` on Windows, `Lenneth Recomp.app` on macOS, `LennethRecomp` on Linux.
    This opens the launcher.
 3. In the launcher, open **02 Game Files**, click **Choose APK files**, select both APK files (or the `.apks` /
@@ -88,6 +89,8 @@ folder instead, switch **Portable** off there (it offers to move your files), or
 | Windows | `%APPDATA%\ValkyrieProfileRecomp` (game data in `%LOCALAPPDATA%\ValkyrieProfileRecomp`) |
 | macOS   | `~/Library/Application Support/ValkyrieProfileRecomp`                          |
 | Linux   | `~/.local/share/ValkyrieProfileRecomp`                                         |
+
+A copy installed from the macOS `.dmg` is not portable: it keeps everything in the user folder.
 
 If the folder can't be written to (for example under `Program Files`), the user folder is used automatically.
 

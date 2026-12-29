@@ -776,6 +776,21 @@ void update_fail(App &a, const std::string &why) {
     }
 }
 
+// The .app of a macOS copy installed from the disk image (no portable.txt beside it, so likely in /Applications), else
+// empty. Updates then stay inside the bundle: the folder around it holds other programs.
+std::string installed_app(const ValkyriePaths &p) {
+#if defined(__APPLE__)
+    const std::string tail = "/Contents/MacOS";
+    std::error_code ec;
+    if (p.program_dir.size() > tail.size() &&
+        p.program_dir.compare(p.program_dir.size() - tail.size(), tail.size(), tail) == 0 &&
+        !fs::exists(u8p(valkyrie_portable_marker()), ec))
+        return p.program_dir.substr(0, p.program_dir.size() - tail.size());
+#endif
+    (void)p;
+    return {};
+}
+
 void check_for_updates(App &a, bool by_hand) {
     if (a.update == App::Update::kChecking || a.update == App::Update::kDownloading ||
         a.update == App::Update::kInstalling || a.update == App::Update::kReady)
@@ -790,7 +805,7 @@ void check_for_updates(App &a, bool by_hand) {
         }
         return;
     }
-    a.update_dir = a.paths.install_dir + "/.update-download";
+    a.update_dir = (installed_app(a.paths).empty() ? a.paths.install_dir : a.paths.save_dir) + "/.update-download";
     std::error_code ec;
     fs::create_directories(u8p(a.update_dir), ec);
     std::string err;
@@ -835,7 +850,9 @@ void install_update(App &a) {
     auto progress = a.install_progress;
     auto state = a.install_state;
     auto error = a.install_error;
-    const std::string sums_path = a.update_dir + "/SHA256SUMS.txt", name = a.asset.name, root = a.paths.install_dir;
+    const std::string sums_path = a.update_dir + "/SHA256SUMS.txt", name = a.asset.name;
+    const std::string app = installed_app(a.paths), root = app.empty() ? a.paths.install_dir : app;
+    const std::string only = app.empty() ? "" : "Lenneth Recomp.app/";
     std::thread([=] {
         const std::string want = sum_for(read_file(sums_path), name);
         const std::string got = sha256_file(zip);
@@ -843,7 +860,7 @@ void install_update(App &a) {
         bool ok = false;
         if (want.empty()) err = name + " is not in SHA256SUMS.txt";
         else if (got != want) err = "the download is damaged (checksum differs); try again";
-        else ok = apply_update(zip, root, [&](double f) { progress->store(f); }, &err);
+        else ok = apply_update(zip, root, [&](double f) { progress->store(f); }, &err, only);
         *error = err;
         state->store(ok ? 1 : 2);
     }).detach();
@@ -2044,7 +2061,10 @@ int main(int argc, char **argv) {
         }
     }
     if (!a.have_data) a.page = kPageFiles;  // nothing to play yet: start where the game data is imported
-    remove_update_leftovers(a.paths.install_dir);  // the old files an update renamed
+    {
+        const std::string app = installed_app(a.paths);
+        remove_update_leftovers(app.empty() ? a.paths.install_dir : app);  // the old files an update renamed
+    }
     {
         std::error_code ec;
         fs::remove_all(u8p(phone_copy_dir(a)), ec);  // APKs copied from a phone by a run that did not finish

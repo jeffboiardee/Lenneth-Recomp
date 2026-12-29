@@ -1,9 +1,9 @@
-# Builds Lenneth Recomp for macOS (Apple silicon), apart from build.yml so that a macOS job which fails or waits for a
+# Builds Lenneth Recomp for macOS (Apple silicon), as a .dmg to install from and the .zip the updater downloads, apart from build.yml so that a macOS job which fails or waits for a
 # runner never holds up the other platforms' release.
 #
 # Run it by hand:
-#   gh workflow run macos.yml --ref main      build and package; the zip is kept as a workflow artifact (14 days)
-#   gh workflow run macos.yml --ref v1.0.0    the same, then add the zip and its checksum to the v1.0.0 release, which
+#   gh workflow run macos.yml --ref main      build and package; both are kept as workflow artifacts (14 days)
+#   gh workflow run macos.yml --ref v1.0.0    the same, then add both and their checksums to the v1.0.0 release, which
 #                                             build.yml must have created already
 name: Build macOS
 
@@ -105,13 +105,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload disk image
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/lenneth-recomp-macos-arm64-${{ env.VERSION }}.dmg
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Add to the release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          zip="lenneth-recomp-$PLATFORM-$VERSION.zip"
+          base="lenneth-recomp-$PLATFORM-$VERSION"
           gh release download "$GITHUB_REF_NAME" -p SHA256SUMS.txt -D sums
-          # Replace this zip's line if the workflow already ran for this tag.
-          { grep -v "  $zip\$" sums/SHA256SUMS.txt || true; (cd dist && shasum -a 256 "$zip"); } > dist/SHA256SUMS.txt
-          gh release upload "$GITHUB_REF_NAME" "dist/$zip" dist/SHA256SUMS.txt --clobber
+          # Replace these files' lines if the workflow already ran for this tag.
+          { grep -vF "  $base." sums/SHA256SUMS.txt || true; (cd dist && shasum -a 256 "$base.zip" "$base.dmg"); } \
+            > dist/SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" "dist/$base.zip" "dist/$base.dmg" dist/SHA256SUMS.txt --clobber

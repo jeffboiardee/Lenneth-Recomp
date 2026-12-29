@@ -485,7 +485,7 @@ std::string sum_for(const std::string &sums, const std::string &file_name) {
 }
 
 bool apply_update(const std::string &zip, const std::string &install_dir,
-                  const std::function<void(double)> &progress, std::string *error) {
+                  const std::function<void(double)> &progress, std::string *error, const std::string &only) {
     std::unique_ptr<std::FILE, int (*)(std::FILE *)> f(std::fopen(zip.c_str(), "rb"), &std::fclose);
 #if defined(_WIN32)
     f.reset(_wfopen(fs::u8path(zip).wstring().c_str(), L"rb"));
@@ -508,7 +508,11 @@ bool apply_update(const std::string &zip, const std::string &install_dir,
     std::uint64_t total = 0, done = 0;
     for (const ZipEntry &z : entries) total += z.usize;
     for (const ZipEntry &z : entries) {
-        const std::string rel = z.name.substr(top.size());
+        std::string rel = z.name.substr(top.size());
+        if (!only.empty()) {
+            if (rel.rfind(only, 0) != 0) continue;
+            rel.erase(0, only.size());
+        }
         if (rel.empty() || z.dir() || protected_path(rel)) continue;
         if (rel.find("..") != std::string::npos || rel[0] == '/') return *error = "unsafe path in archive", false;
         if (!extract(f.get(), z, staging / fs::u8path(rel), error)) {
@@ -520,6 +524,7 @@ bool apply_update(const std::string &zip, const std::string &install_dir,
         progress(total ? 0.9 * static_cast<double>(done) / static_cast<double>(total) : 0.9);
     }
     f.reset();
+    if (files.empty()) return *error = "nothing to install in the archive", false;
     // 2. Into place. A file there already is renamed to <name>.update-old first (that works for a running program and
     //    its libraries); on a failure the files moved so far go back.
     std::vector<std::pair<fs::path, fs::path>> moved;  // (target, its old copy or empty)

@@ -10,7 +10,7 @@ from the player's own APK files on the first start (native_port/src/game_data.cp
 
   windows-*: LennethRecomp.exe, LennethRecomp-Game.exe and the DLLs they load (found by following the imports through --lib-dir folders;
              DLLs in none of them are Windows' own).
-  macos-*:   Lenneth Recomp.app, its dylibs in Contents/Frameworks (anything outside /usr/lib and /System), renamed
+  macos-*:   also a .dmg to install from. Lenneth Recomp.app, its dylibs in Contents/Frameworks (anything outside /usr/lib and /System), renamed
              to @rpath and ad-hoc signed.
   linux-*:   LennethRecomp and lib/ with SDL2, libpng and FFmpeg (RUNPATH $ORIGIN/lib); libc, libstdc++, X11 /
              Wayland and the OpenGL ES drivers (libEGL, libGLESv2) come from the system.
@@ -178,7 +178,9 @@ def package_macos(programs, dest, lib_dirs):
             return find_in(lib_dirs, name)
         if dep.startswith('@loader_path/') or dep.startswith('@executable_path/'):
             return find_in(lib_dirs, os.path.basename(dep))
-        return dep if os.path.isfile(dep) else None
+        if os.path.isabs(dep):
+            return dep if os.path.isfile(dep) else None
+        return find_in(lib_dirs, os.path.basename(dep))  # ANGLE names itself ./libEGL.dylib
 
     main_paths = [m for m, _ in mains]
     todo, done = list(mains), {}
@@ -312,6 +314,17 @@ def bundle_linux_libs(exe, libdir, lib_dirs):
 
 # ---- archive ----
 
+def make_dmg(folder, dmg_path):
+    """The macOS disk image: the app, a link to Applications to drag it onto, the README and the notices. Made before
+    portable.txt is written: an installed copy keeps the player's files in their user data folder."""
+    link = os.path.join(folder, 'Applications')
+    os.symlink('/Applications', link)
+    try:
+        run(['hdiutil', 'create', '-volname', 'Lenneth Recomp', '-srcfolder', folder, '-fs', 'HFS+', '-format', 'UDZO',
+             '-ov', dmg_path])
+    finally:
+        os.remove(link)
+
 def make_zip(folder, zip_path):
     base = os.path.dirname(folder)
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -362,6 +375,10 @@ def main():
     else:
         sys.exit('unknown platform ' + a.platform)
     copy_docs(dest, a.licenses)
+    if a.platform.startswith('macos'):
+        dmg_path = os.path.join(os.path.abspath(a.out), name + '.dmg')
+        make_dmg(dest, dmg_path)
+        print('wrote', dmg_path, '(%d MB)' % (os.path.getsize(dmg_path) >> 20))
     # Portable by default: the player's files stay in this folder (native_port/src/user_paths.cpp).
     with open(os.path.join(dest, 'portable.txt'), 'w', newline='\n') as f:
         f.write(PORTABLE_TEXT)

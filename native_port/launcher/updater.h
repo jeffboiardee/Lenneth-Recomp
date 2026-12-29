@@ -32,9 +32,10 @@ std::string sha256_file(const std::string &path);
 // The hash given for `file_name` in a SHA256SUMS.txt ("<hex>  <name>" lines), empty when it isn't listed.
 std::string sum_for(const std::string &sums, const std::string &file_name);
 
-// Unpacks `zip` (one top folder, as the release archives are) over `install_dir`. progress gets 0..1.
+// Unpacks `zip` (one top folder, as the release archives are) over `install_dir`. progress gets 0..1. With `only`
+// ("Lenneth Recomp.app/"), just that folder of the archive is unpacked, its contents going into `install_dir`.
 bool apply_update(const std::string &zip, const std::string &install_dir,
-                  const std::function<void(double)> &progress, std::string *error);
+                  const std::function<void(double)> &progress, std::string *error, const std::string &only = {});
 
 // Removes the *.update-old files a previous update left (call at start).
 void remove_update_leftovers(const std::string &install_dir);
