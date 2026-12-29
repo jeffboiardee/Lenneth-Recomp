@@ -155,7 +155,7 @@ passes both), and installs them by itself only in numbered release builds.
 | macOS (Apple silicon) | Homebrew `llvm ninja sdl2 libpng pkg-config ffmpeg`, ANGLE dylibs | `cmake --preset macos-arm64 -DANGLE_LIB_DIR=<dir with libEGL.dylib>`, then `cmake --build --preset macos-arm64 --target valkyrie_game`; or `play.sh` |
 | Linux x64 / ARM64 | clang, lld, libc++ (`libc++-dev libc++abi-dev`), `libsdl2-dev libpng-dev libegl-dev libgles-dev` | `cmake --preset linux-x64` (or `linux-arm64`), then `cmake --build --preset linux-x64 --target valkyrie_game` |
 
-The first build compiles about 9,600 generated files and takes a while. `.github/workflows/build.yml` has the exact
+The first build compiles about 9,600 generated files and takes a while. `.github/workflows/build.yml` and `macos.yml` have the exact
 steps the release builds use on each platform, including the small LGPL FFmpeg build (`scripts/ci/build_ffmpeg.sh`).
 
 How it works, the lifting tools and the developer workflow are described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
@@ -163,7 +163,7 @@ and [matching/loop/README.md](matching/loop/README.md).
 
 ### Making a release
 
-Releases are built by GitHub Actions. Push a version tag and the workflow builds all five platforms and creates a
+Releases are built by GitHub Actions. Push a version tag and the workflow builds Windows and Linux and creates a
 draft release with the archives:
 
 ```
@@ -171,8 +171,11 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
+macOS is built separately. Once the draft exists, run `gh workflow run macos.yml --ref v1.0.0` to add its archive and
+checksum to it.
+
 Check the draft on the Releases page, edit the notes, and publish it. A tag with a suffix (`v1.1.0-beta.1`) is
-marked as a pre-release. Every push to `main` and every pull request runs the same builds, and their archives are kept
+marked as a pre-release. Every push to `main` and every pull request runs the Windows and Linux builds, and their archives are kept
 for 14 days under the run's Artifacts.
 
 ## Legal

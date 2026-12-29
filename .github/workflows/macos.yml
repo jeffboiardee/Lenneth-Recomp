@@ -1,0 +1,117 @@
+# Builds Lenneth Recomp for macOS (Apple silicon), apart from build.yml so that a macOS job which fails or waits for a
+# runner never holds up the other platforms' release.
+#
+# Run it by hand:
+#   gh workflow run macos.yml --ref main      build and package; the zip is kept as a workflow artifact (14 days)
+#   gh workflow run macos.yml --ref v1.0.0    the same, then add the zip and its checksum to the v1.0.0 release, which
+#                                             build.yml must have created already
+name: Build macOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  FFMPEG_VERSION: 7.1.1
+  ELECTRON_VERSION: 38.8.6
+  ELECTRON_SHA256: 8a9238f83e440394f4165a3a48e67625d4d00b9d45b5264e9552c144960b7523
+
+jobs:
+  build:
+    name: macos-arm64
+    runs-on: macos-26
+    timeout-minutes: 300
+    # ccache: compiler results kept between runs (actions/cache below), so a commit that leaves the recompiled game
+    # code alone rebuilds little of it.
+    env:
+      PLATFORM: macos-arm64
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: 'true'
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 2G
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="dev-${GITHUB_SHA::7}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "Version: $v"
+
+      - name: Dependencies (macOS)
+        run: |
+          brew install llvm ninja sdl2 libpng pkg-config ccache
+          # ANGLE (libEGL / libGLESv2 on Metal): the copies Electron ships, checked against the pinned checksum.
+          curl -fL --retry 3 -o electron.zip \
+            "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/electron-v$ELECTRON_VERSION-darwin-arm64.zip"
+          echo "$ELECTRON_SHA256  electron.zip" | shasum -a 256 -c -
+          mkdir -p deps/angle/lib deps/angle/include
+          unzip -j -o electron.zip '*/Libraries/libEGL.dylib' '*/Libraries/libGLESv2.dylib' -d deps/angle/lib
+          rm electron.zip
+          # Khronos EGL / GLES headers, from the MSYS2 packages fetch_angle.py pins (same headers on every system).
+          python3 scripts/ci/fetch_khronos_headers.py deps/angle/include
+
+      - name: FFmpeg cache
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: deps/ffmpeg
+          key: ffmpeg-${{ env.FFMPEG_VERSION }}-macos-arm64-${{ hashFiles('scripts/ci/build_ffmpeg.sh') }}
+
+      - name: FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: MACOSX_DEPLOYMENT_TARGET=14.0 bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
+
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-macos-arm64-${{ github.sha }}
+          restore-keys: ccache-macos-arm64-
+
+      - name: Build (macOS)
+        run: |
+          export PKG_CONFIG_PATH="$PWD/deps/ffmpeg/lib/pkgconfig"
+          ccache -z
+          cmake -S native_port -B native_port/build/release -G Ninja --preset macos-arm64 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=macos-arm64 \
+            -DANGLE_LIB_DIR="$PWD/deps/angle/lib" -DANGLE_INCLUDE_DIR="$PWD/deps/angle/include" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
+          cmake --build native_port/build/release --target valkyrie_game lenneth_launcher
+          ccache -s
+
+      - name: Package
+        run: |
+          python3 scripts/ci/package_release.py --platform "$PLATFORM" --version "$VERSION" \
+            --exe native_port/build/release/valkyrie_game --launcher native_port/build/release/LennethRecomp \
+            --out dist --lib-dir deps/ffmpeg/lib --lib-dir deps/angle/lib --lib-dir "$(brew --prefix)/lib" \
+            --licenses deps/ffmpeg/share/licenses
+
+      # The zip is uploaded as it is (archive: false; the artifact takes the file's name), so a run's Artifacts list
+      # downloads lenneth-recomp-<platform>-<version>.zip itself, not a zip around it.
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/lenneth-recomp-macos-arm64-${{ env.VERSION }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Add to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="lenneth-recomp-$PLATFORM-$VERSION.zip"
+          gh release download "$GITHUB_REF_NAME" -p SHA256SUMS.txt -D sums
+          # Replace this zip's line if the workflow already ran for this tag.
+          { grep -v "  $zip\$" sums/SHA256SUMS.txt || true; (cd dist && shasum -a 256 "$zip"); } > dist/SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" "dist/$zip" dist/SHA256SUMS.txt --clobber

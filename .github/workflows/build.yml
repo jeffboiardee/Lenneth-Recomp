@@ -3,8 +3,7 @@
 #   push to main, pull request, manual run:  build and package; the zips are kept as workflow artifacts (14 days)
 #   push of a tag v<version> (v1.0.0, v1.1.0-beta.1):  the same, then a draft release with the four zips,
 #                                               SHA256SUMS.txt and the FFmpeg source (LGPL)
-# macOS is left out for now (no hosted runner picked the job up). Its steps are still below: to restore it, add
-# { platform: macos-arm64, runner: macos-26 } to the matrix.
+# macOS is built by its own workflow, macos.yml, which adds its zip to the release afterwards.
 #
 # Archives: lenneth-recomp-<platform>-<version>.zip, <version> from the tag without its "v" (dev-<commit> otherwise).
 # No game data is involved anywhere: the program imports it from the player's APK files (native_port/src/game_data.cpp).
@@ -118,23 +117,8 @@ jobs:
             --lib-dir "$root/$repo/bin" --objdump "$root/$repo/bin/llvm-objdump.exe" \
             --licenses deps/ffmpeg/share/licenses
 
-      # ---------------------------------------------------------------- macOS (Homebrew LLVM, ANGLE from Electron)
-      - name: Dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install llvm ninja sdl2 libpng pkg-config ccache
-          # ANGLE (libEGL / libGLESv2 on Metal): the copies Electron ships, checked against the pinned checksum.
-          curl -fL --retry 3 -o electron.zip \
-            "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/electron-v$ELECTRON_VERSION-darwin-arm64.zip"
-          echo "$ELECTRON_SHA256  electron.zip" | shasum -a 256 -c -
-          mkdir -p deps/angle/lib deps/angle/include
-          unzip -j -o electron.zip '*/Libraries/libEGL.dylib' '*/Libraries/libGLESv2.dylib' -d deps/angle/lib
-          rm electron.zip
-          # Khronos EGL / GLES headers, from the MSYS2 packages fetch_angle.py pins (same headers on every system).
-          python3 scripts/ci/fetch_khronos_headers.py deps/angle/include
-
-      - name: FFmpeg cache (macOS / Linux)
-        if: runner.os != 'Windows'
+      - name: FFmpeg cache (Linux)
+        if: runner.os == 'Linux'
         id: ffmpeg-cache
         uses: actions/cache@v4
         with:
@@ -165,23 +149,11 @@ jobs:
         if: runner.os == 'Linux' && steps.sdl2-cache.outputs.cache-hit != 'true'
         run: CC=clang-15 CXX=clang++-15 bash scripts/ci/build_sdl2.sh deps/sdl2
 
-      - name: FFmpeg (macOS / Linux)
-        if: runner.os != 'Windows' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+      - name: FFmpeg (Linux)
+        if: runner.os == 'Linux' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then export CC=clang-15 CXX=clang++-15 PATH="/usr/lib/llvm-15/bin:$PATH"; fi
-          MACOSX_DEPLOYMENT_TARGET=14.0 bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
-
-      - name: Build (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          export PKG_CONFIG_PATH="$PWD/deps/ffmpeg/lib/pkgconfig"
-          ccache -z
-          cmake -S native_port -B native_port/build/release -G Ninja --preset macos-arm64 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DVALKYRIE_RELEASE=ON -DVALKYRIE_VERSION="$VERSION" -DVALKYRIE_GITHUB_REPO="${{ github.repository }}" -DVALKYRIE_PLATFORM=${{ matrix.platform }} \
-            -DANGLE_LIB_DIR="$PWD/deps/angle/lib" -DANGLE_INCLUDE_DIR="$PWD/deps/angle/include" \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
-          cmake --build native_port/build/release --target valkyrie_game lenneth_launcher
-          ccache -s
+          export CC=clang-15 CXX=clang++-15 PATH="/usr/lib/llvm-15/bin:$PATH"
+          bash scripts/ci/build_ffmpeg.sh deps/ffmpeg
 
       - name: Build (Linux)
         if: runner.os == 'Linux'
@@ -194,20 +166,13 @@ jobs:
           cmake --build native_port/build/release --target valkyrie_game lenneth_launcher
           ccache -s
 
-      - name: Package (macOS / Linux)
-        if: runner.os != 'Windows'
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
         run: |
-          libs=(--lib-dir deps/ffmpeg/lib)
-          if [ "$RUNNER_OS" = macOS ]; then
-            libs+=(--lib-dir deps/angle/lib --lib-dir "$(brew --prefix)/lib")
-          else
-            libs+=(--lib-dir deps/sdl2/lib --lib-dir /usr/lib/llvm-15/lib)
-          fi
-          lics=(--licenses deps/ffmpeg/share/licenses)
-          if [ "$RUNNER_OS" = Linux ]; then lics+=(--licenses deps/sdl2/share/licenses); fi
           python3 scripts/ci/package_release.py --platform ${{ matrix.platform }} --version "$VERSION" \
             --exe native_port/build/release/valkyrie_game --launcher native_port/build/release/LennethRecomp \
-            --out dist "${libs[@]}" "${lics[@]}"
+            --out dist --lib-dir deps/ffmpeg/lib --lib-dir deps/sdl2/lib --lib-dir /usr/lib/llvm-15/lib \
+            --licenses deps/ffmpeg/share/licenses --licenses deps/sdl2/share/licenses
 
       # ---------------------------------------------------------------- all
       # The zip is uploaded as it is (archive: false; the artifact takes the file's name), so a run's Artifacts list
