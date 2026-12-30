@@ -449,7 +449,7 @@ endif()
 add_executable(valkyrie_game
     ${PORT_SRC}/src/game_main.cpp
     ${PORT_SRC}/src/frame_pacer.cpp
-    ${PORT_SRC}/src/ff_icon.cpp
+    ${CMAKE_SOURCE_DIR}/src/ff_icon.cpp  # host GL only: untranslated, so its GL function pointer stays a plain one
     ${PORT_SRC}/src/host_window.cpp
     ${PORT_SRC}/src/vp_settings.cpp
     ${LIFT_GAME_GENERATED}

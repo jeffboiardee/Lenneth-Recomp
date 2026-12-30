@@ -30,13 +30,19 @@ extern "C" char lift_fatal_note[256];
 
 // Lifted code resolves on every indirect call, so each thread keeps the recent ones: a pointer to the table's entry
 // (the map never moves its values, and no entry is erased), so a port that replaces a function later is still seen.
+// The thread-local is only a pointer: each source file that includes this gets storage for it on macOS, even shared as an
+// inline variable, and a whole cache there came to hundreds of megabytes per thread.
 struct lift_resolved {
     unsigned long vaddr;
     void *const *slot;
 };
 
-static inline void *lift_resolve(unsigned long vaddr) {
-    static thread_local lift_resolved cache[8192];
+inline void *lift_resolve(unsigned long vaddr) {
+    static thread_local lift_resolved *cache = nullptr;  // kept for the thread's life
+    if (cache == nullptr) {
+        cache = static_cast<lift_resolved *>(std::calloc(8192, sizeof *cache));
+        if (cache == nullptr) std::abort();
+    }
     lift_resolved &c = cache[(vaddr >> 2) & 8191];
     if (c.vaddr == vaddr && c.slot != nullptr) {
         return *c.slot;
