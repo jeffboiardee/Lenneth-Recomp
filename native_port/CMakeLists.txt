@@ -449,6 +449,7 @@ endif()
 add_executable(valkyrie_game
     ${PORT_SRC}/src/game_main.cpp
     ${PORT_SRC}/src/frame_pacer.cpp
+    ${PORT_SRC}/src/ff_icon.cpp
     ${PORT_SRC}/src/host_window.cpp
     ${PORT_SRC}/src/vp_settings.cpp
     ${LIFT_GAME_GENERATED}
@@ -637,6 +638,10 @@ if(APPLE)
     target_link_libraries(frame_pacer_test PRIVATE "-framework CoreVideo" "-framework CoreGraphics")
 endif()
 add_test(NAME frame_pacer_test COMMAND frame_pacer_test)
+
+add_executable(time_stretch_test ${PORT_SRC}/tests/time_stretch_test.cpp)
+target_include_directories(time_stretch_test PRIVATE ${PORT_SRC}/..)
+add_test(NAME time_stretch_test COMMAND time_stretch_test)
 
 add_executable(unz_reader_test
     ${PORT_SRC}/tests/unz_reader_test.cpp

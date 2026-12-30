@@ -158,6 +158,11 @@ bool frame_pacer_set_realtime(std::int64_t period_ns) {
     const auto abs = [](std::int64_t ns) {
         return static_cast<uint32_t>(static_cast<__uint128_t>(ns) * tb.denom / tb.numer);
     };
+    if (period_ns <= 0) {  // back to an ordinary thread
+        thread_standard_policy_data_t standard{};
+        return thread_policy_set(pthread_mach_thread_np(pthread_self()), THREAD_STANDARD_POLICY,
+                                 reinterpret_cast<thread_policy_t>(&standard), THREAD_STANDARD_POLICY_COUNT) == KERN_SUCCESS;
+    }
     // Up to half the period of computing per period, finished within the period; preemptible. Long frames (loads)
     // just lose the policy's priority for a while, as the kernel demotes threads that overrun it.
     thread_time_constraint_policy_data_t policy{abs(period_ns), abs(period_ns / 2), abs(period_ns), 1};
@@ -179,7 +184,8 @@ FramePacerVsync frame_pacer_vsync(std::int64_t now_ns) {
 void frame_pacer_start_display_link() {}
 void frame_pacer_follow_display(int, int) {}
 
-bool frame_pacer_set_realtime(std::int64_t) {
+bool frame_pacer_set_realtime(std::int64_t period_ns) {
+    if (period_ns <= 0) return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL) != 0;
     // Sleeps end on 1 ms steps instead of 15.6 ms, and the loop runs ahead of ordinary threads.
     static const bool timer = timeBeginPeriod(1) == TIMERR_NOERROR;
     return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) != 0 && timer;

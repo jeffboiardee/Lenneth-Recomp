@@ -11,8 +11,12 @@
 // options.achievement_notice in vp-settings.ini (Options > Display & Voices > Achievement Notices) switches them off.
 // VALKYRIE_TEST_NOTICE=<frame>:<text> (tests) shows one at that frame of the settings hook.
 //
+// The fast-forward level (valkyrie_speed_notice) takes the bottom bar at once for kSpeedShown of real time (game frames
+// pass faster then); a notice it interrupts shows again afterwards. Not affected by options.achievement_notice.
+//
 // Banners (valkyrie_banner, e.g. "Instant Victory!" for the Instant Victory button): a second pair of the same marks,
 // raised to the top of the screen by kBannerLift, shown at once for kBannerFrames (a new banner replaces the one shown).
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -69,6 +73,11 @@ T *got(unsigned long vaddr) {
 
 const bool g_trace = std::getenv("VALKYRIE_TRACE_NOTICE") != nullptr;
 std::deque<std::string> g_queue;
+std::string g_notice_text;  // the notice on the bar now
+int g_speed_level = -1;     // a fast-forward level still to be shown (0: take the message away), -1: nothing new
+bool g_speed_shown = false;
+std::chrono::steady_clock::time_point g_speed_until;
+constexpr std::chrono::milliseconds kSpeedShown{2000};
 
 // One place a text is shown: the bar and the label over it.
 struct Mark {
@@ -191,14 +200,43 @@ void valkyrie_banner(const std::string &text) {
     if (play(g_banner, text)) g_banner.wait = kBannerFrames;
 }
 
+// Fast-forward level 1-3, or 0 for off (src/game_main.cpp); shown from the next game frame.
+void valkyrie_speed_notice(int level) { g_speed_level = level; }
+
+namespace {
+
+void speed_frame() {
+    if (g_speed_level >= 0) {
+        const int level = g_speed_level;
+        g_speed_level = -1;
+        if (!g_speed_shown && g_notice.wait > 0 && level > 0) {
+            g_queue.push_front(g_notice_text);  // shown again when the bar is free
+            g_notice.wait = 0;
+        }
+        if (level > 0) {
+            g_speed_shown = play(g_notice, "Fast-forward x" + std::to_string(level));
+            g_speed_until = std::chrono::steady_clock::now() + kSpeedShown;
+        } else if (g_speed_shown) {
+            g_speed_until = std::chrono::steady_clock::now();
+        }
+    }
+    if (g_speed_shown && std::chrono::steady_clock::now() >= g_speed_until) {
+        g_speed_shown = false;
+        hide(g_notice);
+    }
+}
+
+}  // namespace
+
 // Once per game frame (lift/vp_settings_game_port.cpp).
 void valkyrie_achievement_notice_frame() {
     test_notice();
     if (g_banner.wait > 0 && --g_banner.wait == 0) hide(g_banner);
     if (g_notice.wait > 0 && --g_notice.wait == 0) hide(g_notice);
-    if (g_notice.wait > 0 || g_queue.empty()) return;
-    const std::string text = g_queue.front();
+    speed_frame();
+    if (g_speed_shown || g_notice.wait > 0 || g_queue.empty()) return;
+    g_notice_text = g_queue.front();
     g_queue.pop_front();
-    play(g_notice, text);
+    play(g_notice, g_notice_text);
     g_notice.wait = kShowFrames;
 }

@@ -28,10 +28,23 @@ struct lift_fn_register {
 // The last fatal message, also written into crash.log by the host's crash handler (src/game_main.cpp).
 extern "C" char lift_fatal_note[256];
 
+// Lifted code resolves on every indirect call, so each thread keeps the recent ones: a pointer to the table's entry
+// (the map never moves its values, and no entry is erased), so a port that replaces a function later is still seen.
+struct lift_resolved {
+    unsigned long vaddr;
+    void *const *slot;
+};
+
 static inline void *lift_resolve(unsigned long vaddr) {
+    static thread_local lift_resolved cache[8192];
+    lift_resolved &c = cache[(vaddr >> 2) & 8191];
+    if (c.vaddr == vaddr && c.slot != nullptr) {
+        return *c.slot;
+    }
     auto &table = lift_fn_table();
     auto it = table.find(vaddr);
     if (it != table.end()) {
+        c = {vaddr, &it->second};
         return it->second;
     }
     if (vaddr >= (1UL << 32)) {

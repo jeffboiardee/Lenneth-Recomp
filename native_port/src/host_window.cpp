@@ -53,6 +53,7 @@ int cocos_key(SDL_Keycode k) {
     using namespace keycode;
     if (k >= SDLK_a && k <= SDLK_z) return kLetterA + (k - SDLK_a);
     if (k >= SDLK_0 && k <= SDLK_9) return kDigit0 + (k - SDLK_0);
+    if (k == SDLK_F5) return kHostFastForwardKey;
     if (k >= SDLK_F1 && k <= SDLK_F12) return kF1 + (k - SDLK_F1);
     switch (k) {
         case SDLK_ESCAPE: return kEscape;
@@ -131,6 +132,7 @@ const Action kActions[] = {
     {"l3", keycode::kStickPressLeft},
     {"r3", keycode::kStickPressRight},
     {"win_battle", kWinBattleKey},
+    {"fast_forward", kHostFastForwardKey},
 };
 
 int action_code(const std::string &name) {

@@ -26,6 +26,8 @@ constexpr int kVoiceCount = 38;
 // cues of the host's features (the Instant Victory button's sound, lift/vp_settings_game_port.cpp).
 constexpr int kGeneratedVoice = 36;
 constexpr int kCueVoice = 37;
+// soundData.cpk IDs from here are voice lines (CCD::soundCpkIdxToVoiceNo); below are music and sound effects.
+constexpr int kFirstVoiceLineId = 379;
 
 class CustomPcm;
 constexpr int kOutputRate = 48000;
@@ -64,6 +66,10 @@ std::int64_t time_ms(int voice);
 bool decode_hca_mono(const void *data, std::size_t size, std::vector<float> *out, int *rate);
 // The same, as interleaved stereo (a mono file is copied to both sides).
 bool decode_hca_stereo(const void *data, std::size_t size, std::vector<float> *out, int *rate);
+
+// Fast-forward: music, voice lines and movie soundtracks play `rate` times as fast, at their own pitch (audio/time_stretch.h).
+// Sound effects keep their speed. 1 is normal.
+void set_speed(double rate);
 
 // Advances one game frame (1/60 s) when no audio device is open. Called from Lib_CRISoundManager::update().
 void tick();

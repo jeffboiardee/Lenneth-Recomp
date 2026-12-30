@@ -392,6 +392,8 @@ const std::vector<Setting> kGameplay = {
     {"input", "rumble_intensity", "Rumble Intensity", Kind::kChoice,
      {{"0", "0% (off)"}, {"25", "25%"}, {"50", "50%"}, {"75", "75%"}, {"100", "100%"}}, "100",
      "Controller rumble with attacks, traps and explosions, as on the PS1."},
+    {"input", "fast_forward_toggle", "Fast-forward button", Kind::kBool, kOnOff, "true",
+     "F5 or L3 (press the left stick) cycles fast-forward 1, 2, 3 and off, in the field, battles and the world map."},
     {"extras", "triple_exp", "Triple EXP", Kind::kBool, kOnOff, "false", "The game's Extras."},
     {"extras", "materialism", "Materialism", Kind::kBool, kOnOff, "false", nullptr},
     {"extras", "double_damage", "Double damage", Kind::kBool, kOnOff, "false", nullptr},

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -44,6 +45,12 @@ void pad_nav_apply_cursor();
 // Last Lib_SceneManager::update call: its dt and the logic ticks it ran (VALKYRIE_TRACE_PACING in game_main.cpp).
 int valkyrie_pacing_last_ticks = 0;
 float valkyrie_pacing_last_dt = 0.0f;
+
+// Fast-forward (src/game_main.cpp): this many times the logic ticks of a normal call. Only the last tick draws (the
+// game's own frame skip), so the extra ones are cheap. false in valkyrie_frame_skip_allowed: the game forbids skipping
+// just now (VPGlobalManager +0x6a) and game_main runs its loop faster instead.
+double valkyrie_fast_forward_ticks = 1.0;
+bool valkyrie_frame_skip_allowed = true;
 
 namespace {
 
@@ -142,6 +149,15 @@ void lib_scene_manager_update(void *self, float dt) {
     }
     if (0xbu < frames) {
         frames = 0xcu;
+    }
+
+    valkyrie_frame_skip_allowed = get<std::uint8_t>(vpg, 0x6a) != 0;
+    if (valkyrie_fast_forward_ticks > 1.0 && valkyrie_frame_skip_allowed) {
+        // From one frame's ticks, not dt's: a computer that cannot keep up then falls behind instead of piling on more.
+        static double owed = 0.0;
+        owed += std::max(1u, perUnit) * valkyrie_fast_forward_ticks;
+        frames = static_cast<std::uint32_t>(owed);
+        owed -= frames;
     }
 
     valkyrie_pacing_last_ticks = static_cast<int>(frames);

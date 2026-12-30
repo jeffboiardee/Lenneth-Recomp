@@ -10,6 +10,8 @@
 // Host key code (not a cocos key) for the vp-settings.ini win-battle hotkey / button (cheats.win_battle_key /
 // cheats.win_battle_button), handled by game_main's dispatch_key.
 constexpr int kHostWinBattleKey = 242;
+// Host key code for the fast-forward toggle (F5, or input.controller.fast_forward); L3 toggles it too outside the map.
+constexpr int kHostFastForwardKey = 243;
 
 struct HostInputSink {
     // phase: 0 begin, 1 move, 2 end, 3 cancel. x/y are surface pixels, origin top-left (Android convention).

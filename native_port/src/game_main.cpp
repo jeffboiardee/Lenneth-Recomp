@@ -34,6 +34,7 @@
 #include "user_paths.h"
 #include "native_port/audio/custom_ost.h"
 #include "native_port/audio/sound_mixer.h"
+#include "native_port/src/ff_icon.h"
 #include "native_port/lift/cpk_archive.h"
 #include "native_port/movie/movie_audio.h"
 #ifdef __APPLE__
@@ -75,8 +76,10 @@ bool valkyrie_movie_playing();
 void valkyrie_pad_nav_touch();
 void valkyrie_pad_nav_menu_opened();
 void valkyrie_field_select_new_frame();
+void valkyrie_speed_notice(int level);  // lift/achievement_notice_port.cpp
 void valkyrie_settings_frame();  // lift/vp_settings_game_port.cpp: vp-settings.ini write-back
 bool vp_settings_bool(const char* path, bool* out);  // src/vp_settings.h
+bool vp_settings_int(const char* path, int* out);
 bool valkyrie_cheat_win_battle();  // lift/vp_settings_game_port.cpp: the win button (cheats.win_battle), in a battle
 bool valkyrie_settings_pages_turn(int dir);  // lift/camp_settings_menu_port.cpp: false when no settings page is open
 bool valkyrie_save_pages_turn(int dir);  // lift/save_pages_port.cpp: false when no Load / Save screen is open
@@ -479,6 +482,8 @@ void valkyrie_ps1_texture_filter_install();  // lift/ps1_texture_filter_port.cpp
 extern int valkyrie_pacing_last_ticks;   // lift/lib_scene_manager_update_port.cpp
 extern bool valkyrie_world_map_running;  // lift/lib_scene_manager_update_port.cpp
 extern float valkyrie_pacing_last_dt;
+extern double valkyrie_fast_forward_ticks;  // lift/lib_scene_manager_update_port.cpp
+extern bool valkyrie_frame_skip_allowed;
 namespace {
 
 // xpLibgpu::VSync(-1)'s counter (VPGlobalManager +0x38), which PS1 code reads to time itself.
@@ -823,7 +828,36 @@ void update_dpad_walk() {
     }
 }
 
+// Fast-forward (toggled): the loop runs several game frames for each one shown. Held off while a movie plays, whose
+// pictures follow the game's frames and whose sound does not.
+int g_fast_forward = 0;  // level 0 (off) to 3; in memory only, so every start is at normal speed
+
+// input.fast_forward_toggle (vp-settings.ini, the launcher, Options > Display & Voices): off, the button does nothing.
+bool fast_forward_enabled() {
+    bool on = true;
+    vp_settings_bool("input.fast_forward_toggle", &on);
+    return on;
+}
+
+// Fast-forward works in the game only: the field, battles and the world map (the pad scenes), not the title, camp menu
+// or galleries (not pad scenes), nor the map screen, the battle menu or the text log.
+bool fast_forward_allowed() {
+    return pad_scene_active() && !title_menu_active() && !map_screen_active() && !battle_menu_open() && !text_log_open();
+}
+
+// The level is kept while a menu is up; its speed applies again back in the game.
+void toggle_fast_forward() {
+    if (!fast_forward_enabled() || !fast_forward_allowed()) return;
+    g_fast_forward = (g_fast_forward + 1) % 4;
+    std::fprintf(stderr, "fast-forward level %d\n", g_fast_forward);
+    valkyrie_speed_notice(g_fast_forward);
+}
+
 void dispatch_key(int key, bool pressed) {
+    if (key == kHostFastForwardKey) {
+        if (pressed) toggle_fast_forward();
+        return;
+    }
     g_pad_input_frame = g_frame_no;
     g_any_input_frame = g_frame_no;
     g_pad_touch_override = false;
@@ -951,6 +985,7 @@ void dispatch_key(int key, bool pressed) {
     }
     // L3 / R3 (host codes 240 / 241, not cocos keys): recentre the map screen's camera; never passed on.
     // L3 recentres the map screen's camera; R3 taps its layer button (bottom right), cycling which floors show.
+    if (key == 240 && pressed) toggle_fast_forward();
     if (key == 240 || key == 241) {
         float x = 0, y = 0;
         if (pressed && map_screen_active()) {
@@ -2459,6 +2494,14 @@ int main(int argc, char** argv) {
             dump_node(dir != nullptr ? *reinterpret_cast<unsigned char**>(dir + 0x140) : nullptr, 0);
         }
         native_render();
+        if (g_fast_forward > 0 && fast_forward_enabled() && fast_forward_allowed()) {
+            int right_edge = 0;  // a shown Skip button has the corner: the icon sits left of it
+            if (float x = 0, y = 0; g_top_alpha > 0.05f && skip_button_pos(&x, &y)) {  // not while it is faded out
+                const float centre = x + *reinterpret_cast<const float*>(&LIFT_DATA_AT(0xb1bfb8));
+                right_edge = static_cast<int>((centre - 100.0f) * g_view_scale);
+            }
+            valkyrie_draw_fast_forward_icon(g_view_width, g_view_height, right_edge);
+        }
         dump_periodic_frame(frame + 1);
         valkyrie_scroll_frame();
         valkyrie_movie_frame(g_host_frame_ticks);
@@ -2483,10 +2526,31 @@ int main(int argc, char** argv) {
         // paced by the timer alone.
         bool vsync_on = true;
         vp_settings_bool("display.vsync", &vsync_on);
+        // Fast-forward: level N of 3 runs N/3 of input.fast_forward_speed (2-20); music, voices and movie soundtracks
+        // play at speed^(ln 3 / ln 20), so 20x sounds 3x. A movie's pictures run at its soundtrack's rate to stay in
+        // step. About 60 frames a second is shown, without waiting for the display.
+        double speed = 1.0, audio_rate = 1.0;
+        if (g_fast_forward > 0 && !fast_forward_enabled()) g_fast_forward = 0;  // switched off in the settings
+        if (g_fast_forward > 0 && fast_forward_allowed()) {
+            int chosen = 3;
+            vp_settings_int("input.fast_forward_speed", &chosen);
+            speed = std::max(1.0, std::max(2, std::min(20, chosen)) * g_fast_forward / 3.0);
+            audio_rate = std::pow(speed, std::log(3.0) / std::log(20.0));
+        }
+        // In the game the extra speed is extra logic ticks per frame. A movie's pictures, and a moment when the game
+        // forbids skipping frames, need the loop itself to run faster.
+        const bool movie = valkyrie_movie_playing();
+        const bool by_ticks = !movie && valkyrie_frame_skip_allowed;
+        valkyrie_fast_forward_ticks = by_ticks ? speed : 1.0;
+        const double loop_speed = by_ticks ? 1.0 : movie ? audio_rate : speed;
+        valkyrie::audio::set_speed(audio_rate);
+        if (loop_speed > 1.0) vsync_on = false;
+        static auto last_shown = Clock::now();
+        const bool show = loop_speed <= 1.0 || t_frame_start - last_shown >= std::chrono::microseconds(16000);
+        if (show) last_shown = t_frame_start;
         if (windowed && vsync_on != swaps_vsynced) {
             swaps_vsynced = vsync_on;
             eglSwapInterval(g_display, vsync_on ? 1 : 0);
-            std::fprintf(stderr, "frame pacing: v-sync %s\n", vsync_on ? "on" : "off");
         }
         const auto t_before_swap = Clock::now();
         if (paced) {
@@ -2501,7 +2565,7 @@ int main(int argc, char** argv) {
             }
         }
         if (windowed) {
-            eglSwapBuffers(g_display, g_surface);
+            if (show) eglSwapBuffers(g_display, g_surface);
             if (frame == 0) host_window_show();  // the window opens hidden until there is a picture
         } else {
             std::fprintf(stderr, "frame %d rendered\n", frame + 1);
@@ -2516,12 +2580,15 @@ int main(int argc, char** argv) {
             }
         }
         g_host_frame_ticks = std::max(1, static_cast<int>(std::lround(period_us * 60 / 1e6)));
-        if (static long rt_period = 0; period_us != rt_period && use_rt) {
-            rt_period = period_us;
-            if (!frame_pacer_set_realtime(static_cast<std::int64_t>(period_us) * 1000) && frame == 0) {
+        // Fast-forward rarely sleeps, which a real-time thread must: an ordinary one meanwhile.
+        const long rt_wanted = speed > 1.0 ? 0 : period_us;
+        if (static long rt_period = 0; rt_wanted != rt_period && use_rt) {
+            rt_period = rt_wanted;
+            if (!frame_pacer_set_realtime(static_cast<std::int64_t>(rt_wanted) * 1000) && frame == 0) {
                 std::fprintf(stderr, "frame pacing: real-time thread policy not available\n");
             }
         }
+        period_us = static_cast<long>(period_us / loop_speed);
         const auto now = Clock::now();
         if (paced) {
             // Locked to the display's refresh (src/frame_pacer.h).

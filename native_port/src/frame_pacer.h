@@ -53,7 +53,8 @@ void frame_pacer_follow_display(int x, int y);
 // Latest vsync information from the display link (invalid if there is none or it has stopped updating).
 FramePacerVsync frame_pacer_vsync(std::int64_t now_ns);
 
-// Gives the calling thread a real-time policy for frames of period_ns (macOS); false if unsupported or refused.
+// Gives the calling thread a real-time policy for frames of period_ns (macOS), or an ordinary one again for 0; false
+// if unsupported or refused.
 bool frame_pacer_set_realtime(std::int64_t period_ns);
 
 inline std::int64_t frame_pacer_ns(std::chrono::steady_clock::time_point t) {

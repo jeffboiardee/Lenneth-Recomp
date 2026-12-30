@@ -1,5 +1,6 @@
 #include "native_port/audio/sound_mixer.h"
 #include "native_port/audio/custom_ost.h"
+#include "native_port/audio/time_stretch.h"
 #include "native_port/audio/custom_sfx.h"
 #include "native_port/movie/movie_audio.h"
 #include "native_port/ps1/ps1_sounds.h"
@@ -203,7 +204,9 @@ struct Voice {
     bool gauss = false;
     float h[4][2] = {};
     bool src_done = false;
-    std::uint64_t out_frames = 0;
+    double out_frames = 0;       // output frames of the file played so far (more than real time under fast-forward)
+    bool follows_speed = false;  // music or a voice line: set_speed applies
+    TimeStretch stretch;         // keeps the pitch when it does
 };
 
 struct Mixer {
@@ -215,6 +218,8 @@ struct Mixer {
     std::uint32_t dump_bytes = 0;
     // Movie soundtrack (movie/movie_audio.h), resampled linearly to kOutputRate.
     float limiter_gain = 1.0f;  // render_locked's peak limiter
+    double speed = 1.0;         // set_speed
+    TimeStretch movie_stretch;
     double movie_frac = 1.0;
     float movie_f0[2] = {0, 0}, movie_f1[2] = {0, 0};
 };
@@ -238,19 +243,25 @@ void mix_movie_locked(Mixer &m, float *out, int frames) {
     if (!valkyrie::movie::movie_audio_format(&rate, &channels) || rate <= 0 || channels <= 0) {
         m.movie_frac = 1.0;
         m.movie_f0[0] = m.movie_f0[1] = m.movie_f1[0] = m.movie_f1[1] = 0;
+        m.movie_stretch.reset();
         return;
     }
     const double step = static_cast<double>(rate) / kOutputRate;
+    const double speed = m.device != 0 ? m.speed : 1.0;
+    if (valkyrie::movie::movie_audio_position() == 0) m.movie_stretch.reset();  // another soundtrack from its start
     std::int16_t frame[8] = {};
+    auto pull = [&](float &l, float &r) {
+        if (valkyrie::movie::movie_audio_read(frame, 1) != 1) return false;
+        l = frame[0] / 32768.0f;
+        r = (channels > 1 ? frame[1] : frame[0]) / 32768.0f;
+        return true;
+    };
     for (int i = 0; i < frames; ++i) {
         while (m.movie_frac >= 1.0) {
             m.movie_frac -= 1.0;
             m.movie_f0[0] = m.movie_f1[0];
             m.movie_f0[1] = m.movie_f1[1];
-            if (valkyrie::movie::movie_audio_read(frame, 1) == 1) {
-                m.movie_f1[0] = frame[0] / 32768.0f;
-                m.movie_f1[1] = (channels > 1 ? frame[1] : frame[0]) / 32768.0f;
-            } else {
+            if (!m.movie_stretch.next(speed, rate, pull, m.movie_f1[0], m.movie_f1[1])) {
                 m.movie_f1[0] = m.movie_f1[1] = 0;
             }
         }
@@ -312,6 +323,8 @@ void render_locked(Mixer &m, float *out, int frames) {
         if (!v.stream || v.paused) continue;
         float gl, gr;
         pan_gains(v.pan_deg, v.stream->channels(), gl, gr);
+        // Without a device voices advance in game time (tick), which fast-forward already speeds up.
+        const double speed = v.follows_speed && m.device != 0 ? m.speed : 1.0;
         for (int i = 0; i < frames; ++i) {
             if (v.src_done && v.frac >= 1.0) break;
             const float t = static_cast<float>(v.frac);
@@ -334,13 +347,14 @@ void render_locked(Mixer &m, float *out, int frames) {
             const float g = v.volume * v.fade_gain;
             out[2 * i] += l * g * gl;
             out[2 * i + 1] += r * g * gr;
-            ++v.out_frames;
+            v.out_frames += speed;
             v.frac += v.step;
             while (v.frac >= 1.0 && !v.src_done) {
                 v.frac -= 1.0;
                 v.f0[0] = v.f1[0];
                 v.f0[1] = v.f1[1];
-                if (!v.stream->next(v.f1[0], v.f1[1])) {
+                auto pull = [&v](float &l, float &r) { return v.stream->next(l, r); };
+                if (!v.stretch.next(speed, v.stream->rate(), pull, v.f1[0], v.f1[1])) {
                     v.f1[0] = v.f1[1] = 0.0f;
                     v.src_done = true;
                 }
@@ -500,7 +514,8 @@ Voice *voice_at(int id) {
 }  // namespace
 
 namespace {
-bool start_voice(int id, std::unique_ptr<HcaStream> stream, bool ok, std::size_t size, float volume, float pan_deg);
+bool start_voice(int id, std::unique_ptr<HcaStream> stream, bool ok, std::size_t size, float volume, float pan_deg,
+                 bool follows_speed);
 }  // namespace
 
 bool play(int id, const void *data, std::size_t size, float volume, float pan_deg, int music_track, int sfx_id,
@@ -538,20 +553,23 @@ bool play(int id, const void *data, std::size_t size, float volume, float pan_de
             stream->set_custom(std::move(pcm), false);
         }
     }
-    return start_voice(id, std::move(stream), ok, size, volume, pan_deg);
+    // The first 4 voices are the BGM players; soundData IDs from kFirstVoiceLineId are spoken lines.
+    const bool follows_speed = id < 4 || voice_line_id >= kFirstVoiceLineId;
+    return start_voice(id, std::move(stream), ok, size, volume, pan_deg, follows_speed);
 }
 
 bool play_file(int id, std::shared_ptr<CustomPcm> pcm, float volume, float pan_deg) {
     if (!pcm) return false;
     auto stream = std::make_unique<HcaStream>();
     stream->set_custom(std::move(pcm), false);
-    return start_voice(id, std::move(stream), true, 0, volume, pan_deg);
+    return start_voice(id, std::move(stream), true, 0, volume, pan_deg, id == kGeneratedVoice);
 }
 
 namespace {
 
 // Starts voice `id` on a prepared stream (ok = false: the data was not playable; the voice ends at once).
-bool start_voice(int id, std::unique_ptr<HcaStream> stream, bool ok, std::size_t size, float volume, float pan_deg) {
+bool start_voice(int id, std::unique_ptr<HcaStream> stream, bool ok, std::size_t size, float volume, float pan_deg,
+                 bool follows_speed) {
     Mixer &m = mixer();
     std::lock_guard<std::mutex> lock(m.mu);
     ensure_initialised(m);
@@ -583,6 +601,8 @@ bool start_voice(int id, std::unique_ptr<HcaStream> stream, bool ok, std::size_t
     v->pan_deg = pan_deg;
     v->paused = false;
     v->out_frames = 0;
+    v->follows_speed = follows_speed;
+    v->stretch.reset();
     if (v->fader && v->fade_in_ms > 0) {
         v->fade_gain = 0.0f;
         v->fade_step = 1000.0f / (static_cast<float>(v->fade_in_ms) * kOutputRate);
@@ -676,7 +696,13 @@ std::int64_t time_ms(int id) {
     std::lock_guard<std::mutex> lock(m.mu);
     Voice *v = voice_at(id);
     if (!v || v->status != kPlaying) return 0;
-    return static_cast<std::int64_t>(v->out_frames * 1000 / kOutputRate);
+    return static_cast<std::int64_t>(v->out_frames * 1000.0 / kOutputRate);
+}
+
+void set_speed(double rate) {
+    Mixer &m = mixer();
+    std::lock_guard<std::mutex> lock(m.mu);
+    m.speed = rate;
 }
 
 void tick() {
