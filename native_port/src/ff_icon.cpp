@@ -84,7 +84,26 @@ GLuint compile(GLenum type, const char *source) {
 
 }  // namespace
 
-void valkyrie_draw_fast_forward_icon(int width, int height, int right_edge) {
+namespace {
+
+struct Place {
+    int left, top, side;  // surface pixels, origin top left
+};
+
+Place place(int width, int height) {
+    const int side = height / 18, right_margin = height / 120;
+    return {width - right_margin - side, height / 180 - side / 4, side};
+}
+
+}  // namespace
+
+bool valkyrie_fast_forward_icon_hit(int width, int height, float x, float y) {
+    const Place at = place(width, height);
+    // A finger's slack to the left and the sides; little below, where the Skip button is.
+    return x >= at.left - at.side / 2 && x < width && y >= 0 && y < at.top + at.side + at.side / 4;
+}
+
+void valkyrie_draw_fast_forward_icon(int width, int height) {
     static GLuint program = 0;
     static GLint pixel_at = -1;
     GLint old_program = 0, old_buffer = 0, old_viewport[4], old_array = 0;
@@ -126,10 +145,11 @@ void valkyrie_draw_fast_forward_icon(int width, int height, int right_edge) {
     glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
     glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
 
-    const int side = height / 18, margin = height / 45;
-    // The sign leaves a sixth of its square empty each side: a smaller margin puts it near the screen's right edge.
-    const int right_margin = height / 120;
-    glViewport((right_edge > 0 ? right_edge : width - right_margin) - side, height - side - margin, side, side);
+    // The sign fills only the middle of its square, so the square may reach past the top edge: the sign itself is
+    // height / 180 below it, clear of the Skip button's label on a 16:9 screen.
+    const Place at = place(width, height);
+    const int side = at.side;
+    glViewport(at.left, height - at.top - side, side, side);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     for (int i = 1; i < 5; ++i) glDisable(caps[i]);

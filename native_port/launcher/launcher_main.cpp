@@ -333,6 +333,7 @@ const std::vector<Choice> kCharFilters = {{"same", "Same as Texture Filtering"},
                                           {"bilinear", "Bilinear (smooth)"},     {"2xsai", "2xSaI"},
                                           {"eagle2x", "Eagle2x"},                {"hq2x", "HQ2x"}};
 const std::vector<Choice> kOnOff = {{"true", "On"}, {"false", "Off"}};
+const std::vector<Choice> kTimes = {{"1", "1x (off)"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"5", "5x"}};
 
 const std::vector<Setting> kDisplay = {
     {"display", "window_mode", "Window mode", Kind::kChoice,
@@ -393,8 +394,7 @@ const std::vector<Setting> kGameplay = {
      {{"0", "0% (off)"}, {"25", "25%"}, {"50", "50%"}, {"75", "75%"}, {"100", "100%"}}, "100",
      "Controller rumble with attacks, traps and explosions, as on the PS1."},
     {"input", "fast_forward_toggle", "Fast-forward button", Kind::kBool, kOnOff, "true",
-     "F5 or L3 (press the left stick) cycles fast-forward 1, 2, 3 and off, in the field, battles and the world map."},
-    {"extras", "triple_exp", "Triple EXP", Kind::kBool, kOnOff, "false", "The game's Extras."},
+     "Press F5 or left analog button (L3) to toggle fast forward speed."},
     {"extras", "materialism", "Materialism", Kind::kBool, kOnOff, "false", nullptr},
     {"extras", "double_damage", "Double damage", Kind::kBool, kOnOff, "false", nullptr},
     {"extras", "immunity", "Immunity", Kind::kBool, kOnOff, "false", nullptr},
@@ -402,6 +402,10 @@ const std::vector<Setting> kGameplay = {
 };
 
 const std::vector<Setting> kCheats = {
+    {"cheats", "materialize_modifier", "Materialize Points (MP) multiplier", Kind::kChoice, kTimes, "1",
+     "Multiplies the points awarded each chapter and found in the field."},
+    {"cheats", "exp_modifier", "Experience (EXP) multiplier", Kind::kChoice, kTimes, "1",
+     "Multiplies battle EXP."},
     {"cheats", "unlock_movie_gallery", "Unlock the movie gallery", Kind::kBool, kOnOff, "false", nullptr},
     {"cheats", "unlock_voice_gallery", "Unlock the voice gallery", Kind::kBool, kOnOff, "false", nullptr},
     {"cheats", "unlimited_hp_mp_exp", "Unlimited Materialize Points and EXP", Kind::kBool, kOnOff, "false",

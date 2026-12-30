@@ -23,6 +23,7 @@ struct no_register {
 #undef lift_fn_register
 
 const void *valkyrie_pad_nav_focus_if_active();
+unsigned char *valkyrie_slider_of_board(const void *board);  // lift/camp_settings_menu_port.cpp
 
 namespace {
 
@@ -30,10 +31,11 @@ constexpr unsigned char kDimAlpha = 0x80;
 
 void cdlc_board_dim(unsigned char *self) {
     const void *focus = valkyrie_pad_nav_focus_if_active();
-    unsigned char *parts[3];
+    unsigned char *parts[4] = {};
     bool mine = false;
-    for (int i = 0; i < 3; ++i) {
-        std::memcpy(&parts[i], self + 0x68 + 8 * i, 8);
+    parts[3] = valkyrie_slider_of_board(self);  // a multiplier row's bar
+    for (int i = 0; i < 4; ++i) {
+        if (i < 3) std::memcpy(&parts[i], self + 0x68 + 8 * i, 8);
         mine = mine || (parts[i] != nullptr && parts[i] == focus);
     }
     // Dimmed only while navigating by key / controller (a focus exists somewhere on the screen).

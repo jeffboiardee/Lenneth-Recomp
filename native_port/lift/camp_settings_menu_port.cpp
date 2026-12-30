@@ -27,6 +27,8 @@
 //   CMenuDLC::modeItem (0x336ddc)             turns "Purchase Extras" (+0x68 slot 6) into "Next Page".
 // Changes apply at once: the cheats read their switches live (vp_settings_game_port.cpp, cheat_unlock_port.cpp), as do
 // the gallery unlocks (collection_unlock_port.cpp) and the voice folders.
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -49,6 +51,8 @@ void valkyrie_set_target_fps(int fps);    // app_delegate_port.cpp
 void valkyrie_unlock_cheats_refresh();    // cheat_unlock_port.cpp
 void valkyrie_collection_unlock_apply();  // collection_unlock_port.cpp
 bool valkyrie_cheat_win_enabled();        // vp_settings_game_port.cpp
+int valkyrie_modifier(const char *key);   // modifier_port.cpp
+void pad_nav_forget(const void *ssae);    // pad_nav_port.cpp
 extern "C" void fine_lib_AndroidManager_appTerminate(void);  // app_terminate_port.cpp
 int valkyrie_achievement_count();                              // lib_game_center_port.cpp
 int valkyrie_achievements_unlocked();
@@ -120,6 +124,7 @@ struct Row {
     bool (*get)() = nullptr;      // for settings that are not plain switches: the current value
     void (*set)(bool) = nullptr;  // ... and how to change it (also writes vp-settings.ini)
     const Select *select = nullptr;  // a choice: a Select button, the current value as the text
+    bool slider = false;         // a 1-5 bar in place of the switch (key: an integer setting)
 };
 struct Page {
     const char *title;
@@ -273,6 +278,11 @@ const Page kCheatPages[] = {
       {"cheats.win_battle", true, "Instant Victory Button",
        "Press F9 or right analog (R3) for immediate victory.", win_get, win_set}},
      3},
+    {"Multipliers",
+     {{"cheats.materialize_modifier", false, "Materialize Points (MP) multiplier", "Chapter and field awards.", nullptr, nullptr, nullptr,
+       true},
+      {"cheats.exp_modifier", false, "Experience (EXP) multiplier", "EXP. earned in battle.", nullptr, nullptr, nullptr, true}},
+     2},
     {"Unlocks",
      {{"cheats.unlock_all_characters", false, "All Einherjar", "Every einherjar joins. Saves keep your party."},
       {"cheats.unlock_all_abilities", false, "All Abilities", "Every skill at its top level. Saves keep yours."},
@@ -289,7 +299,7 @@ const Page kVoicePages[] = {
       {"display.resolution", false, "Display Resolution", "", nullptr, nullptr, &kResolutionSelect},
       {"display.aspect", false, "Aspect Ratio", "", nullptr, nullptr, &kAspectSelect},
       {"options.achievement_notice", true, "Achievement Notices", "Show a message at the bottom when one is unlocked."},
-      {"input.fast_forward_toggle", true, "Fast-Forward Button", "F5 or L3 in the game: 1, 2, 3, off."}},
+      {"input.fast_forward_toggle", true, "Fast-Forward Button", "Press F5 or left analog button (L3) to|toggle fast forward speed."}},
      5},
     {"Display",
      {{"display.char_filter", false, "Character Scaling", "", nullptr, nullptr, &kCharFilterSelect},
@@ -661,6 +671,7 @@ constexpr unsigned long kItemSize = 0x28;
 constexpr unsigned long kBoards = 0xc0;        // CDLCBoard*[5]
 constexpr unsigned long kTopButtons = 0x68;    // StInfoSSAE*[9]: 1 back, 3-5 tabs, 6 Purchase Extras
 constexpr unsigned long kRowFlags = 0x8dded0;  // u32[5]: the DLC cheat flag of each row
+constexpr uint32_t kTripleExp = 0x1;
 
 void *g_orig_dlc_ctor = nullptr, *g_orig_dlc_dtor = nullptr, *g_orig_get_item_info = nullptr;
 void *g_orig_is_cheat = nullptr, *g_orig_cheat_update = nullptr, *g_orig_mode_item = nullptr;
@@ -697,7 +708,7 @@ void fill_page(void *dlc) {
             put(item, 0x0, g_extras_text[i][0] ? g_extras_text[i][0] : "");
             put(item, 0x8, g_extras_text[i][1] ? g_extras_text[i][1] : "");
             put(item, 0x10, g_extras_text[i][2] ? g_extras_text[i][2] : "");
-            put<int>(item, 0x18, 1);
+            put<int>(item, 0x18, flag == kTripleExp ? 0 : 1);  // replaced by the EXP multiplier
             put<int>(item, 0x1c, g_values[i] ? 1 : 0);
         }
         return;
@@ -713,6 +724,10 @@ void fill_page(void *dlc) {
             parts[i][0] = bar ? std::string(pg.rows[i].text, bar) : std::string(pg.rows[i].text);
             parts[i][1] = bar ? std::string(bar + 1) : std::string();
             if (pg.rows[i].select != nullptr) parts[i][0] = select_label(*pg.rows[i].select);
+            if (pg.rows[i].slider) {
+                parts[i][1] = parts[i][0];
+                parts[i][0] = std::to_string(valkyrie_modifier(pg.rows[i].key)) + "x";
+            }
             put(item, 0x8, parts[i][0].c_str());
             put(item, 0x10, parts[i][1].c_str());
             put<int>(item, 0x18, 1);
@@ -741,7 +756,7 @@ void save_page(void *dlc) {
     if (g_menu == kMenuAchievements) return;  // read-only
     bool changed = false;
     for (int i = 0; i < pg.count; ++i) {
-        if (pg.rows[i].select != nullptr) continue;
+        if (pg.rows[i].select != nullptr || pg.rows[i].slider) continue;
         const bool on = get<int>(item_at(dlc, i), 0x1c) != 0;
         if (on == row_value(pg.rows[i])) continue;
         if (pg.rows[i].set != nullptr) {
@@ -796,6 +811,127 @@ void show_select_buttons(void *dlc) {
     }
 }
 
+// ---- Slider rows -------------------------------------------------------------------------------------------------
+// A bar made from the Settings screen's Voice vol. bar (entry 10 of CMenuOptionEnvPosTbl, GOT 0xac4570; SSBP 0), bound
+// to the rows' list and placed beside the row's value every frame. As a volume bar, frame 100 - p shows p percent and a
+// touch at u reads ((u - 0.5) * 1.2 + 0.5); 1x to 5x are 0 to 100 percent.
+constexpr unsigned long kAutoBind = 0x2e56bcUL, kDestroySsae = 0x2e524cUL, kBindTouch = 0x2e5d64UL;
+constexpr unsigned long kIsTouch = 0x2e8008UL, kIsTriggered = 0x2e806cUL, kSetGroup = 0x2e5930UL;
+constexpr unsigned long kSetScale = 0x2e7658UL, kSetFrame = 0x2e7630UL;
+constexpr std::size_t kTblEntry = 0x128;
+constexpr float kBarWidthScale = 0.55f;
+constexpr float kBarLeftOfSwitch = 190.0f, kBarBelowSwitch = 69.0f;  // design pixels from the row's switch
+unsigned char *g_bars[5] = {};
+void *g_bar_ssbp = nullptr;
+
+bool slider_row(int i) {
+    const Page &pg = page();
+    return g_select == nullptr && !pg.extras && i < pg.count && pg.rows[i].slider;
+}
+
+void make_bars(void *dlc) {
+    if (g_bars[0] != nullptr) return;
+    void *manager = *reinterpret_cast<void **>(lift_load(&LIFT_DATA_AT(0xac35b8UL), 0, 8));
+    const auto *table = reinterpret_cast<const unsigned char *>(lift_load(&LIFT_DATA_AT(0xac4570UL), 0, 8));
+    if (manager == nullptr || table == nullptr) return;
+    static unsigned char ours[6 * kTblEntry];
+    const unsigned char *bar = nullptr, *end = nullptr;
+    for (int n = 0; n < 0x20 && end == nullptr; ++n) {
+        const unsigned char *e = table + n * kTblEntry;
+        const int id = get<int>(e, 0);
+        if (id == 10) bar = e;
+        if (id == -1) end = e;
+    }
+    if (bar == nullptr || end == nullptr) return;
+    for (int i = 0; i < 5; ++i) {
+        std::memcpy(ours + i * kTblEntry, bar, kTblEntry);
+        put<int>(ours + i * kTblEntry, 0, i);
+    }
+    std::memcpy(ours + 5 * kTblEntry, end, kTblEntry);
+    g_bar_ssbp = reinterpret_cast<void *>(lift_fcall(0x2e3ee0UL, manager, 0));  // CSSBPManager::GetSSBP
+    static unsigned long long option;
+    option = static_cast<unsigned long long>(lift_load(&LIFT_DATA_AT(0x8dd438UL), 0, 8));
+    lift_fcall(kAutoBind, g_bar_ssbp, ours, g_bars, 5, get<void *>(dlc, kDlcScroll), &option);
+    for (unsigned char *b : g_bars) {
+        if (b == nullptr) continue;
+        lift_fcall(kSetGroup, b, get<int>(dlc, 0x60));
+        const int half = static_cast<int>(350 * kBarWidthScale);  // the touch box does not follow the scale
+        lift_fcall(kBindTouch, b, -half, -0x20, half, 0x20);
+        using SetScale = void (*)(void *, float, float);
+        reinterpret_cast<SetScale>(lift_resolve(kSetScale))(b, kBarWidthScale, 1.0f);
+    }
+}
+
+void place_bars(void *dlc) {
+    for (int i = 0; i < 5; ++i) {
+        unsigned char *b = g_bars[i];
+        void *board = get<void *>(dlc, kBoards + 8 * i);
+        if (b == nullptr || board == nullptr || !slider_row(i)) continue;
+        auto *sw = get<unsigned char *>(board, kBoardSwitch);
+        if (sw == nullptr) continue;
+        using SetPos = void (*)(void *, float, float);
+        reinterpret_cast<SetPos>(lift_resolve(kSetPos))(b, get<float>(sw, 0x3c) - kBarLeftOfSwitch,
+                                                        get<float>(sw, 0x40) + kBarBelowSwitch);
+    }
+}
+
+// The page's bars shown at their values (their rows' switches hidden), the others' hidden and untouchable.
+void show_sliders(void *dlc) {
+    bool any = false;
+    for (int i = 0; i < 5; ++i) any = any || slider_row(i);
+    if (any) make_bars(dlc);
+    for (int i = 0; i < 5; ++i) {
+        unsigned char *b = g_bars[i];
+        if (b == nullptr) continue;
+        const bool on = slider_row(i);
+        lift_fcall(kSetDisp, b, on ? 1 : 0);
+        put<uint16_t>(b, 5, on ? 0x101 : 0);
+        if (!on) continue;
+        lift_fcall(kSetFrame, b, 100 - (valkyrie_modifier(page().rows[i].key) - 1) * 25);
+        if (void *board = get<void *>(dlc, kBoards + 8 * i)) {
+            if (auto *sw = get<unsigned char *>(board, kBoardSwitch)) {
+                put<uint16_t>(sw, 5, 0);
+                lift_fcall(kSetDisp, sw, 0);
+            }
+        }
+    }
+    place_bars(dlc);
+}
+
+void destroy_bars() {
+    for (unsigned char *&b : g_bars) {
+        if (b != nullptr && g_bar_ssbp != nullptr) lift_fcall(kDestroySsae, g_bar_ssbp, b);
+        b = nullptr;
+    }
+}
+
+void update_list(void *dlc);
+
+void set_slider(void *dlc, int row, int value) {
+    const Page &pg = page();
+    value = std::clamp(value, 1, 5);
+    if (value == valkyrie_modifier(pg.rows[row].key)) return;
+    vp_settings_set_int(pg.rows[row].key, value);
+    std::fprintf(stderr, "camp settings: %s = %d\n", pg.rows[row].key, value);
+    static std::string shown[5];
+    shown[row] = std::to_string(value) + "x";
+    put(item_at(dlc, row), 0x8, shown[row].c_str());
+    update_list(dlc);
+}
+
+// Every frame: the bars follow the list, and a finger or the mouse on one sets it.
+void slider_frame(void *dlc) {
+    place_bars(dlc);
+    for (int i = 0; i < 5; ++i) {
+        unsigned char *b = g_bars[i];
+        if (b == nullptr || !slider_row(i)) continue;
+        float at[4] = {};
+        if (!(lift_fcall(kIsTouch, b, at) & 1) || !(lift_fcall(kIsTriggered, b) & 1)) continue;
+        const float u = std::clamp((at[0] - 0.5f) * 1.2f + 0.5f, 0.0f, 1.0f);
+        set_slider(dlc, i, 1 + static_cast<int>(u * 4.0f + 0.5f));
+    }
+}
+
 // updateItemList, then the Select buttons. updateItemList lays out only the rows shown: the boards past them keep
 // their last page's look, so they are hidden (AdjustItemInfo shows a board again when a page needs it).
 void update_list(void *dlc) {
@@ -811,6 +947,7 @@ void update_list(void *dlc) {
         }
     }
     show_select_buttons(dlc);
+    show_sliders(dlc);
     // Bottom padding: the list's scroll range ends with the last board flush against the clip (and a little cut);
     // ScrollModule::addScrollMaxVal (ELF 0x3b4358) adds to it only when the list scrolls at all.
     if (void *scroll = get<void *>(dlc, kDlcScroll)) lift_fcall(kAddScrollMaxVal, scroll, kListPadding);
@@ -888,6 +1025,7 @@ lift_x01 hook_dlc_ctor(LIFT_ARGS) {
 lift_x01 hook_dlc_dtor(LIFT_ARGS) {
     const lift_x01 r = call_orig(g_orig_dlc_dtor, a0, a1, a2, a3, a4, a5, a6, a7);
     if (reinterpret_cast<void *>(a0) == g_dlc) {
+        destroy_bars();
         g_dlc = nullptr;
         g_reveal_row = -1;
         g_select = nullptr;
@@ -963,10 +1101,23 @@ void exclusive_switches(void *dlc) {
 int g_turn = 0;  // a page turn asked by PageUp / PageDown / L1 / R1 / L2 / R2, done in the next modeItem
 
 // The page shown again, after a page turn or a choice opened or closed.
+// The keys' / controller's cursor lets go of switches and bars the page shown no longer has: a held button stays in
+// its list, and it would sit on the hidden one.
+void forget_hidden_controls(void *dlc) {
+    for (int i = 0; i < 5; ++i) {
+        if (void *board = get<void *>(dlc, kBoards + 8 * i)) {
+            auto *sw = get<unsigned char *>(board, kBoardSwitch);
+            if (sw != nullptr && sw[5] == 0) pad_nav_forget(sw);
+        }
+        if (g_bars[i] != nullptr && !slider_row(i)) pad_nav_forget(g_bars[i]);
+    }
+}
+
 void show_page(void *self) {
     fill_page(self);
     show_values(self);
     update_list(self);
+    forget_hidden_controls(self);
     show_title(self);
 }
 
@@ -1032,6 +1183,7 @@ lift_x01 hook_mode_item(LIFT_ARGS) {
     if (self == g_dlc) exclusive_switches(self);
     if (self == g_dlc) keep_achievement_switches(self);
     if (self == g_dlc) apply_row_reveal(self);
+    if (self == g_dlc) slider_frame(self);
     if (self == g_dlc && g_turn != 0) {
         turn_page(self, g_turn);
         g_turn = 0;
@@ -1108,6 +1260,41 @@ void valkyrie_glyph_unblur(void *sprite) {
     reinterpret_cast<void (*)(void *, void *)>(lift_resolve(0x6ff624UL))(sprite, it->second);  // setGLProgramState
     reinterpret_cast<void (*)(void *)>(lift_resolve(0x74f474UL))(it->second);                  // Ref::release
     g_blurred_glyphs.erase(it);
+}
+
+// For lift/settings_menu_port.cpp's navigation hooks: a slider row's bar is not touched by the cursor, and Left (dir
+// 3) / Right (dir 4) move it.
+namespace {
+
+int slider_of(const void *ssae) {
+    for (int i = 0; i < 5; ++i) {
+        if (ssae != nullptr && ssae == g_bars[i]) return i;
+    }
+    return -1;
+}
+
+}  // namespace
+
+// For lift/dlc_board_focus_port.cpp: the bar that stands in for this row's switch, or null.
+unsigned char *valkyrie_slider_of_board(const void *board) {
+    for (int i = 0; g_dlc != nullptr && i < 5; ++i) {
+        if (slider_row(i) && get<void *>(g_dlc, kBoards + 8 * i) == board) return g_bars[i];
+    }
+    return nullptr;
+}
+
+bool valkyrie_slider_is(const void *ssae) { return g_dlc != nullptr && slider_of(ssae) >= 0; }
+
+bool valkyrie_slider_adjust(const void *ssae, int dir) {
+    const int row = g_dlc != nullptr ? slider_of(ssae) : -1;
+    if (row < 0 || (dir != 3 && dir != 4) || !slider_row(row)) return false;
+    static std::chrono::steady_clock::time_point last{};
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last < std::chrono::milliseconds(150)) return true;  // a held key repeats slowly
+    last = now;
+    set_slider(g_dlc, row, valkyrie_modifier(page().rows[row].key) + (dir == 4 ? 1 : -1));
+    lift_fcall(kSetFrame, g_bars[row], 100 - (valkyrie_modifier(page().rows[row].key) - 1) * 25);
+    return true;
 }
 
 // For lift/save_pages_port.cpp: a text label on a button (see label_button).

@@ -127,11 +127,15 @@ void trace_items() {
 
 }  // namespace
 
+bool valkyrie_slider_is(const void *ssae);  // lift/camp_settings_menu_port.cpp
+bool valkyrie_slider_adjust(const void *ssae, int dir);
+
 // ---- hooks for lift/pad_nav_port.cpp -------------------------------------------------------------------------------
 
 // Where navigation touches a focused button: 0 not a volume bar (its centre); 1 a volume bar, touched at *x (its
 // value's position); 2 a volume bar left untouched; 3 as 1, the first frame of the touch (touch-down).
 int settings_nav_hold_x(const void *ssae, float *x) {
+    if (valkyrie_slider_is(ssae)) return 2;
     if (ssae != nullptr && ssae == g_rumble_bar) return 2;  // settings_nav_adjust sets it without a touch
     const int bar = bar_index(ssae);
     if (bar < 0) return 0;
@@ -147,6 +151,7 @@ static bool rumble_adjust(int dir);
 
 // Left (dir 3) / Right (dir 4) on a focused button: true when it was a volume bar and its value moved.
 bool settings_nav_adjust(const void *ssae, int dir) {
+    if (valkyrie_slider_is(ssae)) return valkyrie_slider_adjust(ssae, dir);
     if (ssae != nullptr && ssae == g_rumble_bar) return rumble_adjust(dir);
     const int bar = bar_index(ssae);
     if (bar < 0 || (dir != 3 && dir != 4)) return false;

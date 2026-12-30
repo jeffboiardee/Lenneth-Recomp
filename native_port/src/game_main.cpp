@@ -377,7 +377,10 @@ unsigned char* director() {
 
 // Touches go to GLView::handleTouchesBegin/Move/End/Cancel (vtable +0xe0/+0xe8/+0xf8/+0x100), as the
 // Cocos2dxRenderer.nativeTouches* JNI entry points do. Coordinates are surface pixels, origin top-left.
+bool fast_forward_icon_touch(int phase, int id, float x, float y);  // below, with fast-forward
+
 void dispatch_touch(int phase, int id, float x, float y) {
+    if (fast_forward_icon_touch(phase, id, x, y)) return;  // the game never sees it
     if (phase == 0) valkyrie_pad_nav_touch();  // a real touch hands the menus back to touch input
     // VALKYRIE_TRACE_INPUT=1 logs touch begin/end positions (surface pixels, origin top-left).
     static const bool trace_input = std::getenv("VALKYRIE_TRACE_INPUT") != nullptr;
@@ -851,6 +854,23 @@ void toggle_fast_forward() {
     g_fast_forward = (g_fast_forward + 1) % 4;
     std::fprintf(stderr, "fast-forward level %d\n", g_fast_forward);
     valkyrie_speed_notice(g_fast_forward);
+}
+
+// A click or tap on the sign on screen changes the speed, as the button does.
+bool fast_forward_icon_touch(int phase, int id, float x, float y) {
+    static int held = -1;  // the finger that went down on the sign
+    if (phase == 0) {
+        if (g_fast_forward <= 0 || !fast_forward_enabled() || !fast_forward_allowed() ||
+            !valkyrie_fast_forward_icon_hit(g_view_width, g_view_height, x, y)) {
+            return false;
+        }
+        held = id;
+        toggle_fast_forward();
+        return true;
+    }
+    if (id != held) return false;
+    if (phase != 1) held = -1;
+    return true;
 }
 
 void dispatch_key(int key, bool pressed) {
@@ -2495,12 +2515,7 @@ int main(int argc, char** argv) {
         }
         native_render();
         if (g_fast_forward > 0 && fast_forward_enabled() && fast_forward_allowed()) {
-            int right_edge = 0;  // a shown Skip button has the corner: the icon sits left of it
-            if (float x = 0, y = 0; g_top_alpha > 0.05f && skip_button_pos(&x, &y)) {  // not while it is faded out
-                const float centre = x + *reinterpret_cast<const float*>(&LIFT_DATA_AT(0xb1bfb8));
-                right_edge = static_cast<int>((centre - 100.0f) * g_view_scale);
-            }
-            valkyrie_draw_fast_forward_icon(g_view_width, g_view_height, right_edge);
+            valkyrie_draw_fast_forward_icon(g_view_width, g_view_height);
         }
         dump_periodic_frame(frame + 1);
         valkyrie_scroll_frame();

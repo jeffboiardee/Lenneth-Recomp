@@ -67,7 +67,7 @@ struct Extra {
 };
 
 const Extra kExtras[] = {
-    {"extras.triple_exp", 0x01},   {"extras.materialism", 0x02}, {"extras.double_damage", 0x04},
+    {"extras.materialism", 0x02},  {"extras.double_damage", 0x04},  // 0x01, Triple EXP, is off: modifier_port.cpp
     {"extras.immunity", 0x08},     {"extras.quick_healer", 0x10},
 };
 
@@ -163,6 +163,7 @@ void valkyrie_unlock_cheats_frame();  // lift/cheat_unlock_port.cpp
 void valkyrie_camp_settings_frame();  // lift/camp_settings_menu_port.cpp
 void valkyrie_save_pages_install();   // lift/save_pages_port.cpp
 void valkyrie_battle_win_auto_install();  // lift/battle_win_auto_port.cpp
+void valkyrie_modifier_install();         // lift/modifier_port.cpp
 void valkyrie_party_bars_install();       // lift/battle_party_bars_port.cpp
 void valkyrie_skill_memory_frame();       // lift/skill_memory_port.cpp
 void valkyrie_item_sort_install();        // lift/item_sort_port.cpp
@@ -215,6 +216,7 @@ void valkyrie_settings_frame() {
     valkyrie_camp_settings_frame();
     valkyrie_save_pages_install();
     valkyrie_battle_win_auto_install();
+    valkyrie_modifier_install();
     valkyrie_party_bars_install();
     valkyrie_skill_memory_frame();
     valkyrie_item_sort_install();
